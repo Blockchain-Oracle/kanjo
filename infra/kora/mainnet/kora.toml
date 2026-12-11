@@ -1,0 +1,94 @@
+# Kanjo fee payer, Mainnet (plan §2.3). Funded only on Abu's word; S04 adds the Jupiter programs. Kora v3.1.0 rejects unknown keys, so check edits with
+# `kora --config kora.toml config validate`. Secrets arrive only through the environment:
+# KORA_PRIVATE_KEY (signers.toml), KORA_API_KEY, KORA_HMAC_SECRET, RPC_URL.
+#
+# Only Kanjo's API calls this node, over Coolify's internal network. It signs as fee payer;
+# the API decides who gets cover (Postgres cover_uses is the source of truth) and broadcasts.
+
+[kora]
+rate_limit = 50
+cors_allow_origins = []
+
+[kora.auth]
+# Values come from KORA_API_KEY and KORA_HMAC_SECRET.
+max_timestamp_age = 300
+
+[kora.cache]
+enabled = false
+default_ttl = 300
+account_ttl = 60
+
+[kora.enabled_methods]
+liveness = true
+estimate_transaction_fee = true
+get_supported_tokens = false
+get_payer_signer = true
+sign_transaction = true
+# The API stores the signed bytes and broadcasts them itself.
+sign_and_send_transaction = false
+get_blockhash = true
+get_config = true
+get_version = true
+estimate_bundle_fee = false
+sign_and_send_bundle = false
+sign_bundle = false
+
+[kora.usage_limit]
+# Per-wallet daily limits live in the API (Postgres). Kora's own counter needs Redis; S04 decides.
+enabled = false
+cache_url = "redis://unused:6379"
+fallback_if_unavailable = false
+rules = []
+
+[kora.bundle]
+enabled = false
+
+[validation]
+price_source = "Mock"
+# A new USDC account's rent (2,039,280 lamports) plus the network fee, with headroom.
+max_allowed_lamports = 2100000
+max_signatures = 4
+allow_durable_transactions = false
+allowed_programs = [
+    "11111111111111111111111111111111",             # System
+    "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",  # SPL Token
+    "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",  # Token-2022
+    "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL", # Associated Token Account
+    "ComputeBudget111111111111111111111111111111",  # Compute Budget
+]
+allowed_tokens = [
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", # Mainnet USDC (Circle)
+]
+allowed_spl_paid_tokens = []
+disallowed_accounts = []
+
+[validation.price]
+type = "free"
+
+# Every flag defaults to false (denied). The only allowance: paying rent when the payment
+# creates the recipient's USDC account.
+[validation.fee_payer_policy.system]
+allow_transfer = false
+allow_assign = false
+allow_create_account = true
+allow_allocate = false
+
+[validation.fee_payer_policy.system.nonce]
+allow_initialize = false
+allow_advance = false
+allow_authorize = false
+allow_withdraw = false
+
+[validation.token_2022]
+transfer_hook_policy = "deny_mutable_for_delayed_signing"
+blocked_mint_extensions = []
+blocked_account_extensions = []
+
+[metrics]
+enabled = true
+endpoint = "/metrics"
+port = 8080
+
+[metrics.fee_payer_balance]
+enabled = true
+expiry_seconds = 30

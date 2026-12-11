@@ -1,0 +1,8 @@
+# The key itself arrives in KORA_PRIVATE_KEY (u8 array), set in Coolify's environment.
+[signer_pool]
+strategy = "round_robin"
+
+[[signers]]
+name = "kanjo_mainnet_fee_payer"
+type = "memory"
+private_key_env = "KORA_PRIVATE_KEY"
