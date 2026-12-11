@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import { Provider } from '@/components/provider';
 import './global.css';
@@ -5,6 +6,11 @@ import './global.css';
 const inter = Inter({
   subsets: ['latin'],
 });
+
+export const metadata: Metadata = {
+  title: { default: 'Kanjo', template: '%s · Kanjo' },
+  description: 'Ask in your currency. Get paid in USDC on Solana.',
+};
 
 export default function Layout({ children }: LayoutProps<'/'>) {
   return (

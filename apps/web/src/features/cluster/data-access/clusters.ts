@@ -1,3 +1,4 @@
+import { CLUSTERS as KANJO_CLUSTERS } from '@kanjo/domain'
 import type { SolanaChain } from '@solana/wallet-standard-chains'
 
 /**
@@ -24,8 +25,9 @@ export type Cluster = {
 const DEVNET: Cluster = {
   explorerParam: 'devnet',
   faucetUrl: 'https://faucet.solana.com',
-  id: 'solana:devnet',
-  label: 'Devnet',
+  // Kanjo's two clusters take their id and name from @kanjo/domain, so every surface says them the same way.
+  id: KANJO_CLUSTERS.devnet.chain,
+  label: KANJO_CLUSTERS.devnet.label,
   rpcUrl: 'https://api.devnet.solana.com',
 }
 
@@ -39,8 +41,8 @@ const TESTNET: Cluster = {
 
 const MAINNET: Cluster = {
   explorerParam: '',
-  id: 'solana:mainnet',
-  label: 'Mainnet',
+  id: KANJO_CLUSTERS.mainnet.chain,
+  label: KANJO_CLUSTERS.mainnet.label,
   // Keyed RPC URLs never reach the browser (plan §2.1): Mainnet stays out of the picker until
   // the app reads chain data through Kanjo's API, which holds the keys.
   rpcUrl: '',

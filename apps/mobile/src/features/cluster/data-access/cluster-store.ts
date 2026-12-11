@@ -1,3 +1,4 @@
+import { CLUSTERS as KANJO_CLUSTERS } from '@kanjo/domain'
 import { atom, computed } from 'nanostores'
 import { createSolanaDevnet, createSolanaLocalnet, createSolanaMainnet, createSolanaTestnet } from '@wallet-ui/core'
 import type { SolanaClusterId } from '@wallet-ui/react-native-kit'
@@ -30,12 +31,13 @@ interface StoredClusterState {
   clusters?: StoredCluster[]
 }
 
-const DEFAULT_CLUSTER_ID = 'solana:devnet' as SolanaClusterId
+const DEFAULT_CLUSTER_ID = KANJO_CLUSTERS.devnet.chain as SolanaClusterId
 
 export const DEFAULT_CLUSTERS = [
   {
-    id: 'solana:devnet' as SolanaClusterId,
-    label: 'Devnet',
+    // Kanjo's two clusters take their id and name from @kanjo/domain, so every surface says them the same way.
+    id: KANJO_CLUSTERS.devnet.chain as SolanaClusterId,
+    label: KANJO_CLUSTERS.devnet.label,
     url: 'https://api.devnet.solana.com',
   },
   {
@@ -49,8 +51,8 @@ export const DEFAULT_CLUSTERS = [
     url: '',
   },
   {
-    id: 'solana:mainnet' as SolanaClusterId,
-    label: 'Mainnet',
+    id: KANJO_CLUSTERS.mainnet.chain as SolanaClusterId,
+    label: KANJO_CLUSTERS.mainnet.label,
     url: '',
   },
 ] as const satisfies readonly Omit<AppCluster, 'isEnabled'>[]
