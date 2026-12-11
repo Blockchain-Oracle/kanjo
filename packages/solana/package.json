@@ -1,0 +1,21 @@
+{
+  "name": "@kanjo/solana",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Kanjo's Solana maths and builders: the Token-2022 scaled-amount multiplier now; transaction builders and verification from S03.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@kanjo/domain": "0.0.0"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

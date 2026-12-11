@@ -20,10 +20,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Typecheck every workspace
+      - name: Typecheck every workspace (builds the API client types first)
         run: npm run typecheck
       - name: Lint (template lint setups)
         run: npm run lint
+      - name: Core tests (fiat to USDC rounding, Token-2022 multiplier)
+        run: npm test
       - name: Build the API (Node ESM, imports @kanjo/domain)
         run: npm run build -w @kanjo/api
       - name: Build the web app (Vite)

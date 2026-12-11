@@ -13,8 +13,10 @@
   },
   "devDependencies": {
     "@kanjo/domain": "0.0.0",
+    "@kanjo/solana": "0.0.0",
     "@types/node": "26.3.0",
     "@types/pg": "8.23.1",
+    "@types/ws": "8.18.2",
     "drizzle-kit": "0.31.11",
     "esbuild": "0.28.2",
     "tsx": "4.23.15",
@@ -22,9 +24,16 @@
   },
   "dependencies": {
     "@hono/node-server": "2.1.11",
+    "@hono/zod-validator": "0.9.1",
+    "@solana-mobile/skr-genesis-token": "1.0.1",
+    "@solana/kit": "8.6.0",
+    "@solana/wallet-standard-util": "1.2.0",
     "drizzle-orm": "0.45.4",
     "hono": "5.0.1",
+    "lru-cache": "11.6.0",
     "pg": "8.23.1",
+    "pg-boss": "12.41.0",
+    "ws": "8.23.2",
     "zod": "4.6.7"
   }
 }

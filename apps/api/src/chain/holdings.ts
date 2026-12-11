@@ -1,0 +1,168 @@
+/**
+ * A wallet's holdings as screens show them (S01 check 8): exact amounts from our RPC, the Token-2022
+ * multiplier applied now from the mint's cached raw config and checked against RPC's own
+ * `uiAmountString`, then names, logos and USD prices from CoinGecko. Market data is Mainnet data on
+ * both clusters (PLAN §2.1); on Devnet only USDC and SOL map to coins, and any other mint is a Devnet
+ * token with no price. An RPC failure fails the answer (502); a CoinGecko failure only leaves
+ * prices out.
+ */
+import { CLUSTERS, type ClusterId, type Fresh } from '@kanjo/domain'
+import { effectiveMultiplier, multiplierChangesAt, rawToShown } from '@kanjo/solana'
+
+import { MAINNET_COINS, type Market, type TokenMeta } from '../market/service'
+import { SOL_MINT, type Chain, type MintConfig } from './service'
+
+export interface Holding {
+  mint: string
+  program: 'native' | 'token' | 'token-2022'
+  /** The token account (null for SOL). */
+  account: string | null
+  /** Base units, exact. */
+  raw: string
+  decimals: number
+  /** The amount wallets show: raw × the multiplier in force now; null when the mint's config is unknown. */
+  shown: string | null
+  /** RPC's `uiAmountString` for the same account and slot. */
+  rpcShown: string | null
+  /** Whether `shown` equals `rpcShown` (null when either is missing). */
+  matchesRpc: boolean | null
+  multiplier: string | null
+  multiplierChangesAt: string | null
+  symbol: string | null
+  name: string | null
+  image: string | null
+  coinId: string | null
+  priceUsd: number | null
+  priceSource: 'coingecko' | 'coingecko-onchain' | null
+  priceAt: string | null
+  valueUsd: number | null
+  /** On Devnet: a test token with no market value of its own. */
+  devnetToken: boolean
+}
+
+export interface Holdings {
+  owner: string
+  cluster: ClusterId
+  slot: string
+  holdings: Holding[]
+  /** Where the names and prices came from, with their own age. */
+  prices: { source: 'coingecko'; fetchedAt: string | null; stale: boolean; available: boolean }
+}
+
+export async function readHoldings(chain: Chain, market: Market, cluster: ClusterId, owner: string): Promise<Fresh<Holdings>> {
+  const raw = await chain.holdings(cluster, owner)
+  const now = Date.now()
+  const t22 = raw.value.tokens.filter((token) => token.program === 'token-2022').map((token) => token.mint)
+  const configs = t22.length ? await chain.mintConfigs(cluster, t22) : new Map<string, MintConfig>()
+
+  const coinFor = (mint: string): string | null => {
+    if (mint === SOL_MINT) return 'solana'
+    if (cluster === 'mainnet') return MAINNET_COINS[mint] ?? null
+    return mint === CLUSTERS.devnet.usdcMint ? 'usd-coin' : null
+  }
+
+  // Coin prices and names from the rates feed; anything else on Mainnet from on-chain data.
+  const rates = await market.rates().catch(() => null)
+  const unknownMainnet = cluster === 'mainnet' ? raw.value.tokens.filter((token) => !coinFor(token.mint)).map((token) => token.mint) : []
+  let meta = new Map<string, TokenMeta>()
+  let metaOk = true
+  if (unknownMainnet.length) {
+    try {
+      meta = await market.tokenMeta(unknownMainnet)
+    } catch {
+      metaOk = false
+    }
+  }
+
+  const holdings: Holding[] = []
+  const solCoin = rates?.value.coins.solana
+  holdings.push(
+    priced(
+      {
+        mint: SOL_MINT,
+        program: 'native',
+        account: null,
+        raw: raw.value.lamports,
+        decimals: 9,
+        shown: rawToShown(BigInt(raw.value.lamports), 9),
+        rpcShown: null,
+        matchesRpc: null,
+        multiplier: '1',
+        multiplierChangesAt: null,
+        symbol: 'SOL',
+        name: 'Solana',
+        image: solCoin?.image ?? null,
+        coinId: 'solana',
+        devnetToken: false,
+      },
+      solCoin ? { usd: solCoin.prices.USD, at: solCoin.updatedAt, source: 'coingecko' } : null,
+    ),
+  )
+
+  for (const token of raw.value.tokens) {
+    let multiplier: string | null = '1'
+    let changesAt: string | null = null
+    if (token.program === 'token-2022') {
+      const config = configs.get(token.mint)
+      multiplier = config ? effectiveMultiplier(config.scaled, now) : null
+      changesAt = config ? multiplierChangesAt(config.scaled, now) : null
+    }
+    const shown = multiplier ? rawToShown(BigInt(token.raw), token.decimals, multiplier) : null
+    const coinId = coinFor(token.mint)
+    const coin = coinId ? rates?.value.coins[coinId] : undefined
+    const tokenMeta = meta.get(token.mint)
+    const config = configs.get(token.mint)
+    const devnetToken = cluster === 'devnet' && !coinId
+    holdings.push(
+      priced(
+        {
+          mint: token.mint,
+          program: token.program,
+          account: token.account,
+          raw: token.raw,
+          decimals: token.decimals,
+          shown,
+          rpcShown: token.rpcShown,
+          matchesRpc: shown != null && token.rpcShown != null ? shown === token.rpcShown : null,
+          multiplier,
+          multiplierChangesAt: changesAt,
+          symbol: coin?.symbol ?? tokenMeta?.symbol ?? config?.symbol ?? (cluster === 'devnet' && token.mint === CLUSTERS.devnet.usdcMint ? 'USDC' : null),
+          name: coin?.name ?? tokenMeta?.name ?? config?.name ?? (devnetToken ? 'Devnet token' : null),
+          image: coin?.image ?? tokenMeta?.image ?? null,
+          coinId,
+          devnetToken,
+        },
+        coin
+          ? { usd: coin.prices.USD, at: coin.updatedAt, source: 'coingecko' }
+          : tokenMeta?.priceUsd != null
+            ? { usd: tokenMeta.priceUsd, at: null, source: 'coingecko-onchain' }
+            : null,
+      ),
+    )
+  }
+
+  return {
+    ...raw,
+    value: {
+      owner,
+      cluster,
+      slot: raw.value.slot,
+      holdings,
+      prices: { source: 'coingecko', fetchedAt: rates?.fetchedAt ?? null, stale: rates?.stale ?? true, available: rates != null && metaOk },
+    },
+  }
+}
+
+function priced(
+  holding: Omit<Holding, 'priceUsd' | 'priceSource' | 'priceAt' | 'valueUsd'>,
+  price: { usd: number | null; at: string | null; source: 'coingecko' | 'coingecko-onchain' } | null,
+): Holding {
+  const usd = price?.usd ?? null
+  return {
+    ...holding,
+    priceUsd: usd,
+    priceSource: usd != null ? price!.source : null,
+    priceAt: usd != null ? price!.at : null,
+    valueUsd: usd != null && holding.shown != null ? Number(holding.shown) * usd : null,
+  }
+}

@@ -1,6 +1,6 @@
 /**
- * Server-only settings, read once from the environment. Secrets (RPC URLs with keys,
- * provider keys, Kora credentials) are added here stage by stage and never leave the API.
+ * Server-only settings, read once from the environment. Every provider key lives here and never
+ * leaves the API (R5): not in a response, a log line or a client bundle.
  */
 import { z } from 'zod'
 
@@ -8,8 +8,16 @@ const Env = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().int().positive().default(8787),
   DATABASE_URL: z.string().url(),
-  /** Public origin of the web app, the one host for share links. */
+  /** Public origin of the web app, the one host for share links and the SIWS domain. */
   APP_ORIGIN: z.string().url(),
+  /** CoinGecko Pro (Analyst) key: REST, on-chain and the WebSocket stream. */
+  COINGECKO_PRO_API_KEY: z.string().min(10),
+  /** Jupiter's free plan: 1 request a second for the whole organisation. */
+  JUPITER_API_KEY: z.string().min(10),
+  /** Helius free plan for both clusters; without it the public RPCs answer alone. */
+  HELIUS_API_KEY: z.string().min(10).optional(),
+  /** Bearer token for `/internal/status`. */
+  INTERNAL_STATUS_TOKEN: z.string().min(32),
 })
 
 export type Config = z.infer<typeof Env>
@@ -17,8 +25,14 @@ export type Config = z.infer<typeof Env>
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = Env.safeParse(env)
   if (!parsed.success) {
+    // Names only: a value could be a secret.
     const missing = parsed.error.issues.map((issue) => issue.path.join('.')).join(', ')
     throw new Error(`API configuration is invalid or missing: ${missing}`)
   }
   return parsed.data
+}
+
+/** Only `DATABASE_URL` is needed to migrate, so `migrate.ts` doesn't demand the provider keys. */
+export function loadDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
+  return z.string().url().parse(env.DATABASE_URL)
 }

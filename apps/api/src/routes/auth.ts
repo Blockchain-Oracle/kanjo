@@ -1,0 +1,53 @@
+/** Sign In With Solana and the session (PLAN §2.6). */
+import { SignInRequestSchema, SignInSubmitSchema } from '@kanjo/domain'
+import { Hono } from 'hono'
+import { createMiddleware } from 'hono/factory'
+
+import type { SessionInfo } from '../auth/siws'
+import { unauthorized } from '../lib/errors'
+import { clientIp } from '../lib/limits'
+import { valid } from '../lib/validate'
+import type { Services } from '../services'
+
+export type SessionEnv = { Variables: { session: SessionInfo } }
+
+const bearer = (header: string | undefined) => (header?.startsWith('Bearer ') ? header.slice(7).trim() : null)
+
+/** Requires `Authorization: Bearer <token>` for a live session; sets `c.var.session`. */
+export function requireSession(s: Services) {
+  return createMiddleware<SessionEnv>(async (c, next) => {
+    const token = bearer(c.req.header('authorization'))
+    const session = token ? await s.auth.session(token) : null
+    if (!session) throw unauthorized()
+    c.set('session', session)
+    await next()
+  })
+}
+
+export function authRoutes(s: Services) {
+  const signedIn = requireSession(s)
+
+  return new Hono<SessionEnv>()
+    .post('/sign-in-input', valid('json', SignInRequestSchema), async (c) => {
+      s.signInIssues.take(clientIp(c))
+      // With a session, the input links another wallet to it; without, it starts a new session.
+      const token = bearer(c.req.header('authorization'))
+      const session = token ? await s.auth.session(token) : null
+      const input = await s.auth.issue(c.req.valid('json').cluster, session?.id ?? null)
+      return c.json({ input, purpose: session ? ('link' as const) : ('sign-in' as const) })
+    })
+    .post('/sign-in', valid('json', SignInSubmitSchema), async (c) => {
+      const { nonce, output } = c.req.valid('json')
+      const { token, session } = await s.auth.signIn(nonce, output)
+      return c.json({ token, session })
+    })
+    .post('/link', signedIn, valid('json', SignInSubmitSchema), async (c) => {
+      const { nonce, output } = c.req.valid('json')
+      return c.json({ session: await s.auth.link(c.var.session, nonce, output) })
+    })
+    .get('/session', signedIn, (c) => c.json({ session: c.var.session }))
+    .delete('/session', signedIn, async (c) => {
+      await s.auth.revoke(c.var.session.id)
+      return c.json({ ok: true as const })
+    })
+}

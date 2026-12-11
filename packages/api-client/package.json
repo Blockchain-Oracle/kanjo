@@ -1,0 +1,23 @@
+{
+  "name": "@kanjo/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Kanjo's typed API client for the web and mobile apps: Hono RPC over the API's routes, with the route types compiled ahead so apps never type-check the server.",
+  "exports": {
+    ".": {
+      "types": "./dist/packages/api-client/src/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.check.json"
+  },
+  "dependencies": {
+    "hono": "5.0.1"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

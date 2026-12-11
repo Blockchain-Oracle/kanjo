@@ -7,10 +7,9 @@ const config = loadConfig()
 
 try {
   await runMigrations(config.DATABASE_URL)
-  console.log('migrations applied')
 } catch (error) {
   console.error('migration failed; not starting', error)
   process.exit(1)
 }
 
-startServer(config)
+await startServer(config)

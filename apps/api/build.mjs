@@ -9,7 +9,10 @@ const shared = {
   packages: 'external',
   sourcemap: true,
   // Workspace packages ship TypeScript source, so they are bundled rather than left external.
-  alias: { '@kanjo/domain': '../../packages/domain/src/index.ts' },
+  alias: {
+    '@kanjo/domain': '../../packages/domain/src/index.ts',
+    '@kanjo/solana': '../../packages/solana/src/index.ts',
+  },
   banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
 }
 
