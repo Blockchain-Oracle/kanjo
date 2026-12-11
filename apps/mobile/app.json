@@ -11,7 +11,45 @@
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
       "package": "xyz.kanjo.app",
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 1,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "app.kanjo.84.46.247.92.sslip.io",
+              "pathPrefix": "/r"
+            },
+            {
+              "scheme": "https",
+              "host": "app.kanjo.84.46.247.92.sslip.io",
+              "pathPrefix": "/c"
+            },
+            {
+              "scheme": "https",
+              "host": "app.kanjo.84.46.247.92.sslip.io",
+              "pathPrefix": "/t"
+            },
+            {
+              "scheme": "https",
+              "host": "app.kanjo.84.46.247.92.sslip.io",
+              "pathPrefix": "/s"
+            },
+            {
+              "scheme": "https",
+              "host": "app.kanjo.84.46.247.92.sslip.io",
+              "pathPrefix": "/b"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
     },
     "experiments": {
       "reactCompiler": true,
@@ -20,7 +58,9 @@
     "icon": "./assets/images/icon.png",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "xyz.kanjo.app"
+      "bundleIdentifier": "xyz.kanjo.app",
+      "buildNumber": "1",
+      "appleTeamId": "86C6ZFJ6V6"
     },
     "name": "Kanjo",
     "orientation": "portrait",
@@ -44,7 +84,19 @@
         }
       ],
       "expo-status-bar",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "buildArchs": [
+              "arm64-v8a"
+            ],
+            "extraProguardRules": "-keep class com.solana.mobilewalletadapter.** { *; }\n-keep class com.solanamobile.** { *; }"
+          }
+        }
+      ],
+      "./plugins/with-release-signing.js"
     ],
     "scheme": "kanjo",
     "slug": "kanjo",
@@ -52,6 +104,13 @@
     "web": {
       "favicon": "./assets/images/favicon.png",
       "output": "static"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "016b3c1e-08f9-4142-a14f-402bdff4559b"
+      }
+    },
+    "owner": "0xabu",
+    "version": "1.0.0"
   }
 }
