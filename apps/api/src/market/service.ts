@@ -21,9 +21,9 @@ import {
   type Fresh,
   type LivePrice,
 } from '@kanjo/domain'
-import { effectiveMultiplier, pricePerShownToken } from '@kanjo/solana'
+import { pricePerShownToken } from '@kanjo/solana'
 
-import { SOL_MINT, type Chain, type MintConfig } from '../chain/service'
+import { SOL_MINT, uiMultiplier, type Chain, type MintConfig } from '../chain/service'
 import { ProviderError, badRequest } from '../lib/errors'
 import { cacheKey } from '../lib/keys'
 import type { GetOptions, SnapshotCache } from './cache'
@@ -390,7 +390,7 @@ export class Market {
       load: async () => ({ value: await this.loadTokenDetail(mint) }),
     })
     const config = (await this.chain.mintConfigs('mainnet', [mint]).catch(() => new Map<string, MintConfig>())).get(mint)
-    const multiplier = config ? effectiveMultiplier(config.scaled) : null
+    const multiplier = uiMultiplier(config)
     const i = info.value
     const pools = detail.value.pools
     const sum = (field: 'buys24h' | 'sells24h') => pools.reduce((total, pool) => total + (pool[field] ?? 0), 0)
@@ -711,7 +711,7 @@ export class Market {
     for (const [mint, coin] of Object.entries(answer.value.coins)) prices[mint] = { usd: coin.usd, change24h: coin.change24h, id: coin.id, source: 'coin', updatedAt: coin.updatedAt }
     for (const [mint, raw] of Object.entries(answer.value.onchain)) {
       const config = configs.get(mint)
-      prices[mint] = { usd: pricePerShownToken(raw, config ? effectiveMultiplier(config.scaled) : null), change24h: null, id: null, source: 'onchain', updatedAt: answer.value.onchainAt }
+      prices[mint] = { usd: pricePerShownToken(raw, uiMultiplier(config)), change24h: null, id: null, source: 'onchain', updatedAt: answer.value.onchainAt }
     }
     return { ...answer, value: prices }
   }
@@ -733,7 +733,7 @@ export class Market {
       })
       for (const token of answer.value) {
         const config = configs.get(token.mint)
-        found.set(token.mint, { mint: token.mint, symbol: config?.symbol ?? token.symbol, name: token.name, image: token.image, priceUsd: pricePerShownToken(token.priceRaw, config ? effectiveMultiplier(config.scaled) : null) })
+        found.set(token.mint, { mint: token.mint, symbol: config?.symbol ?? token.symbol, name: token.name, image: token.image, priceUsd: pricePerShownToken(token.priceRaw, uiMultiplier(config)) })
       }
     }
     return found

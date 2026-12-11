@@ -45,6 +45,19 @@ export interface MintConfig {
   controls: string[]
 }
 
+/**
+ * The multiplier from raw units to the amount wallets show, now. Null when it can't be one number:
+ * the config is unknown, or the mint is interest-bearing (interest accrues every second, so the
+ * chain's own `uiAmountString` at a slot is the exact figure).
+ */
+export function uiMultiplier(config: MintConfig | undefined, now = Date.now()): string | null {
+  if (!config) return null
+  if (config.extensions.includes(INTEREST_BEARING)) return null
+  return effectiveMultiplier(config.scaled, now)
+}
+
+export const INTEREST_BEARING = 'interestBearingConfig'
+
 export interface RawHoldings {
   owner: string
   cluster: ClusterId
@@ -152,7 +165,7 @@ export class Chain {
   /** The facts a payer needs about one mint (decimals, multiplier now, issuer controls). */
   async mintFacts(cluster: ClusterId, mint: string, now = Date.now()) {
     if (mint === SOL_MINT) {
-      return { mint, cluster, program: 'native' as const, decimals: 9, multiplier: '1', multiplierChangesAt: null, controls: [], symbol: 'SOL', name: 'Solana' }
+      return { mint, cluster, program: 'native' as const, decimals: 9, multiplier: '1', multiplierChangesAt: null, interestBearing: false, controls: [], symbol: 'SOL', name: 'Solana' }
     }
     const config = (await this.mintConfigs(cluster, [mint])).get(mint)
     if (!config) return null
@@ -162,8 +175,9 @@ export class Chain {
       cluster,
       program: config.program,
       decimals: config.decimals,
-      multiplier: effectiveMultiplier(config.scaled, now),
-      multiplierChangesAt: multiplierChangesAt(config.scaled, now),
+      multiplier: uiMultiplier(config, now),
+      multiplierChangesAt: uiMultiplier(config, now) ? multiplierChangesAt(config.scaled, now) : null,
+      interestBearing: config.extensions.includes(INTEREST_BEARING),
       controls: config.controls,
       symbol: config.symbol,
       name: config.name,

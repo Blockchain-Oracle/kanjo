@@ -7,10 +7,10 @@
  * prices out.
  */
 import { CLUSTERS, type ClusterId, type Fresh } from '@kanjo/domain'
-import { effectiveMultiplier, multiplierChangesAt, rawToShown } from '@kanjo/solana'
+import { multiplierChangesAt, rawToShown } from '@kanjo/solana'
 
 import { MAINNET_COINS, type Market, type TokenMeta } from '../market/service'
-import { SOL_MINT, type Chain, type MintConfig } from './service'
+import { INTEREST_BEARING, SOL_MINT, uiMultiplier, type Chain, type MintConfig } from './service'
 
 export interface Holding {
   mint: string
@@ -22,9 +22,15 @@ export interface Holding {
   decimals: number
   /** The amount wallets show: raw × the multiplier in force now; null when the mint's config is unknown. */
   shown: string | null
+  /**
+   * How `shown` was worked out: `raw` (SOL and classic tokens), `multiplier` (Token-2022, the scaled
+   * multiplier applied by us), `rpc` (an interest-bearing mint: interest accrues every second, so the
+   * chain's own figure at this slot is the exact one), or null when unknown.
+   */
+  shownFrom: 'raw' | 'multiplier' | 'rpc' | null
   /** RPC's `uiAmountString` for the same account and slot. */
   rpcShown: string | null
-  /** Whether `shown` equals `rpcShown` (null when either is missing). */
+  /** Whether our `shown` equals `rpcShown` (null when either is missing, or `shown` is RPC's). */
   matchesRpc: boolean | null
   multiplier: string | null
   multiplierChangesAt: string | null
@@ -85,6 +91,7 @@ export async function readHoldings(chain: Chain, market: Market, cluster: Cluste
         raw: raw.value.lamports,
         decimals: 9,
         shown: rawToShown(BigInt(raw.value.lamports), 9),
+        shownFrom: 'raw',
         rpcShown: null,
         matchesRpc: null,
         multiplier: '1',
@@ -100,18 +107,24 @@ export async function readHoldings(chain: Chain, market: Market, cluster: Cluste
   )
 
   for (const token of raw.value.tokens) {
+    const config = configs.get(token.mint)
     let multiplier: string | null = '1'
     let changesAt: string | null = null
+    let shownFrom: Holding['shownFrom'] = 'raw'
+    let shown: string | null = null
     if (token.program === 'token-2022') {
-      const config = configs.get(token.mint)
-      multiplier = config ? effectiveMultiplier(config.scaled, now) : null
-      changesAt = config ? multiplierChangesAt(config.scaled, now) : null
+      multiplier = uiMultiplier(config, now)
+      changesAt = multiplier && config ? multiplierChangesAt(config.scaled, now) : null
+      if (multiplier) shownFrom = 'multiplier'
+      else if (config?.extensions.includes(INTEREST_BEARING) && token.rpcShown != null) {
+        shownFrom = 'rpc'
+        shown = token.rpcShown
+      } else shownFrom = null
     }
-    const shown = multiplier ? rawToShown(BigInt(token.raw), token.decimals, multiplier) : null
+    if (multiplier) shown = rawToShown(BigInt(token.raw), token.decimals, multiplier)
     const coinId = coinFor(token.mint)
     const coin = coinId ? rates?.value.coins[coinId] : undefined
     const tokenMeta = meta.get(token.mint)
-    const config = configs.get(token.mint)
     const devnetToken = cluster === 'devnet' && !coinId
     holdings.push(
       priced(
@@ -122,8 +135,9 @@ export async function readHoldings(chain: Chain, market: Market, cluster: Cluste
           raw: token.raw,
           decimals: token.decimals,
           shown,
+          shownFrom,
           rpcShown: token.rpcShown,
-          matchesRpc: shown != null && token.rpcShown != null ? shown === token.rpcShown : null,
+          matchesRpc: shownFrom !== 'rpc' && shown != null && token.rpcShown != null ? shown === token.rpcShown : null,
           multiplier,
           multiplierChangesAt: changesAt,
           symbol: coin?.symbol ?? tokenMeta?.symbol ?? config?.symbol ?? (cluster === 'devnet' && token.mint === CLUSTERS.devnet.usdcMint ? 'USDC' : null),
