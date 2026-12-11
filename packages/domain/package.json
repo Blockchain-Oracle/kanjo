@@ -1,0 +1,16 @@
+{
+  "name": "@kanjo/domain",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Kanjo's shared rules: public cluster settings, constants, money maths and request states. No secrets ever live here.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

@@ -1,0 +1,19 @@
+# Build context is the repo root (npm workspaces share one lockfile).
+**/node_modules
+**/dist
+**/.expo
+.ci
+.git
+.github
+.claude
+context
+refs
+preview
+apps/mobile/*
+!apps/mobile/package.json
+**/.env
+**/.env.*
+!**/.env.example
+**/*.keystore
+**/*.jks
+**/*keypair*.json

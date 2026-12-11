@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Typecheck every workspace
+        run: npm run typecheck
+      - name: Lint (template lint setups)
+        run: npm run lint
+      - name: Build the API (Node ESM, imports @kanjo/domain)
+        run: npm run build -w @kanjo/api
+      - name: Build the web app (Vite)
+        run: npx vite build
+        working-directory: apps/web
+      - name: Bundle the native app for Android and iOS (Metro)
+        run: |
+          npx expo export --platform android --output-dir ../../.ci/export-android
+          npx expo export --platform ios --output-dir ../../.ci/export-ios
+        working-directory: apps/mobile
+      - name: iOS bundle must not load Mobile Wallet Adapter
+        run: |
+          ios=$(find .ci/export-ios -name '*.hbc' | head -1)
+          android=$(find .ci/export-android -name '*.hbc' | head -1)
+          test "$(strings -n 8 "$ios" | grep -c SolanaMobileWalletAdapter || true)" = 0
+          test "$(strings -n 8 "$android" | grep -c SolanaMobileWalletAdapter || true)" -ge 1

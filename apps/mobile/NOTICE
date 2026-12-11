@@ -1,0 +1,14 @@
+Kanjo mobile app (Android and iOS)
+
+This app began as the Solana Mobile template "expo-kit-wallet"
+(https://github.com/solana-mobile/templates/tree/main/mobile/expo-kit-wallet),
+licensed under the Apache License, Version 2.0 (see LICENSE in this folder).
+
+Created on 11 Dec 2026 with the solana-mobile CLI 0.7.0
+(`npx solana-mobile create --template gh:solana-mobile/templates/mobile/expo-kit-wallet`)
+from template revision 44efac78c3391a896c84e4521917995bc7f057cf (1 Dec 2026).
+
+Kanjo has modified these files: the app name, identifiers and wallet identity;
+the wallet imports (moved behind src/platform/ so iOS never loads Mobile Wallet
+Adapter); and, from S02 on, the screens, styling and features. The Git history
+records every change.
