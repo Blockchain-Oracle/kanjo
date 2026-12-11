@@ -17,3 +17,6 @@ apps/mobile/*
 **/*.keystore
 **/*.jks
 **/*keypair*.json
+**/.next
+**/.source
+apps/site/out

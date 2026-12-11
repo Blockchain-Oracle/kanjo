@@ -34,3 +34,9 @@ apps/api/dist/
 
 # research scrapes and tool caches
 .firecrawl/
+
+# Fumadocs
+apps/site/.next/
+apps/site/.source/
+apps/site/out/
+apps/site/next-env.d.ts

@@ -29,6 +29,10 @@ jobs:
       - name: Build the web app (Vite)
         run: npx vite build
         working-directory: apps/web
+      - name: Build the site (Fumadocs static export, llms files)
+        run: |
+          npm run build -w @kanjo/site
+          test -f apps/site/out/llms.txt && test -f apps/site/out/llms-full.txt
       - name: Bundle the native app for Android and iOS (Metro)
         run: |
           npx expo export --platform android --output-dir ../../.ci/export-android

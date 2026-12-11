@@ -8,6 +8,7 @@ COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/mobile/package.json apps/mobile/
+COPY apps/site/package.json apps/site/
 COPY packages/domain/package.json packages/domain/
 RUN npm ci --workspace @kanjo/api --ignore-scripts
 COPY packages/domain packages/domain
@@ -21,6 +22,7 @@ COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/mobile/package.json apps/mobile/
+COPY apps/site/package.json apps/site/
 COPY packages/domain/package.json packages/domain/
 RUN npm ci --omit=dev --workspace @kanjo/api --ignore-scripts && npm cache clean --force
 COPY --from=build /app/apps/api/dist apps/api/dist
