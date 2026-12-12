@@ -12,6 +12,7 @@ import {
   useCredits,
   receiptDetails,
   usePayment,
+  useSwapPayment,
   useReceipt,
   useBillEntry,
   useLiveBill,
@@ -500,6 +501,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
     checkWallet,
   )
 
+  const [swap, setSwap] = useState(false)
   const then = '/r/' + id
   const say = (amount: string) => formatUnits(BigInt(amount), 9) + ' SOL'
   const quote = costs.data
@@ -516,8 +518,15 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
         ) : null}
       </div>
     )
+  if (cluster === 'devnet' && (quote.activeRoute === 'swap' || (swap && !quote.activeRoute)))
+    return <SolReview bill={bill} payer={payer} recipient={quote.recipient} back={quote.activeRoute ? null : () => setSwap(false)} />
   return (
     <div className="bill-card">
+      {cluster === 'devnet' && !quote.activeRoute && (
+        <button className="button secondary" disabled={busy} onClick={() => setSwap(true)}>
+          Review a SOL swap
+        </button>
+      )}
       <div className="spread">
         <span>Available</span>
         <strong>{available}</strong>
@@ -584,6 +593,60 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
           {label}
         </button>
       )}
+    </div>
+  )
+}
+
+function SolReview({ bill, payer, recipient, back }: { bill: Bill; payer: string; recipient: string; back: (() => void) | null }) {
+  const { checkWallet, signTransfer, device } = useTransferWallet(bill.cluster, payer)
+  const swap = useSwapPayment(api, bill, payer, recipient, queries, useNow(1000), checkWallet)
+
+  return (
+    <div className="bill-card">
+      {back && (
+        <button className="button secondary" disabled={swap.busy || swap.submitted} onClick={back}>
+          Use USDC instead
+        </button>
+      )}
+      {swap.quote && (
+        <>
+          <p className="row-title">{swap.route}</p>
+          <p className="row-sub">{swap.countdown}</p>
+          {swap.lines.map(([label, value]) => (
+            <div className="spread" key={label}>
+              <span>{label}</span>
+              <strong>{value}</strong>
+            </div>
+          ))}
+          {swap.impact && <p className="body-sm">{swap.impact}</p>}
+          {swap.comparison && (
+            <>
+              <p className="body-sm">Test rate · {swap.comparison}</p>
+              <div className="credit">
+                <PriceCredit at={swap.at} locale={LOCALE} />
+              </div>
+            </>
+          )}
+          <p className="body-sm">Pay from · {shortAddress(payer)}</p>
+          <p className="body-sm">Recipient · {swap.recipient}</p>
+        </>
+      )}
+      {swap.message && <p role="status">{swap.message}</p>}
+      {swap.canRefresh && (
+        <button className="button secondary" onClick={swap.refresh}>
+          Refresh quote
+        </button>
+      )}
+      {swap.quote &&
+        (device?.via === 'privy' ? (
+          <Suspense fallback={<p>Opening your wallet…</p>}>
+            <PrivyPayment payer={payer} cluster={bill.cluster} busy={swap.blocked} label={swap.label} approve={swap.approve} />
+          </Suspense>
+        ) : (
+          <button className="button" disabled={swap.blocked} onClick={() => void swap.approve(signTransfer)}>
+            {swap.label}
+          </button>
+        ))}
     </div>
   )
 }

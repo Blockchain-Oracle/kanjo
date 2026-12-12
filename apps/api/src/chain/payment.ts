@@ -47,7 +47,7 @@ export async function changeBill(
   await s.jobs.send(tx, { channel: 'request:' + row.id, version: row.version, data: publicBill(row, receiptId, submitted) })
 }
 const conflict = (message: string) => new ApiError(409, 'payment-conflict', message)
-async function queue(s: Services, tx: Tx, id: string) {
+export async function queue(s: Services, tx: Tx, id: string) {
   await s.jobs.boss.send(VERIFY_PAYMENT, { id }, { db: fromDrizzle(tx, sql) })
 }
 // The server compiles every transfer. A covered one has a third signer, pinned at approval.
@@ -77,7 +77,7 @@ export async function prepare(s: Services, id: string, payer: string, cluster: C
     if (approval !== 'solana-pay' && approval.usdcBase !== String(bill.usdcBase)) throw conflict('Review the requested amount again.')
     const [existing] = await tx.select().from(attempts).where(live(id))
     const rpc = s.chain.rpc(cluster)
-    if (existing && (existing.payer !== payer || existing.status !== 'open'))
+    if (existing && (existing.route !== 'usdc' || existing.payer !== payer || existing.status !== 'open'))
       throw conflict('A payment is already in progress. Wait for the result.')
     if (
       existing &&

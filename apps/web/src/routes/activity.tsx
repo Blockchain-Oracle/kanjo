@@ -89,6 +89,12 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
             <span>Sent</span>
             <strong>{summary.sent}</strong>
           </div>
+          {summary.sentSol && (
+            <div className="spread">
+              <span>Paid with SOL</span>
+              <strong>{summary.sentSol}</strong>
+            </div>
+          )}
         </section>
       ) : null}
       <div className="pills activity-tabs" role="group" aria-label="Filter activity">
@@ -122,7 +128,7 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
           <div className="list">
             {rows.map((row) => (
               <Link className="row activity-payment" key={row.id} to="/r/$id" params={{ id: row.id }}>
-                <Logo symbol="USDC" src={rates.data?.value.coins['usd-coin']?.image} />
+                <Logo symbol={row.symbol} src={rates.data?.value.coins[row.symbol === 'SOL' ? 'solana' : 'usd-coin']?.image} />
                 <span className="row-main">
                   <span className="row-title">{row.name}</span>
                   <span className="row-sub">{row.detail}</span>

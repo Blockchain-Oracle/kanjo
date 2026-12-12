@@ -231,6 +231,7 @@ export function requestRoutes(s: Services) {
         return c.json({
           ...costs,
           source,
+          activeRoute: existing?.route ?? null,
           cover: cover.status,
           sponsor: cover.sponsor,
           recipient: bill.recipient,

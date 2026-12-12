@@ -47,16 +47,30 @@ function describe(item: Entry, locale: string, hidden: boolean) {
             : statusText[item.status]
   const other = receipt ? (incoming ? receipt.payer : receipt.recipient) : null
   const detail = item.label || (other ? (incoming ? 'From ' : 'To ') + shortAddress(other) : charge ? 'Shop charge' : 'Payment request')
-  const amount = hidden
-    ? '•••• USDC'
-    : (paid ? (incoming ? '+' : '−') : '') + usdcAmount(item.reviewBase ?? receipt?.creditedBase ?? item.usdcBase)
+  const paidSol = !incoming && receipt?.paidSol
+  const amount = paidSol
+    ? hidden
+      ? '•••• SOL'
+      : '−' + formatUnits(BigInt(paidSol), 9) + ' SOL'
+    : hidden
+      ? '•••• USDC'
+      : (paid ? (incoming ? '+' : '−') : '') + usdcAmount(item.reviewBase ?? receipt?.creditedBase ?? item.usdcBase)
   const date = new Date(item.at)
   const day = item.needsReview
     ? 'Needs a look'
     : ['open', 'paying', 'checking'].includes(item.status)
       ? 'Waiting'
       : date.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })
-  return { id: item.id, name, detail, day, amount, positive: incoming && paid, time: timeOnly(date, locale) }
+  return {
+    id: item.id,
+    symbol: paidSol ? 'SOL' : 'USDC',
+    name,
+    detail,
+    day,
+    amount,
+    positive: incoming && paid,
+    time: timeOnly(date, locale),
+  }
 }
 export function useActivity(api: ApiClient, scope: Scope, locale: string, hidden: boolean) {
   const [filter, setFilter] = useState<Filter>('All')
@@ -92,8 +106,13 @@ export function useActivity(api: ApiClient, scope: Scope, locale: string, hidden
       groups.set(row.day, items)
     }
   const summary =
-    filter === 'All' && !q && !week.isError && week.data && (week.data.sent !== '0' || week.data.received !== '0')
+    filter === 'All' &&
+    !q &&
+    !week.isError &&
+    week.data &&
+    (week.data.sent !== '0' || week.data.received !== '0' || (!!week.data.sentSol && week.data.sentSol !== '0'))
       ? {
+          sentSol: hidden || !week.data.sentSol || week.data.sentSol === '0' ? null : formatUnits(BigInt(week.data.sentSol), 9) + ' SOL',
           sent: hidden ? '••••' : usdcAmount(week.data.sent),
           received: hidden ? '••••' : usdcAmount(week.data.received),
         }
@@ -128,6 +147,8 @@ export async function paymentCsv(api: ApiClient, scope: Scope, range: (typeof EX
       'Signature',
       'Request',
       'Receipt',
+      'Swapped SOL',
+      'Account setup SOL',
     ],
   ]
   let position: Page | null = null
@@ -152,6 +173,8 @@ export async function paymentCsv(api: ApiClient, scope: Scope, range: (typeof EX
         r.parts?.map((p) => p.signature).join(' ') ?? r.signature,
         item.id,
         item.receiptId,
+        r.paidSol ? formatUnits(BigInt(r.paidSol), 9) : '',
+        r.rentLamports ? formatUnits(BigInt(r.rentLamports), 9) : '',
       ])
     }
     position = result.next

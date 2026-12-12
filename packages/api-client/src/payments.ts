@@ -204,6 +204,8 @@ export function receiptDetails(r: NonNullable<ReturnType<typeof useReceipt>['dat
     { label: 'Network fee', value: formatUnits(BigInt(r.feeLamports), 9) + ' SOL' },
     { label: 'Fee payer', value: r.covered ? 'Kanjo' : address === r.feePayer ? 'You' : shortAddress(r.feePayer), copy: r.feePayer },
   ]
+  if (r.paidSol)
+    rows.splice(1, 0, { label: 'Paid with', value: formatUnits(BigInt(r.paidSol), 9) + ' SOL' }, { label: 'Swap', value: 'Raydium' })
   if (r.rentLamports && r.rentLamports !== '0')
     rows.splice(rows.length - 1, 0, { label: 'Account setup', value: formatUnits(BigInt(r.rentLamports), 9) + ' SOL' })
   if (r.acceptedByRecipient && r.creditedBase !== r.requestedBase)

@@ -17,6 +17,7 @@ export interface TransferPart {
   blockTime: string | null
 }
 export interface Receipt {
+  paidSol?: string
   rentLamports?: string
   covered?: boolean
   acceptedByRecipient?: boolean
@@ -51,6 +52,7 @@ async function advance(
   status: 'expired' | 'confirmed' | 'submitted' | 'finalized' | 'failed',
   credit?: Credit,
   networkDebit?: bigint,
+  setupDebit?: bigint,
 ) {
   await s.db.transaction(async (tx) => {
     const bill = await lockBill(tx, a.requestId)
@@ -110,11 +112,21 @@ async function advance(
       if (['paying', 'checking'].includes(bill.status)) await changeBill(s, tx, bill, 'open')
       return
     }
-    if (!['paying', 'checking'].includes(bill.status) || credit.credited !== bill.usdcBase || credit.from !== a.payer || !credit.succeeded)
+    if (
+      !['paying', 'checking'].includes(bill.status) ||
+      credit.credited !== bill.usdcBase ||
+      (!a.swap && credit.from !== a.payer) ||
+      !credit.succeeded
+    )
       throw new Error('Credit does not match the direct transfer')
     if (networkDebit === undefined || networkDebit < credit.feeLamports) throw new Error('Network costs unavailable')
+    const rent = setupDebit ?? networkDebit - credit.feeLamports
+    const paidSol = networkDebit - credit.feeLamports - rent
+    if (a.swap && (!a.payMaxBase || paidSol <= 0n || paidSol > a.payMaxBase || rent < 0n || !credit.signers.includes(a.payer)))
+      throw new Error('Swap debit did not match the reviewed limit')
     await issueReceipt(s, tx, bill, record.id, a.payer, credit, blockTime, now, undefined, {
-      rentLamports: String(networkDebit - credit.feeLamports),
+      ...(a.swap ? { paidSol: String(paidSol) } : {}),
+      rentLamports: String(rent),
       covered: !!a.sponsor,
     })
   })
@@ -132,7 +144,7 @@ export async function issueReceipt(
   blockTime: Date | null,
   now: Date,
   parts?: TransferPart[],
-  costs?: Pick<Receipt, 'rentLamports' | 'covered'>,
+  costs?: Pick<Receipt, 'rentLamports' | 'covered' | 'paidSol'>,
 ) {
   const [fulfilled] = await tx
     .insert(fulfillments)
@@ -192,7 +204,12 @@ async function verify(s: Services, id: string) {
     .where(eq(attempts.id, id))
   if (!item || !unresolved(item.a)) return
   const { a, bill } = item
-  if (a.route !== 'usdc' || a.cluster !== bill.cluster || !a.lastValidBlockHeight) return
+  if (
+    (a.route !== 'usdc' && !(a.route === 'swap' && a.swap && a.cluster === 'devnet')) ||
+    a.cluster !== bill.cluster ||
+    !a.lastValidBlockHeight
+  )
+    return
   const rpc = s.chain.rpc(a.cluster)
   const [known] = await s.db.select().from(signatures).where(eq(signatures.attemptId, id))
   // Anchor negative checks to a finalized slot. Never expire on a timeout or a stale RPC.
@@ -236,7 +253,24 @@ async function verify(s: Services, id: string) {
       throw new Error('Unexpected transaction signers')
     if (credit.succeeded && (!parsed.meta.postTokenBalances || !parsed.meta.preTokenBalances)) return
     const debit = BigInt(parsed.meta.preBalances[0]!) - BigInt(parsed.meta.postBalances[0]!)
-    await advance(s, a, credit.succeeded ? 'finalized' : 'failed', credit, debit)
+    let setup: bigint | undefined
+    if (a.swap && credit.succeeded) {
+      const index = parsed.transaction.message.accountKeys.findIndex((key) => String(key.pubkey) === a.swap!.target)
+      if (index < 0 || credit.account !== a.swap.target) throw new Error('Missing swap destination')
+      const via = parsed.transaction.message.accountKeys.findIndex((key) => String(key.pubkey) === a.swap!.via.account)
+      if (via < 0 || via === index) throw new Error('Missing intermediate swap account')
+      const rentAt = (i: number) => BigInt(parsed.meta!.postBalances[i]!) - BigInt(parsed.meta!.preBalances[i]!)
+      if (
+        rentAt(via) < 0n ||
+        rentAt(index) < 0n ||
+        rentAt(via) > BigInt(a.swap.routeRentLamports) ||
+        rentAt(via) + rentAt(index) > BigInt(a.swap.rentLamports) ||
+        credit.feeLamports !== BigInt(a.swap.feeLamports)
+      )
+        throw new Error('Swap costs exceeded the review')
+      setup = rentAt(index) + rentAt(via)
+    }
+    await advance(s, a, credit.succeeded ? 'finalized' : 'failed', credit, debit, setup)
     return
   }
   if (seen?.confirmationStatus === 'confirmed') {
@@ -281,7 +315,7 @@ export async function startPayments(s: Services) {
       const active = await s.db
         .select({ id: attempts.id })
         .from(attempts)
-        .where(and(eq(attempts.route, 'usdc'), inArray(attempts.status, UNRESOLVED_ATTEMPT_STATUSES)))
+        .where(and(inArray(attempts.route, ['usdc', 'swap']), inArray(attempts.status, UNRESOLVED_ATTEMPT_STATUSES)))
         .orderBy(asc(attempts.updatedAt))
       for (const item of active) await check(item.id)
     } finally {

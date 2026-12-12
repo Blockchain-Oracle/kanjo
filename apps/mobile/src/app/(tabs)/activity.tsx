@@ -69,14 +69,16 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
       {summary ? (
         <View style={{ padding: 16, backgroundColor: p.raised, borderRadius: 22, gap: 10, borderWidth: 1, borderColor: p.line }}>
           <T role="rowTitle">Last 7 days</T>
-          {(['Received', 'Sent'] as const).map((label) => (
-            <View key={label} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between' }}>
-              <T role="bodySm" tone="fg2">
-                {label}
-              </T>
-              <T role="buttonSm">{label === 'Received' ? summary.received : summary.sent}</T>
-            </View>
-          ))}
+          {[['Received', summary.received], ['Sent', summary.sent], ...(summary.sentSol ? [['Paid with SOL', summary.sentSol]] : [])].map(
+            ([label, value]) => (
+              <View key={label} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between' }}>
+                <T role="bodySm" tone="fg2">
+                  {label}
+                </T>
+                <T role="buttonSm">{value}</T>
+              </View>
+            ),
+          )}
         </View>
       ) : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -129,7 +131,7 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
               onPress={() => go({ pathname: '/r/[id]', params: { id: row.id } })}
               style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 12, minHeight: 66 }}
             >
-              <Logo symbol="USDC" src={rates.data?.value.coins['usd-coin']?.image} size={36} />
+              <Logo symbol={row.symbol} src={rates.data?.value.coins[row.symbol === 'SOL' ? 'solana' : 'usd-coin']?.image} size={36} />
               <View style={{ flex: 1, gap: 4 }}>
                 <T role="rowTitle">{row.name}</T>
                 <T role="rowSub" tone="fg2" numberOfLines={2}>

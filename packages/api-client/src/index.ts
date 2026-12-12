@@ -54,3 +54,4 @@ export { useScanner } from './scan'
 export { useCredits } from './review'
 
 export { useRefundReceipt, refundDetails, useRefund, type RefundPart } from './refunds'
+export { useSwapPayment } from './swap-payment'

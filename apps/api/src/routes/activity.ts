@@ -95,7 +95,7 @@ export function activityRoutes(s: Services) {
         const body = receipt?.body as Receipt | undefined
         return {
           ...publicBill(bill, receipt?.id ?? null),
-          at: new Date(Math.max(bill.updatedAt.getTime(),bill.createdAt.getTime())).toISOString(),
+          at: new Date(Math.max(bill.updatedAt.getTime(), bill.createdAt.getTime())).toISOString(),
           incoming: bill.ownerWallet === address,
           needsReview,
           reviewBase,
@@ -115,7 +115,8 @@ export function activityRoutes(s: Services) {
       const [sums] = await s.db
         .select({
           received: sql<string>`coalesce(sum((${receipts.body}->>'creditedBase')::numeric) filter (where ${receipts.body}->>'recipient' = ${address}),0)::text`,
-          sent: sql<string>`coalesce(sum((${receipts.body}->>'creditedBase')::numeric) filter (where ${receipts.body}->>'payer' = ${address}),0)::text`,
+          sent: sql<string>`coalesce(sum((${receipts.body}->>'creditedBase')::numeric) filter (where ${receipts.body}->>'payer' = ${address} and ${receipts.body}->>'paidSol' is null),0)::text`,
+          sentSol: sql<string>`coalesce(sum((${receipts.body}->>'paidSol')::numeric) filter (where ${receipts.body}->>'payer' = ${address}),0)::text`,
         })
         .from(receipts)
         .where(
@@ -125,6 +126,6 @@ export function activityRoutes(s: Services) {
             sql`(${receipts.body}->>'recipient' = ${address} or ${receipts.body}->>'payer' = ${address})`,
           ),
         )
-      return c.json({ since: since.toISOString(), received: sums?.received ?? '0', sent: sums?.sent ?? '0' })
+      return c.json({ since: since.toISOString(), received: sums?.received ?? '0', sent: sums?.sent ?? '0', sentSol: sums?.sentSol ?? '0' })
     })
 }

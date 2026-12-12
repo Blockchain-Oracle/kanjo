@@ -159,6 +159,42 @@ export const requests = pgTable(
   ],
 )
 
+/** A reviewed route is never a live attempt. Unsigned candidates expire without blocking the request. */
+export type SwapReview = {
+  source: 'raydium'
+  via: { mint: string; account: string }
+  routeRentLamports: string
+  payer: string
+  recipient: string
+  target: string
+  reference: string
+  usdcBase: string
+  estimate: string
+  maximum: string
+  impact: number | null
+  feeLamports: string
+  rentLamports: string
+  pools: string[]
+  expiresAt: string
+}
+export const paymentQuotes = pgTable(
+  'payment_quotes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    requestId: text('request_id').notNull(),
+    cluster: cluster('cluster').notNull(),
+    review: jsonb('review').$type<SwapReview>().notNull(),
+    message: text('message').notNull(),
+    blockhash: text('blockhash').notNull(),
+    lastValidBlockHeight: u64('last_valid_block_height').notNull(),
+    expiresAt: at('expires_at').notNull(),
+  },
+  (t) => [
+    foreignKey({ name: 'payment_quote_request', columns: [t.requestId, t.cluster], foreignColumns: [requests.id, requests.cluster] }),
+    index('payment_quote_expiry').on(t.expiresAt),
+  ],
+)
+
 /** One try at paying a request: the message the payer signs, its bytes, and its fate. */
 export const attempts = pgTable(
   'attempts',
@@ -173,6 +209,7 @@ export const attempts = pgTable(
     /** The token the payer spends, and at most how much (base units). */
     payMint: text('pay_mint'),
     payMaxBase: u64('pay_max_base'),
+    swap: jsonb('swap').$type<SwapReview & { quoteId: string }>(),
     /** Stored after Kora signs. Retrying or verifying a wallet signature never calls the node again. */
     sponsor: jsonb('sponsor').$type<{
       address: string

@@ -13,6 +13,7 @@ import {
   useCredits,
   receiptDetails,
   usePayment,
+  useSwapPayment,
   useReceipt,
   useBillEntry,
   useLiveBill,
@@ -582,6 +583,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
     checkWallet,
   )
 
+  const [swap, setSwap] = useState(false)
   const then = '/r/' + id
   const say = (amount: string) => formatUnits(BigInt(amount), 9) + ' SOL'
   const quote = costs.data
@@ -603,8 +605,15 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
         ) : null}
       </Panel>
     )
+  if (cluster === 'devnet' && (quote.activeRoute === 'swap' || (swap && !quote.activeRoute)))
+    return <SolReview bill={bill} payer={payer} recipient={quote.recipient} back={quote.activeRoute ? null : () => setSwap(false)} />
   return (
     <Panel>
+      {cluster === 'devnet' && !quote.activeRoute && (
+        <Button kind="secondary" disabled={busy} onPress={() => setSwap(true)}>
+          Review a SOL swap
+        </Button>
+      )}
       <Line label="Available">
         <T role="buttonSm">{available}</T>
       </Line>
@@ -654,6 +663,58 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
       <Button disabled={!!short} busy={busy} onPress={() => void approve(signTransfer)}>
         {label}
       </Button>
+    </Panel>
+  )
+}
+
+function SolReview({ bill, payer, recipient, back }: { bill: Bill; payer: string; recipient: string; back: (() => void) | null }) {
+  const { checkWallet, signTransfer } = useTransferWallet(bill.cluster, payer)
+  const swap = useSwapPayment(api, bill, payer, recipient, queries, useNow(1000), checkWallet)
+
+  return (
+    <Panel>
+      {back && (
+        <Button kind="secondary" onPress={back} disabled={swap.busy || swap.submitted}>
+          Use USDC instead
+        </Button>
+      )}
+      {swap.quote && (
+        <>
+          <T role="rowTitle">{swap.route}</T>
+          <T role="rowSub">{swap.countdown}</T>
+          {swap.lines.map(([label, value]) => (
+            <Line key={label} label={label}>
+              <T role="buttonSm">{value}</T>
+            </Line>
+          ))}
+          {swap.impact ? <T role="bodySm">{swap.impact}</T> : null}
+          {swap.comparison ? (
+            <>
+              <T role="bodySm">Test rate · {swap.comparison}</T>
+              <PriceCredit at={swap.at} locale={LOCALE} />
+            </>
+          ) : null}
+          <T role="rowSub">Pay from · {shortAddress(payer)}</T>
+          <T role="rowSub" selectable>
+            Recipient · {swap.recipient}
+          </T>
+        </>
+      )}
+      {!!swap.message && (
+        <T role="bodySm" accessibilityLiveRegion="polite">
+          {swap.message}
+        </T>
+      )}
+      {swap.canRefresh && (
+        <Button kind="secondary" onPress={swap.refresh}>
+          Refresh quote
+        </Button>
+      )}
+      {swap.quote && (
+        <Button busy={swap.busy} disabled={swap.blocked} onPress={() => void swap.approve(signTransfer)}>
+          {swap.label}
+        </Button>
+      )}
     </Panel>
   )
 }
