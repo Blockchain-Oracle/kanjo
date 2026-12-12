@@ -13,9 +13,16 @@ COPY apps/site/package.json apps/site/
 COPY packages/domain/package.json packages/domain/
 COPY packages/solana/package.json packages/solana/
 COPY packages/api-client/package.json packages/api-client/
-RUN npm ci --workspace @kanjo/web --ignore-scripts
+COPY packages/tokens/package.json packages/tokens/
+# The API's dependencies too: the API client's types are compiled from the API's routes.
+RUN npm ci --workspace @kanjo/web --workspace @kanjo/api-client --workspace @kanjo/api --ignore-scripts
 COPY packages/domain packages/domain
+COPY packages/solana packages/solana
+COPY packages/tokens packages/tokens
+COPY packages/api-client packages/api-client
+COPY apps/api apps/api
 COPY apps/web apps/web
+RUN npm run build --workspace @kanjo/api-client
 # Public build-time setting only (bundled into the browser); never a key.
 ARG VITE_MWA_REMOTE_HOST_AUTHORITY=
 RUN npm run build --workspace @kanjo/web

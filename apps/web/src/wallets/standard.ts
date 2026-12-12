@@ -5,6 +5,7 @@
  */
 import {
   CLUSTERS,
+  WalletProblem,
   signInOutput,
   type ClusterId,
   type KanjoWallet,
@@ -121,7 +122,7 @@ export async function connectAndSignIn(wallet: Wallet, cluster: ClusterId, input
   const connect = (wallet.features as StandardConnectFeature)[StandardConnect]
   const { accounts } = await connect.connect()
   const account = accounts.find((a) => a.chains.includes(chain)) ?? accounts[0]
-  if (!account) throw new Error(`${wallet.name} returned no account`)
+  if (!account) throw new WalletProblem(`${wallet.name} returned no account.`)
 
   const signMessage = (wallet.features as Partial<SolanaSignMessageFeature>)[SolanaSignMessage]
   if (!signMessage) return { account, output: null }
@@ -151,10 +152,10 @@ export async function signInWithAccount(
   input: SignInInput,
 ): Promise<SignInOutput> {
   const signMessage = (wallet.features as Partial<SolanaSignMessageFeature>)[SolanaSignMessage]
-  if (!signMessage) throw new Error(`${wallet.name} can't sign messages`)
+  if (!signMessage) throw new WalletProblem(`${wallet.name} can't sign messages.`)
   const message = new TextEncoder().encode(createSignInMessageText({ ...input, address: account.address }))
   const [signed] = await signMessage.signMessage({ account, message })
-  if (!signed) throw new Error(`${wallet.name} returned no signature`)
+  if (!signed) throw new WalletProblem(`${wallet.name} returned no signature.`)
   return signInOutput({
     address: account.address,
     publicKey: Uint8Array.from(account.publicKey),
@@ -182,17 +183,17 @@ export function standardWallet(wallet: Wallet, account: WalletAccount, cluster: 
     },
     async signMessage(message) {
       const feature = features[SolanaSignMessage]
-      if (!feature) throw new Error(`${wallet.name} can't sign messages`)
+      if (!feature) throw new WalletProblem(`${wallet.name} can't sign messages.`)
       const [signed] = await feature.signMessage({ account, message })
-      if (!signed) throw new Error(`${wallet.name} returned no signature`)
+      if (!signed) throw new WalletProblem(`${wallet.name} returned no signature.`)
       return signed.signature
     },
     async signTransaction(transaction) {
       const feature = features[SolanaSignTransaction]
-      if (!feature) throw new Error(`${wallet.name} can't sign transactions`)
+      if (!feature) throw new WalletProblem(`${wallet.name} can't sign transactions.`)
       // Wallet Standard signs in place: the fee payer's signature already on the bytes stays.
       const [signed] = await feature.signTransaction({ account, transaction, chain })
-      if (!signed) throw new Error(`${wallet.name} returned no transaction`)
+      if (!signed) throw new WalletProblem(`${wallet.name} returned no transaction.`)
       return signed.signedTransaction
     },
   }

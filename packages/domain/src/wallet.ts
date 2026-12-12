@@ -34,6 +34,27 @@ export interface KanjoWallet {
   signTransaction(transaction: Uint8Array): Promise<Uint8Array>
 }
 
+/**
+ * A wallet failure in words written for a person (whole sentences), shown as it is. Anything else a
+ * wallet library or the platform throws is never shown raw: it can be a Java exception or an RPC dump.
+ */
+export class WalletProblem extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options)
+    this.name = 'WalletProblem'
+  }
+}
+
+/** The first error of `type` along `error`'s cause chain, for errors a wallet library wraps. */
+export function causeOf<T>(error: unknown, type: abstract new (...args: never[]) => T): T | null {
+  const seen = new Set<unknown>()
+  for (let cause = error; cause != null && !seen.has(cause); cause = (cause as { cause?: unknown }).cause) {
+    if (cause instanceof type) return cause
+    seen.add(cause)
+  }
+  return null
+}
+
 const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 
 /** Bytes as standard base64, which the API's sign-in schema takes. Written out, so it runs the same on Hermes, browsers and Node. */

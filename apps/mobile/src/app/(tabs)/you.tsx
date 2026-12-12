@@ -4,6 +4,7 @@
  * Seeker check and the home screen widget; iOS adds widgets and the Live Activity. Every change
  * applies at once and survives a restart.
  */
+import { sayProblem } from '@kanjo/api-client'
 import {
   COINGECKO_CREDIT_URL,
   CURRENCY_FLAG,
@@ -71,7 +72,7 @@ export default function You() {
       // As on the board: with no wallet left, Home's guest view; otherwise the next wallet's Home.
       router.dismissTo('/')
     } catch (error) {
-      setProblem(`Couldn't disconnect: ${(error as Error).message}. Try again.`)
+      setProblem(`Couldn't disconnect. ${sayProblem(error, 'Try again.')}`)
     }
   }
 
@@ -137,7 +138,9 @@ export default function You() {
           <Row
             glyph="wallet"
             title="Wallets"
-            sub={prefs.wallets.length ? `${prefs.wallets.length} on this device · switch or add one` : 'None yet · add one'}
+            sub={
+              prefs.wallets.length ? `${prefs.wallets.length} on this device · switch or add one` : 'None yet · add one'
+            }
             subLines={2}
             onPress={() => setSheet('wallets')}
           />
@@ -149,13 +152,25 @@ export default function You() {
             glyph="hand-coins"
             title="Payment received"
             sub="When a request is paid"
-            end={<Switch on={prefs.notifyPayments} label="Payment received" onChange={(notifyPayments) => setPrefs({ notifyPayments })} />}
+            end={
+              <Switch
+                on={prefs.notifyPayments}
+                label="Payment received"
+                onChange={(notifyPayments) => setPrefs({ notifyPayments })}
+              />
+            }
           />
           <Row
             glyph="calendar-blank"
             title="Weekly digest"
             sub="Mondays"
-            end={<Switch on={prefs.notifyDigest} label="Weekly digest" onChange={(notifyDigest) => setPrefs({ notifyDigest })} />}
+            end={
+              <Switch
+                on={prefs.notifyDigest}
+                label="Weekly digest"
+                onChange={(notifyDigest) => setPrefs({ notifyDigest })}
+              />
+            }
           />
         </Group>
 
@@ -208,7 +223,12 @@ export default function You() {
 
         <Group title="Data">
           <Row glyph="export" title="Export activity" sub="CSV of your receipts" href="/export" />
-          <Row glyph="info" title="Data sources" sub="Prices by CoinGecko. Token checks by GeckoTerminal. Balances from Solana RPC." subLines={3} />
+          <Row
+            glyph="info"
+            title="Data sources"
+            sub="Prices by CoinGecko. Token checks by GeckoTerminal. Balances from Solana RPC."
+            subLines={3}
+          />
           <Row glyph="question" title="Help" sub="How requests, routes and fees work" subLines={2} />
         </Group>
 
@@ -259,7 +279,9 @@ function NetworkSheet({ open, onClose, cluster }: { open: boolean; onClose: () =
           facts={['Card top-ups', 'Trading']}
           onSelect={() => choose('mainnet')}
         />
-        <T role="bodySm">Your address is the same on both. Balances, requests and receipts stay on the network they were made on.</T>
+        <T role="bodySm">
+          Your address is the same on both. Balances, requests and receipts stay on the network they were made on.
+        </T>
       </View>
     </Sheet>
   )

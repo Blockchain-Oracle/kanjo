@@ -7,6 +7,8 @@ import { hc } from 'hono/client'
 
 import type { AppType } from '../../../apps/api/src/app'
 
+import { Unreachable } from './problems'
+
 // Assigned once so the compiler works the client's type out at build time.
 const client = hc<AppType>('')
 export type ApiClient = typeof client
@@ -21,8 +23,15 @@ export interface ApiClientOptions {
 
 /** A client for `baseUrl` that sends the session token when there is one. */
 export function createApiClient(baseUrl: string, options: ApiClientOptions = {}): ApiClient {
+  // Read at call time: React Native and tests may replace the global fetch after this module loads.
+  const send = (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) =>
+    (options.fetch ?? globalThis.fetch)(input, init).catch((error: unknown) => {
+      // A cancelled call stays an AbortError, which TanStack Query expects.
+      if ((error as { name?: unknown }).name === 'AbortError') throw error
+      throw new Unreachable(error)
+    })
   return hcWithType(baseUrl, {
-    ...(options.fetch ? { fetch: options.fetch } : {}),
+    fetch: send,
     headers: async (): Promise<Record<string, string>> => {
       const token = await options.token?.()
       return token ? { Authorization: `Bearer ${token}` } : {}
@@ -33,4 +42,5 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
 export { DetailedError, parseResponse } from 'hono/client'
 export type { InferRequestType, InferResponseType } from 'hono/client'
 
+export { Unreachable, sayProblem } from './problems'
 export { apiProblem, createQueries, QUERY_ROOTS, shouldRetry, type ApiProblem, type Queries } from './queries'

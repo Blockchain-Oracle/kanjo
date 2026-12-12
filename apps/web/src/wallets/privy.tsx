@@ -4,6 +4,7 @@
  * OAuth skips Privy's create-on-login), shows the address to confirm, then signs the SIWS message
  * with it. The same Google account recovers the same address on any device.
  */
+import { sayProblem } from '@kanjo/api-client'
 import { fromBase58, signatureBytes, signInOutput, type ClusterId } from '@kanjo/domain'
 import { PrivyProvider, useLoginWithOAuth, usePrivy } from '@privy-io/react-auth'
 import { useCreateWallet, useExportWallet, useSignMessage, useWallets } from '@privy-io/react-auth/solana'
@@ -43,7 +44,7 @@ function googleProblem(error: unknown) {
   const text = String((error as { message?: string })?.message ?? error)
   if (/disallowed_login_method|not allowed/i.test(text)) return "Google sign-in isn't available for Kanjo right now."
   if (/popup|cancel|closed|denied/i.test(text)) return 'Google sign-in was closed before it finished.'
-  return `Google sign-in didn't finish: ${text.replace(/\.+$/, '')}.`
+  return `Google sign-in didn't finish. ${sayProblem(error, 'Try again.')}`
 }
 
 /** Set while Google has the person, so coming back without an answer (browser back) is a cancel, not a restart. */
@@ -107,9 +108,7 @@ function CreateFlow({ cluster, onConfirmed, onCancel }: CreateProps) {
   useEffect(() => {
     if (!ready || !authenticated || !walletsReady || embedded || creating.current) return
     creating.current = true
-    createWallet().catch((error: Error) =>
-      onCancel(`Your wallet wasn't created: ${error.message.replace(/\.+$/, '')}.`),
-    )
+    createWallet().catch((error: unknown) => onCancel(`Your wallet wasn't created. ${sayProblem(error, 'Try again.')}`))
   }, [ready, authenticated, walletsReady, embedded, createWallet, onCancel])
 
   const confirm = async () => {
@@ -140,7 +139,7 @@ function CreateFlow({ cluster, onConfirmed, onCancel }: CreateProps) {
       }
       onConfirmed(address, signedIn)
     } catch (error) {
-      setProblem(`Couldn't sign in with your new wallet: ${(error as Error).message}`)
+      setProblem(`Couldn't sign in with your new wallet. ${sayProblem(error, 'Try again.')}`)
     } finally {
       setSigning(false)
     }
@@ -226,7 +225,7 @@ function ExportRunner({ address, onDone }: { address: string; onDone: (problem: 
     started.current = true
     exportWallet({ address })
       .then(() => onDone(null))
-      .catch((error: Error) => onDone(error.message))
+      .catch((error: unknown) => onDone(sayProblem(error, 'Try again.')))
   }, [ready, authenticated, address, exportWallet, initOAuth, onDone])
   return null
 }

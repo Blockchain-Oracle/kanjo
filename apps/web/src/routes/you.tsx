@@ -2,6 +2,7 @@
  * You (S02 checks 33–35): network, display currency, theme, hidden balances and the wallets in this
  * browser. Every change applies at once and survives a reload.
  */
+import { sayProblem } from '@kanjo/api-client'
 import {
   COINGECKO_CREDIT_URL,
   DISPLAY_CURRENCIES,
@@ -51,7 +52,7 @@ function You() {
       // As on the board: with no wallet left, Home's guest view; otherwise the next wallet's Home.
       void navigate({ to: '/' })
     } catch (error) {
-      setProblem(`Couldn't disconnect: ${(error as Error).message}. Try again.`)
+      setProblem(`Couldn't disconnect. ${sayProblem(error, 'Try again.')}`)
     }
   }
 
@@ -203,7 +204,7 @@ function You() {
             address={wallet.address}
             onDone={(error) => {
               setExporting(false)
-              if (error) setProblem(`The recovery key didn't open: ${error}`)
+              if (error) setProblem(`The recovery key didn't open. ${error}`)
             }}
           />
         </Suspense>

@@ -4,6 +4,7 @@
  * new phone), shows the address to confirm, then signs the SIWS message with it. The same sign-in
  * recovers the same address on any device.
  */
+import { sayProblem } from '@kanjo/api-client'
 import { fromBase58, signInOutput, toBase64, type ClusterId } from '@kanjo/domain'
 import { PrivyProvider, useEmbeddedSolanaWallet, useLoginWithOAuth, usePrivy } from '@privy-io/expo'
 import { createSignInMessageText } from '@solana/wallet-standard-util'
@@ -31,9 +32,10 @@ const PROVIDER_NAME: Record<SignInProvider, string> = { google: 'Google', apple:
 export function signInProblem(provider: SignInProvider, error: unknown) {
   const name = PROVIDER_NAME[provider]
   const text = String((error as { message?: string })?.message ?? error)
-  if (/disallowed_login_method|not allowed|not enabled/i.test(text)) return `${name} sign-in isn't available for Kanjo right now.`
+  if (/disallowed_login_method|not allowed|not enabled/i.test(text))
+    return `${name} sign-in isn't available for Kanjo right now.`
   if (isRejection(error)) return `${name} sign-in was closed before it finished.`
-  return `${name} sign-in didn't finish: ${text.replace(/\.+$/, '')}.`
+  return `${name} sign-in didn't finish. ${sayProblem(error, 'Try again.')}`
 }
 
 export type CreateState =
@@ -66,10 +68,14 @@ export function usePrivyCreate(provider: SignInProvider, cluster: ClusterId) {
     if (!user || wallet || creating.current) return
     if (solana.status === 'not-created' && solana.create) {
       creating.current = true
-      solana.create().catch((error: Error) => setProblem(`Your wallet wasn't created: ${error.message.replace(/\.+$/, '')}.`))
+      solana
+        .create()
+        .catch((error: unknown) => setProblem(`Your wallet wasn't created. ${sayProblem(error, 'Try again.')}`))
     } else if (solana.status === 'needs-recovery' && solana.recover) {
       creating.current = true
-      solana.recover().catch((error: Error) => setProblem(`Your wallet wasn't restored: ${error.message.replace(/\.+$/, '')}.`))
+      solana
+        .recover()
+        .catch((error: unknown) => setProblem(`Your wallet wasn't restored. ${sayProblem(error, 'Try again.')}`))
     }
   }, [user, wallet, solana])
 

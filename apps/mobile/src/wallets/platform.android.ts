@@ -7,7 +7,15 @@
  * Only this file and other `.android` files import the wallet libraries: their native modules exist
  * only on Android (AGENTS.md).
  */
-import { CLUSTERS, fromBase64, signInOutput, toBase64, type ClusterId, type SignInOutput } from '@kanjo/domain'
+import {
+  CLUSTERS,
+  WalletProblem,
+  fromBase64,
+  signInOutput,
+  toBase64,
+  type ClusterId,
+  type SignInOutput,
+} from '@kanjo/domain'
 import { SeekerConnect, SeekerConnectError } from '@solana-mobile/seeker-connect-react-native'
 import {
   SolanaMobileWalletAdapterProtocolError,
@@ -28,7 +36,11 @@ import { Declined, type Connected, type Method, type MethodId, type PlatformWall
 const SIGNATURE_BYTES = 64
 
 /** MWA says "no" as a protocol error with a number: authorization declined, not signed, not sent. */
-const MWA_REFUSALS: readonly number[] = [MwaCode.ERROR_AUTHORIZATION_FAILED, MwaCode.ERROR_NOT_SIGNED, MwaCode.ERROR_NOT_SUBMITTED]
+const MWA_REFUSALS: readonly number[] = [
+  MwaCode.ERROR_AUTHORIZATION_FAILED,
+  MwaCode.ERROR_NOT_SIGNED,
+  MwaCode.ERROR_NOT_SUBMITTED,
+]
 const declined = (error: unknown) =>
   (error instanceof SolanaMobileWalletAdapterProtocolError && MWA_REFUSALS.includes(error.code)) || isRejection(error)
 const base58 = (bytes: Uint8Array) => getAddressDecoder().decode(bytes) as string
@@ -45,7 +57,12 @@ const METHODS: readonly Method[] = [
     sub: "Seeker's built-in wallet, approved with the phone's secure key",
     chip: 'Seeker',
   },
-  { id: 'google', glyph: 'google-logo', title: 'Create one with Google', sub: 'A new wallet you own, recovered by signing in' },
+  {
+    id: 'google',
+    glyph: 'google-logo',
+    title: 'Create one with Google',
+    sub: 'A new wallet you own, recovered by signing in',
+  },
 ]
 
 /** Signs in when the wallet returned an output; a declined sign-in still connects (check 24b). */
@@ -78,7 +95,7 @@ async function connectPhone(cluster: ClusterId): Promise<Connected> {
       throw error
     }
     const account = authorization.accounts[0]
-    if (!account) throw new Error('The wallet returned no account')
+    if (!account) throw new WalletProblem('The wallet returned no account.')
     const publicKey = fromBase64(account.address)
     const address = base58(publicKey)
     let output: SignInOutput | null = null
@@ -94,17 +111,31 @@ async function connectPhone(cluster: ClusterId): Promise<Connected> {
       // A wallet without MWA sign-in: the same message, signed in the same session.
       const message = new TextEncoder().encode(createSignInMessageText({ ...issued.input, address }))
       try {
-        const { signed_payloads } = await wallet.signMessages({ addresses: [account.address], payloads: [toBase64(message)] })
+        const { signed_payloads } = await wallet.signMessages({
+          addresses: [account.address],
+          payloads: [toBase64(message)],
+        })
         const signed = signed_payloads[0] ? fromBase64(signed_payloads[0]) : null
         // MWA returns the message with its signature appended.
         if (signed && signed.length >= SIGNATURE_BYTES) {
-          output = signInOutput({ address, publicKey, signedMessage: message, signature: signed.slice(-SIGNATURE_BYTES) })
+          output = signInOutput({
+            address,
+            publicKey,
+            signedMessage: message,
+            signature: signed.slice(-SIGNATURE_BYTES),
+          })
         }
       } catch (error) {
         if (!declined(error)) throw error
       }
     }
-    return { address, output, authToken: authorization.auth_token, walletUriBase: authorization.wallet_uri_base, label: account.label ?? null }
+    return {
+      address,
+      output,
+      authToken: authorization.auth_token,
+      walletUriBase: authorization.wallet_uri_base,
+      label: account.label ?? null,
+    }
   })
   await SecureStore.setItemAsync(
     authKey(cluster, result.address),
@@ -129,7 +160,7 @@ async function connectSeedVault(cluster: ClusterId): Promise<Connected> {
     return await finish(cluster, issued, signed.address, output, 'seeker-connect', 'Seed Vault')
   } catch (error) {
     if (error instanceof SeekerConnectError && error.code === 'no-wallet-found') {
-      throw new Error('No Seed Vault wallet on this phone. Seed Vault comes with a Seeker.', { cause: error })
+      throw new WalletProblem('No Seed Vault wallet on this phone. Seed Vault comes with a Seeker.', { cause: error })
     }
     if (!declined(error)) throw error
     // Declined the sign-in after connecting: keep the connection without a session (check 24b).

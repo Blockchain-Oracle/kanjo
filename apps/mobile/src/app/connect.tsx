@@ -4,7 +4,8 @@
  * by deeplink, or a new wallet from Apple or Google. Connecting signs in with SIWS in the same
  * approval where the wallet can. Returns to the screen that asked (`then`, an internal path only).
  */
-import { shortAddress, type ClusterId } from '@kanjo/domain'
+import { Unreachable, sayProblem } from '@kanjo/api-client'
+import { causeOf, shortAddress, type ClusterId } from '@kanjo/domain'
 import { router, useLocalSearchParams, type Href } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { Animated, AppState, Easing, Linking, View } from 'react-native'
@@ -55,7 +56,11 @@ export default function Connect() {
       setPhase({ kind: 'connected', ...result })
     } catch (error) {
       if (id !== attempt.current) return
-      setPhase(error instanceof Declined || isRejection(error) ? { kind: 'rejected' } : { kind: 'failed', message: problemText(error) })
+      setPhase(
+        error instanceof Declined || isRejection(error)
+          ? { kind: 'rejected' }
+          : { kind: 'failed', message: problemText(error) },
+      )
     }
   }
 
@@ -90,7 +95,11 @@ export default function Connect() {
         title="Connected"
         parent="Back"
         glow="soft"
-        dock={<Button onPress={() => finish()}>{then === '/test-funds' ? 'Get test funds' : then && then !== '/' ? 'Continue' : 'Go to Home'}</Button>}
+        dock={
+          <Button onPress={() => finish()}>
+            {then === '/test-funds' ? 'Get test funds' : then && then !== '/' ? 'Continue' : 'Go to Home'}
+          </Button>
+        }
       >
         <View style={{ gap: 16 }}>
           <StatusBlock glyph="check" tone="ember" title="Wallet connected">
@@ -117,7 +126,9 @@ export default function Connect() {
   return (
     <Screen kind="pushed" title="Connect a wallet" parent="Back">
       <View style={{ gap: 12 }}>
-        {phase.kind === 'rejected' ? <Problem>You declined in your wallet. Nothing was connected. Try again or pick another way.</Problem> : null}
+        {phase.kind === 'rejected' ? (
+          <Problem>You declined in your wallet. Nothing was connected. Try again or pick another way.</Problem>
+        ) : null}
         {phase.kind === 'failed' ? <Problem>{phase.message}</Problem> : null}
         <T role="bodySm">Kanjo never holds your funds. Your wallet approves every payment.</T>
         <View style={{ gap: 12 }}>
@@ -149,20 +160,28 @@ export default function Connect() {
         {phase.kind === 'apps' && apps ? (
           <WalletApps cluster={cluster} onPick={(app) => void run(apps, app)} />
         ) : (
-          <Connecting active={phase.kind === 'connecting'} cluster={cluster} app={phase.kind === 'connecting' ? phase.app : undefined} onCancel={cancel} />
+          <Connecting
+            active={phase.kind === 'connecting'}
+            cluster={cluster}
+            app={phase.kind === 'connecting' ? phase.app : undefined}
+            onCancel={cancel}
+          />
         )}
       </Sheet>
     </Screen>
   )
 }
 
-/** What went wrong, said for a person: no wallet app answering is the common case. */
+/**
+ * What went wrong, said for a person. Only our own words reach the screen: the server's message, a
+ * WalletProblem we wrote, or the sentences here; never a wallet library's or the platform's raw text.
+ */
 function problemText(error: unknown) {
-  const { code, message } = error as { code?: unknown; message?: string }
-  if (code === 'ERROR_WALLET_NOT_FOUND')
+  if ((error as { code?: unknown }).code === 'ERROR_WALLET_NOT_FOUND')
     return 'No wallet app on this phone answered. Install a Solana wallet app, or create a wallet with Google.'
-  const detail = (message ?? String(error)).replace(/\.+$/, '')
-  return `The wallet didn't connect: ${detail}. Try again or pick another way.`
+  if (causeOf(error, Unreachable))
+    return "Couldn't reach Kanjo, so nothing was connected. Check your connection, then try again."
+  return `${sayProblem(error, "Your wallet didn't finish connecting.")} Nothing was connected. Try again or pick another way.`
 }
 
 /** iOS: which wallet app "Wallet app" opens. Backpack's deeplinks reach Solana Mainnet only. */
@@ -193,13 +212,30 @@ function WalletApps({ cluster, onPick }: { cluster: ClusterId; onPick: (app: Wal
  * deeplink wallet hands back to Kanjo without an answer, it most likely isn't installed (its link
  * opened the website): say so and offer its App Store page (check 20).
  */
-function Connecting({ active, cluster, app, onCancel }: { active: boolean; cluster: ClusterId; app?: WalletAppId; onCancel: () => void }) {
+function Connecting({
+  active,
+  cluster,
+  app,
+  onCancel,
+}: {
+  active: boolean
+  cluster: ClusterId
+  app?: WalletAppId
+  onCancel: () => void
+}) {
   const p = useEmber()
   const [shimmer] = useState(() => new Animated.Value(0))
   const [unanswered, setUnanswered] = useState<WalletAppId | null>(null)
   useEffect(() => {
     if (!active) return
-    const loop = Animated.loop(Animated.timing(shimmer, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.ease), useNativeDriver: true }))
+    const loop = Animated.loop(
+      Animated.timing(shimmer, {
+        toValue: 1,
+        duration: 1400,
+        easing: Easing.inOut(Easing.ease),
+        useNativeDriver: true,
+      }),
+    )
     loop.start()
     return () => loop.stop()
   }, [active, shimmer])
@@ -219,10 +255,21 @@ function Connecting({ active, cluster, app, onCancel }: { active: boolean; clust
     }
   }, [active, app])
   const wallet = unanswered ? WALLET_APPS[unanswered] : null
-  const disc = { width: 56, height: 56, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: p.inset } as const
+  const disc = {
+    width: 56,
+    height: 56,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: p.inset,
+  } as const
   return (
     <View style={{ gap: 12, alignItems: 'center' }}>
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 8, paddingBottom: 4 }}>
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 8, paddingBottom: 4 }}
+      >
         <View style={disc}>
           <CometMark width={30} />
         </View>
@@ -252,7 +299,13 @@ function Connecting({ active, cluster, app, onCancel }: { active: boolean; clust
           <T role="bodySm" accessibilityLiveRegion="polite" style={{ textAlign: 'center', color: p.fg }}>
             {`${wallet.name} didn't answer. If it isn't on this phone, get it from the App Store, or cancel and pick another way.`}
           </T>
-          <Button kind="tonal" trailing="arrow-square-out" style={{ alignSelf: 'stretch' }} onPress={() => void Linking.openURL(wallet.store)} label={`Get ${wallet.name} on the App Store, opens the App Store`}>
+          <Button
+            kind="tonal"
+            trailing="arrow-square-out"
+            style={{ alignSelf: 'stretch' }}
+            onPress={() => void Linking.openURL(wallet.store)}
+            label={`Get ${wallet.name} on the App Store, opens the App Store`}
+          >
             {`Get ${wallet.name}`}
           </Button>
         </>
@@ -293,8 +346,13 @@ function CreateWallet({
     return (
       <Screen kind="pushed" title="Connect a wallet" parent="Back">
         <View accessibilityState={{ busy: true }}>
-          <StatusBlock glyph="spinner-gap" title={state.step === 'creating' ? 'Creating your wallet' : `Opening ${name}`}>
-            {state.step === 'creating' ? 'This takes a few seconds.' : `Sign in with ${name} to create a wallet you own.`}
+          <StatusBlock
+            glyph="spinner-gap"
+            title={state.step === 'creating' ? 'Creating your wallet' : `Opening ${name}`}
+          >
+            {state.step === 'creating'
+              ? 'This takes a few seconds.'
+              : `Sign in with ${name} to create a wallet you own.`}
           </StatusBlock>
         </View>
       </Screen>
@@ -308,7 +366,7 @@ function CreateWallet({
       await confirm()
       onConfirmed()
     } catch (error) {
-      setProblem(`Couldn't sign in with your new wallet: ${(error as Error).message}`)
+      setProblem(`Couldn't sign in with your new wallet. ${sayProblem(error, 'Try again.')}`)
     } finally {
       setSigning(false)
     }
@@ -333,7 +391,8 @@ function CreateWallet({
       <View style={{ gap: 16 }}>
         {problem ? <Problem>{problem}</Problem> : null}
         <StatusBlock glyph="key" tone="ember" title="Check your new address">
-          This is the address {name} sign-in recovers on any device. Requests and test funds go here once you confirm it.
+          This is the address {name} sign-in recovers on any device. Requests and test funds go here once you confirm
+          it.
         </StatusBlock>
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 10 }}>
@@ -345,7 +404,10 @@ function CreateWallet({
           </T>
         </Card>
         {/* Privy's mobile SDK has no key export; the same sign-in on Kanjo's web app shows it. */}
-        <T role="bodySm">Only you can approve payments from it. You can export the recovery key from Kanjo on the web with the same {name} sign-in.</T>
+        <T role="bodySm">
+          Only you can approve payments from it. You can export the recovery key from Kanjo on the web with the same{' '}
+          {name} sign-in.
+        </T>
       </View>
     </Screen>
   )

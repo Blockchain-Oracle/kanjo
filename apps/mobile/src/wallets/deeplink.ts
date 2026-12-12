@@ -8,7 +8,7 @@
  * Pure JavaScript (Linking, TweetNaCl, the secure store), so nothing here touches a native wallet
  * module.
  */
-import { fromBase58, type ClusterId } from '@kanjo/domain'
+import { WalletProblem, fromBase58, type ClusterId } from '@kanjo/domain'
 import { getBase58Decoder } from '@solana/kit'
 import * as SecureStore from 'expo-secure-store'
 import { Linking } from 'react-native'
@@ -24,11 +24,29 @@ const toBase58 = (bytes: Uint8Array) => getBase58Decoder().decode(bytes)
  * `store` is the App Store listing, for when the wallet isn't installed: its universal link then
  * opens the wallet's website instead of the app, and no answer comes back (check 20).
  */
-export const WALLET_APPS: Record<WalletAppId, { name: string; base: string; clusters: readonly ClusterId[]; store: string }> = {
-  phantom: { name: 'Phantom', base: 'https://phantom.com/ul/v1', clusters: ['devnet', 'mainnet'], store: 'https://apps.apple.com/app/id1598432977' },
-  solflare: { name: 'Solflare', base: 'https://solflare.com/ul/v1', clusters: ['devnet', 'mainnet'], store: 'https://apps.apple.com/app/id1580902717' },
+export const WALLET_APPS: Record<
+  WalletAppId,
+  { name: string; base: string; clusters: readonly ClusterId[]; store: string }
+> = {
+  phantom: {
+    name: 'Phantom',
+    base: 'https://phantom.com/ul/v1',
+    clusters: ['devnet', 'mainnet'],
+    store: 'https://apps.apple.com/app/id1598432977',
+  },
+  solflare: {
+    name: 'Solflare',
+    base: 'https://solflare.com/ul/v1',
+    clusters: ['devnet', 'mainnet'],
+    store: 'https://apps.apple.com/app/id1580902717',
+  },
   // Backpack's deeplinks take only mainnet-beta (and Eclipse) as the cluster.
-  backpack: { name: 'Backpack', base: 'https://backpack.app/ul/v1', clusters: ['mainnet'], store: 'https://apps.apple.com/app/id6445964121' },
+  backpack: {
+    name: 'Backpack',
+    base: 'https://backpack.app/ul/v1',
+    clusters: ['mainnet'],
+    store: 'https://apps.apple.com/app/id6445964121',
+  },
 }
 
 const REPLY = 'kanjo://wallet-reply'
@@ -78,7 +96,7 @@ async function open(url: string): Promise<URLSearchParams> {
 
 function decrypt(data: string, nonce: string, secret: Uint8Array): unknown {
   const opened = nacl.box.open.after(fromBase58(data), fromBase58(nonce), secret)
-  if (!opened) throw new Error("The wallet's answer couldn't be read")
+  if (!opened) throw new WalletProblem("The wallet's answer couldn't be read.")
   return JSON.parse(new TextDecoder().decode(opened))
 }
 
@@ -126,7 +144,7 @@ export async function connectApp(app: WalletAppId, cluster: ClusterId): Promise<
   }
   const nonce = params.get('nonce')
   const data = params.get('data')
-  if (!walletKey || !nonce || !data) throw new Error(`${wallet.name} answered without a connection`)
+  if (!walletKey || !nonce || !data) throw new WalletProblem(`${wallet.name} answered without a connection.`)
   const secret = nacl.box.before(fromBase58(walletKey), keys.secretKey)
   const { public_key, session } = decrypt(data, nonce, secret) as { public_key: string; session: string }
   const saved: Session = {
@@ -144,7 +162,7 @@ export async function connectApp(app: WalletAppId, cluster: ClusterId): Promise<
 /** Asks the connected wallet to sign a message; returns the 64-byte signature. */
 export async function signMessageWith(cluster: ClusterId, address: string, message: Uint8Array): Promise<Uint8Array> {
   const saved = await readSession(cluster, address)
-  if (!saved) throw new Error('This wallet is no longer connected on this phone')
+  if (!saved) throw new WalletProblem('This wallet is no longer connected on this phone.')
   const secret = fromBase58(saved.sharedSecret)
   const { nonce, payload } = encrypt({ message: toBase58(message), session: saved.session, display: 'utf8' }, secret)
   const query = new URLSearchParams({
@@ -156,7 +174,7 @@ export async function signMessageWith(cluster: ClusterId, address: string, messa
   const params = await open(`${WALLET_APPS[saved.app].base}/signMessage?${query.toString()}`)
   const replyNonce = params.get('nonce')
   const data = params.get('data')
-  if (!replyNonce || !data) throw new Error(`${WALLET_APPS[saved.app].name} answered without a signature`)
+  if (!replyNonce || !data) throw new WalletProblem(`${WALLET_APPS[saved.app].name} answered without a signature.`)
   const { signature } = decrypt(data, replyNonce, secret) as { signature: string }
   return fromBase58(signature)
 }

@@ -3,7 +3,8 @@
  * a Seeker, or a new wallet from Google. Connecting signs in with SIWS in the same approval where the
  * wallet can. Returns to the screen that asked (`then`, an internal path only).
  */
-import { shortAddress, type ClusterId } from '@kanjo/domain'
+import { Unreachable, sayProblem } from '@kanjo/api-client'
+import { causeOf, shortAddress, type ClusterId } from '@kanjo/domain'
 import {
   SolanaMobileWalletAdapterRemoteWalletName,
   SolanaMobileWalletAdapterWalletName,
@@ -207,13 +208,16 @@ function Connect() {
   )
 }
 
-/** What went wrong, said for a person: a missing phone wallet is the common case on Android. */
+/**
+ * What went wrong, said for a person. Only our own words reach the screen: the server's message, a
+ * WalletProblem we wrote, or the sentences here; never a wallet library's or the platform's raw text.
+ */
 function problemText(error: unknown) {
-  const { code, message } = error as { code?: unknown; message?: string }
-  if (code === 'ERROR_WALLET_NOT_FOUND')
+  if ((error as { code?: unknown }).code === 'ERROR_WALLET_NOT_FOUND')
     return 'No wallet app on this phone answered. Install a Solana wallet app, or create a wallet with Google.'
-  const detail = (message ?? String(error)).replace(/\.+$/, '')
-  return `The wallet didn't connect: ${detail}. Try again or pick another way.`
+  if (causeOf(error, Unreachable))
+    return "Couldn't reach Kanjo, so nothing was connected. Check your connection, then try again."
+  return `${sayProblem(error, "Your wallet didn't finish connecting.")} Nothing was connected. Try again or pick another way.`
 }
 
 function WayButton({
