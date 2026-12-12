@@ -4,6 +4,7 @@
  * (`/r`, `/c`, `/t`, `/s`, `/b`), so both files must come from here, as JSON, never
  * swallowed by the single-page fallback.
  */
+import { requestPreview } from './preview'
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
@@ -50,6 +51,13 @@ app.get('/.well-known/apple-app-site-association', (c) => {
       details: [{ appIDs: [`${appleTeamId}.${IOS_BUNDLE_ID}`], components: LINK_PATHS.map((p) => ({ '/': p })) }],
     },
   })
+})
+
+app.get('/r/:id', async (c) => {
+  c.header('Cache-Control', 'private, no-store')
+  c.header('Referrer-Policy', 'no-referrer')
+  c.header('X-Robots-Tag', 'noindex, nofollow')
+  return c.html(await requestPreview(indexHtml, c.req.param('id')))
 })
 
 // Hashed build assets never change; everything else revalidates.
