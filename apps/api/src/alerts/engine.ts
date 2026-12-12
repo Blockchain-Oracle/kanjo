@@ -160,7 +160,10 @@ export async function evaluate(s: Services, r: RuleRow, sample: AlertSample) {
       .onConflictDoNothing()
       .returning()
     if (!event) return
-    const devices = await tx.select({ token: pushTokens.token }).from(pushTokens).where(eq(pushTokens.wallet, r.ownerWallet))
+    const devices = await tx
+      .select({ token: pushTokens.token })
+      .from(pushTokens)
+      .where(and(eq(pushTokens.wallet, r.ownerWallet), eq(pushTokens.markets, true)))
     if (devices.length)
       await tx
         .insert(alertDeliveries)

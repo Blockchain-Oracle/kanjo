@@ -590,6 +590,11 @@ export const pushTokens = pgTable(
     platform: text('platform').notNull(),
     createdAt: createdAt(),
     lastSeenAt: at('last_seen_at').notNull().defaultNow(),
+    markets:boolean('markets').notNull().default(true),
+    paymentSince:at('payment_since'),
+    digest:boolean('digest').notNull().default(false),
+    network:cluster('network').notNull().default('mainnet'),
+    utcOffset:integer('utc_offset').notNull().default(0),
   },
   (t) => [index('push_tokens_wallet').on(t.wallet), check('push_tokens_platform', oneOf(t.platform, ['android', 'ios', 'web']))],
 )
@@ -727,7 +732,11 @@ export const loanOrders = pgTable('loan_orders', {
 
 export const alertDeliveries=pgTable('alert_deliveries',{
   id:uuid('id').primaryKey().defaultRandom(),
-  eventId:uuid('event_id').notNull().references(()=>alertEvents.id,{onDelete:'cascade'}),
+  noticeKey:text('notice_key'),
+  noticeWallet:text('notice_wallet').references(()=>wallets.address,{onDelete:'cascade'}),
+  noticeCluster:cluster('notice_cluster'),
+  receiptId:text('receipt_id').references(()=>receipts.id,{onDelete:'cascade'}),
+  eventId:uuid('event_id').references(()=>alertEvents.id,{onDelete:'cascade'}),
   device:text('device').notNull(),
   state:text('state').notNull().default('queued'),
   ticket:text('ticket'),
@@ -736,6 +745,8 @@ export const alertDeliveries=pgTable('alert_deliveries',{
   createdAt:createdAt(),
   updatedAt:updatedAt(),
 },t=>[
+ unique('one_wallet_notice').on(t.device,t.noticeWallet,t.noticeKey),
+ check('exactly_one_notice',sql`(${t.eventId} is not null and ${t.noticeKey} is null and ${t.receiptId} is null and ${t.noticeWallet} is null and ${t.noticeCluster} is null) or (${t.eventId} is null and ${t.noticeKey} is not null and ${t.noticeWallet} is not null and ${t.noticeCluster} is not null)`),
  unique('one_notification').on(t.eventId,t.device),
  index('push_due').on(t.state,t.nextAt),
  check('delivery_state',oneOf(t.state,['queued','sending','accepted','delivered','unavailable','uncertain','failed','cancelled']))

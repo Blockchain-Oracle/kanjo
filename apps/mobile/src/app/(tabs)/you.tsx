@@ -12,6 +12,8 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { Platform, View, useColorScheme } from 'react-native'
 
+import { usePush } from '@/lib/notifications'
+import { useAlertWallet } from '@/lib/alerts'
 import { queries } from '@/lib/api'
 import { resolveTheme, setPrefs, useActiveWallet, usePrefs, type ThemePref } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
@@ -147,21 +149,8 @@ export default function You() {
 
         <Group title="Notifications">
           <Row glyph="bell" title="Alerts" sub="Market moves and loan health" href="/alerts" />
-          <Row
-            glyph="hand-coins"
-            title="Payment received"
-            // Push lands in S09: until then the switch is off and says so, never on with nothing behind it.
-            sub="When a request is paid. Arrives in a later build"
-            subLines={2}
-            end={<Switch on={false} disabled label="Payment received" onChange={() => undefined} />}
-          />
-          <Row
-            glyph="calendar-blank"
-            title="Weekly digest"
-            sub="Mondays. Arrives in a later build"
-            subLines={2}
-            end={<Switch on={false} disabled label="Weekly digest" onChange={() => undefined} />}
-          />
+          <NoticeSetting topic="payments" />
+          <NoticeSetting topic="digest" />
         </Group>
 
         <Group title="Getting paid">
@@ -274,5 +263,34 @@ function ThemeSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
         ))}
       </View>
     </Sheet>
+  )
+}
+
+function NoticeSetting({ topic }: { topic: 'payments' | 'digest' }) {
+  const wallet = useAlertWallet(),
+    push = usePush(wallet, topic)
+  const { cluster } = usePrefs()
+  const payment = topic === 'payments'
+  const title = payment ? 'Payment received' : 'Weekly digest'
+  const glyph = payment ? ('hand-coins' as const) : ('calendar-blank' as const)
+  if (!wallet)
+    return (
+      <Row glyph={glyph} title={title} sub="Sign in to turn on notifications" href={{ pathname: '/connect', params: { then: '/you' } }} />
+    )
+  if (push.state === 'settings')
+    return <Row glyph={glyph} title={title} sub="Off · Open notification settings" onPress={() => void push.toggle()} />
+  const network = cluster === 'mainnet' ? 'Mainnet' : 'Devnet'
+  return (
+    <Row
+      glyph={glyph}
+      title={title}
+      sub={
+        push.state === 'error'
+          ? 'Couldn’t confirm this setting. Tap to retry.'
+          : (payment ? 'After a verified payment' : 'Mondays, from 9 am') + ' · ' + network
+      }
+      subLines={2}
+      end={<Switch label={title} on={push.state === 'on'} disabled={push.state === 'busy'} onChange={() => void push.toggle()} />}
+    />
   )
 }

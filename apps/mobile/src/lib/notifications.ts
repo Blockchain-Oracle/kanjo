@@ -8,11 +8,20 @@ import { useEffect, useState, useCallback } from 'react'
 import { AppState, Platform, Linking } from 'react-native'
 import { api } from './api'
 import { useAlertWallet } from './alerts'
-import { prefs } from './prefs'
+import { prefs, usePrefs } from './prefs'
 import { isSignedIn } from './session'
 
 const name = 'kanjo.alerts.registration'
-type Registration = { wallet: string; token: string }
+type Topic = 'markets' | 'payments' | 'digest'
+type Topics = Record<Topic, boolean>
+type Registration = { wallet: string; token: string; topics?: Topics }
+const none: Topics = { markets: false, payments: false, digest: false }
+const selections = (saved: Registration | null, wallet: string): Topics =>
+  saved?.wallet === wallet ? (saved.topics ?? { ...none, markets: true }) : none
+const listeners = new Set<() => void>()
+function notify() {
+  listeners.forEach((f) => f())
+}
 async function registration() {
   const value = await SecureStore.getItemAsync(name)
   if (!value) return null
@@ -28,6 +37,7 @@ function run(action: () => Promise<void>) {
 async function unregister(saved: Registration) {
   await parseResponse(api.v1.alerts.unregister.$post({ json: saved }))
   await SecureStore.deleteItemAsync(name)
+  notify()
 }
 export function stopPush(wallet: string) {
   return run(async () => {
@@ -52,17 +62,34 @@ async function permission() {
     return false
   return true
 }
-async function register(wallet: string, devicePushToken?: Notifications.DevicePushToken) {
+async function register(wallet: string, devicePushToken?: Notifications.DevicePushToken, options?: Topics) {
   const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId
   if (!projectId || !wallet || !isSignedIn(wallet)) throw new Error('Unavailable')
   const saved = await registration()
+  const topics = options ?? selections(saved, wallet)
+  if (!Object.values(topics).some(Boolean)) {
+    if (saved?.wallet === wallet) await unregister(saved)
+    return
+  }
   const token = (await Notifications.getExpoPushTokenAsync({ projectId, devicePushToken })).data
   if (prefs.get().active !== wallet || !isSignedIn(wallet)) throw new Error('Wallet changed')
   if (saved && saved.token !== token && isSignedIn(saved.wallet)) await unregister(saved)
-  await parseResponse(api.v1.alerts.register.$post({ json: { wallet, token, platform: Platform.OS === 'android' ? 'android' : 'ios' } }))
-  await SecureStore.setItemAsync(name, JSON.stringify({ wallet, token }), {
+  await parseResponse(
+    api.v1.alerts.register.$post({
+      json: {
+        wallet,
+        token,
+        ...topics,
+        network: prefs.get().cluster,
+        utcOffset: -new Date().getTimezoneOffset(),
+        platform: Platform.OS === 'android' ? 'android' : 'ios',
+      },
+    }),
+  )
+  await SecureStore.setItemAsync(name, JSON.stringify({ wallet, token, topics }), {
     keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   })
+  notify()
 }
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldPlaySound: false, shouldSetBadge: false, shouldShowList: true, shouldShowBanner: true }),
@@ -70,12 +97,31 @@ Notifications.setNotificationHandler({
 export function NotificationLinks() {
   const mounted = !!useRootNavigationState()?.key
   const wallet = useAlertWallet()
+  const { cluster } = usePrefs()
   useEffect(() => {
     if (!mounted) return
     let seen = ''
     const handle = (response: Notifications.NotificationResponse | null) => {
       if (!response) return
       const req = response.notification.request
+      const notice = req.content.data?.noticeId
+      if (typeof notice === 'string' && /^[a-f0-9-]{36}$/i.test(notice) && seen !== req.identifier) {
+        seen = req.identifier
+        Notifications.clearLastNotificationResponse()
+        const active = prefs.get().active
+        if (!active || !isSignedIn(active)) {
+          router.push('/activity')
+          return
+        }
+        void parseResponse(api.v1.alerts.notice.$get({ query: { id: notice, wallet: active } }))
+          .then((n) => {
+            if (prefs.get().active !== active || !isSignedIn(active)) return
+            if (n.request) router.push({ pathname: '/r/[id]', params: { id: n.request } })
+            else router.push('/activity')
+          })
+          .catch(() => router.push('/activity'))
+        return
+      }
       const event = req.content.data?.eventId
       if (typeof event !== 'string' || !/^[a-f0-9-]{36}$/i.test(event) || seen === req.identifier) return
       seen = req.identifier
@@ -103,31 +149,35 @@ export function NotificationLinks() {
     sync()
     const subscription = Notifications.addPushTokenListener(sync)
     return () => subscription.remove()
-  }, [wallet])
+  }, [wallet, cluster])
   return null
 }
 
-export function usePush(wallet: string) {
+export function usePush(wallet: string, topic: Topic = 'markets') {
   const [state, set] = useState<'off' | 'on' | 'settings' | 'busy' | 'error'>('off')
   const refresh = useCallback(async () => {
     const saved = await registration()
     const os = await Notifications.getPermissionsAsync()
     const allowed = await permission()
     set(
-      allowed && saved?.wallet === wallet
+      allowed && selections(saved, wallet)[topic]
         ? 'on'
         : !allowed && (!os.canAskAgain || os.granted || os.status === 'denied')
           ? 'settings'
           : 'off',
     )
-  }, [wallet])
+  }, [wallet, topic])
   useEffect(() => {
     const check = () => void refresh().catch(() => set('error'))
     check()
+    listeners.add(check)
     const change = AppState.addEventListener('change', (s) => {
       if (s === 'active') check()
     })
-    return () => change.remove()
+    return () => {
+      listeners.delete(check)
+      change.remove()
+    }
   }, [refresh])
   async function toggle() {
     try {
@@ -137,14 +187,15 @@ export function usePush(wallet: string) {
       }
       if (state === 'busy') return
       set('busy')
-      if (state === 'on') await stopPush(wallet)
-      else
-        await run(async () => {
-          await configure()
-          if (!(await permission()))
-            await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true, allowBadge: false } })
-          if (await permission()) await register(wallet)
-        })
+      await run(async () => {
+        await configure()
+        if (!(await permission()))
+          await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true, allowBadge: false } })
+        if (await permission()) {
+          const current = selections(await registration(), wallet)
+          await register(wallet, undefined, { ...current, [topic]: state !== 'on' })
+        }
+      })
       await refresh()
     } catch {
       set('error')

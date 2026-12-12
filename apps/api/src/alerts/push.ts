@@ -1,5 +1,5 @@
 import { usdcNetwork } from '@kanjo/domain'
-import { and, asc, eq, inArray, lt } from 'drizzle-orm'
+import { and, asc, eq, inArray, lt, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { alertDeliveries as deliveries, alertEvents, alerts, pushTokens } from '../db/schema'
 import type { Services } from '../services'
@@ -24,21 +24,27 @@ const post = async (method: 'send' | 'getReceipts', payload: object) => {
 }
 type Delivery = typeof deliveries.$inferSelect
 async function deliver(s: Services, d: Delivery) {
-  const [data] = await s.db
-    .select({ wallet: alerts.ownerWallet, event: alertEvents.sample, removed: alerts.removedAt })
-    .from(alertEvents)
-    .innerJoin(alerts, eq(alerts.id, alertEvents.alertId))
-    .where(eq(alertEvents.id, d.eventId))
+  const [data] = d.eventId
+    ? await s.db
+        .select({ wallet: alerts.ownerWallet, event: alertEvents.sample, removed: alerts.removedAt })
+        .from(alertEvents)
+        .innerJoin(alerts, eq(alerts.id, alertEvents.alertId))
+        .where(eq(alertEvents.id, d.eventId))
+    : []
+  const wallet = data?.wallet ?? d.noticeWallet
   const save = async (state: Delivery['state'], delay = 0, ticket = d.ticket) => {
     await s.db
       .update(deliveries)
       .set({ state, nextAt: new Date(Date.now() + delay), ticket, updatedAt: new Date() })
       .where(and(eq(deliveries.id, d.id), eq(deliveries.state, d.state)))
   }
-  if (!data || data.removed) return save('cancelled')
-  const where = and(eq(pushTokens.token, d.device), eq(pushTokens.wallet, data.wallet))
-  const [known] = await s.db.select({ platform: pushTokens.platform }).from(pushTokens).where(where)
+  if (!wallet || data?.removed) return save('cancelled')
+  const where = and(eq(pushTokens.token, d.device), eq(pushTokens.wallet, wallet))
+  const [known] = await s.db.select().from(pushTokens).where(where)
   if (!known) return save('cancelled')
+  if ((data && !known.markets) || (!data && (known.network !== d.noticeCluster || (d.receiptId ? !known.paymentSince : !known.digest))))
+    return save('cancelled')
+  if (d.state === 'sending' && Date.now() - d.createdAt.getTime() > 3600000) return save('cancelled')
   const invalid = async () => {
     await s.db.delete(pushTokens).where(where)
     await save('unavailable')
@@ -56,16 +62,22 @@ async function deliver(s: Services, d: Delivery) {
     return save('failed')
   }
   // A lost response may have been accepted. Do not submit a second notification.
-  const isLoan = data.event.rule.kind === 'loan-health'
+  const isLoan = data?.event.rule.kind === 'loan-health'
   const payload = {
     to: d.device,
-    title: 'Kanjo alert',
-    body: isLoan
-      ? 'Your loan reached its alert threshold. Open Kanjo to check it.'
-      : 'A market crossed your threshold. Open Kanjo for the details.',
+    title: data ? 'Kanjo alert' : d.receiptId ? 'Payment received' : 'Weekly digest',
+    body: !data
+      ? d.receiptId
+        ? d.noticeCluster === 'devnet'
+          ? 'A Devnet payment was confirmed. Open Kanjo for the receipt.'
+          : 'A Mainnet payment was confirmed. Open Kanjo for the receipt.'
+        : 'See your last seven days in Activity.'
+      : isLoan
+        ? 'Your loan reached its alert threshold. Open Kanjo to check it.'
+        : 'A market crossed your threshold. Open Kanjo for the details.',
     channelId: 'alerts',
-    categoryId: !isLoan && data.event.sample.mint && !usdcNetwork(data.event.sample.mint) ? 'swap' : 'view',
-    data: { eventId: d.eventId },
+    categoryId: data && !isLoan && data.event.sample.mint && !usdcNetwork(data.event.sample.mint) ? 'swap' : 'view',
+    data: data ? { eventId: d.eventId } : { noticeId: d.id },
     sound: 'default',
     ttl: 3600,
   }
@@ -75,17 +87,39 @@ async function deliver(s: Services, d: Delivery) {
   if (!result) return save('uncertain')
   if (result.status === 'ok' && result.id) {
     await save('accepted', 900000, result.id)
-    await s.db.update(alertEvents).set({ pushedAt: new Date() }).where(eq(alertEvents.id, d.eventId))
+    if (d.eventId) await s.db.update(alertEvents).set({ pushedAt: new Date() }).where(eq(alertEvents.id, d.eventId))
   } else if (result.details?.error === 'DeviceNotRegistered') await invalid()
   else if (result.details?.error === 'MessageRateExceeded' && d.attempts < 4) await save('queued', backoff())
   else await save('failed')
 }
+// Only verified receipts can trigger a payment notice. An activation timestamp prevents a
+// restarted worker or newly installed phone from replaying earlier receipts.
+export async function queueNotices(s: Services) {
+  await s.db.execute(sql`
+  insert into alert_deliveries(device,notice_wallet,notice_cluster,notice_key,receipt_id)
+  select p.token,p.wallet,p.network,'receipt:'||r.id,r.id from push_tokens p
+  join receipts r on r.cluster=p.network and r.body->>'recipient'=p.wallet
+  where p.payment_since is not null and r.created_at>=p.payment_since
+  and r.created_at>=now()-interval '1 hour'
+  on conflict do nothing`)
+  await s.db.execute(sql`
+  insert into alert_deliveries(device,notice_wallet,notice_cluster,notice_key)
+  select p.token,p.wallet,p.network,'digest:'||to_char(local_time,'IYYY-IW')
+  from push_tokens p cross join lateral (select (now() at time zone 'UTC')+make_interval(mins=>p.utc_offset) local_time) clock
+  where p.digest and extract(isodow from local_time)=1 and extract(hour from local_time) between 9 and 19
+  on conflict do nothing`)
+}
 export function pushSweep(s: Services) {
+  let lastNotice = 0
   let busy = false
   return async () => {
     if (busy) return
     busy = true
     try {
+      if (Date.now() - lastNotice > 30000) {
+        await queueNotices(s)
+        lastNotice = Date.now()
+      }
       await s.db
         .update(deliveries)
         .set({ state: 'uncertain', updatedAt: new Date() })

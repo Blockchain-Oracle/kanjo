@@ -196,7 +196,11 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
       ) : !only && !feed.isError && !a.groups.length && !(showSwaps && (swaps.groups.length || swaps.history.isPending)) ? (
         <StatusBlock glyph="clock-counter-clockwise" title={a.empty}>
           <T role="bodySm">
-            {a.filter === 'All' && !a.input ? '{cluster==='mainnet'?'Your payments, requests and swaps will appear here.':'Your requests and payments will appear here.'}' : 'Try another search or filter.'}
+            {a.filter === 'All' && !a.input
+              ? cluster === 'mainnet'
+                ? 'Your payments, requests and swaps will appear here.'
+                : 'Your requests and payments will appear here.'
+              : 'Try another search or filter.'}
           </T>
         </StatusBlock>
       ) : null}

@@ -126,19 +126,8 @@ function You() {
 
         <Group title="Notifications">
           <Row glyph="bell" title="Alerts" sub="Market moves and loan health" link={{ to: '/alerts' }} />
-          <Row
-            glyph="hand-coins"
-            title="Payment received"
-            // Push lands in S09: until then the switch is off and says so, never on with nothing behind it.
-            sub="When a request is paid. Arrives in a later build"
-            end={<Switch on={false} disabled label="Payment received" onChange={() => undefined} />}
-          />
-          <Row
-            glyph="calendar-blank"
-            title="Weekly digest"
-            sub="Mondays. Arrives in a later build"
-            end={<Switch on={false} disabled label="Weekly digest" onChange={() => undefined} />}
-          />
+          <Row glyph="hand-coins" title="Payments received" sub="View verified receipts in Activity" link={{ to: '/activity' }} />
+          <Row glyph="calendar-blank" title="Weekly digest" sub="Last seven days in Activity" link={{ to: '/activity' }} />
         </Group>
 
         <Group title="Getting paid">

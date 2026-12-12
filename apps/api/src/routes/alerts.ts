@@ -1,9 +1,9 @@
-import { AddressSchema, alertError, alertRule, alertTarget, PublicIdSchema } from '@kanjo/domain'
+import { ClusterSchema, AddressSchema, alertError, alertRule, alertTarget, PublicIdSchema } from '@kanjo/domain'
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { initial, observe, type RuleRow } from '../alerts/engine'
-import { alertEvents, alertDeliveries, alerts, pushTokens } from '../db/schema'
+import { receipts, alertEvents, alertDeliveries, alerts, pushTokens } from '../db/schema'
 import { ApiError, badRequest, notFound } from '../lib/errors'
 import { clientIp, MissLimiter } from '../lib/limits'
 import { valid } from '../lib/validate'
@@ -14,7 +14,15 @@ const scope = z.object({ wallet: AddressSchema })
 const version = z.object({ id: z.uuid(), version: z.number().int().positive() })
 const manage = scope.extend(version.shape)
 const token = z.string().regex(/^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]{8,224}\]$/)
-const registration = scope.extend({ token, platform: z.enum(['ios', 'android']) })
+const registration = scope.extend({
+  token,
+  platform: z.enum(['ios', 'android']),
+  network: ClusterSchema.default('mainnet'),
+  markets: z.boolean().default(true),
+  payments: z.boolean().default(false),
+  digest: z.boolean().default(false),
+  utcOffset: z.number().int().min(-840).max(840).default(0),
+})
 const miss = () => notFound('Alert not found for this wallet.')
 const changed = () => new ApiError(409, 'alert-changed', 'This alert changed. Refresh your list.')
 const verify = (wallet: string, known: readonly string[]) => {
@@ -158,11 +166,33 @@ export function alertRoutes(s: Services) {
       const data = c.req.valid('json')
       verify(data.wallet, c.var.session.wallets)
       limit.take(clientIp(c))
+      const { payments, ...info } = data
+      const paymentSince = payments ? new Date() : null
       await s.db
         .insert(pushTokens)
-        .values(data)
-        .onConflictDoUpdate({ target: pushTokens.token, set: { wallet: data.wallet, platform: data.platform, lastSeenAt: new Date() } })
+        .values({ ...info, paymentSince })
+        .onConflictDoUpdate({
+          target: pushTokens.token,
+          set: {
+            ...info,
+            lastSeenAt: new Date(),
+            paymentSince: payments
+              ? sql`case when ${pushTokens.wallet} = excluded.wallet and ${pushTokens.network} = excluded.network then coalesce(${pushTokens.paymentSince},now()) else now() end`
+              : null,
+          },
+        })
       return c.json({ ok: true })
+    })
+    .get('/alerts/notice', auth, valid('query', scope.extend({ id: z.uuid() })), async (c) => {
+      const { wallet, id } = c.req.valid('query')
+      verify(wallet, c.var.session.wallets)
+      const [found] = await s.db
+        .select({ network: alertDeliveries.noticeCluster, request: receipts.requestId })
+        .from(alertDeliveries)
+        .leftJoin(receipts, eq(receipts.id, alertDeliveries.receiptId))
+        .where(and(eq(alertDeliveries.id, id), eq(alertDeliveries.noticeWallet, wallet)))
+      if (!found?.network) throw miss()
+      return c.json(found)
     })
     .post('/alerts/unregister', auth, valid('json', scope.extend({ token })), async (c) => {
       const { wallet, token } = c.req.valid('json')

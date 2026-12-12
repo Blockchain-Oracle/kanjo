@@ -205,7 +205,11 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
         <div className="bill-card">
           <h2 className="title">{a.empty}</h2>
           <p className="body-sm">
-            {a.filter === 'All' && !a.input ? '{cluster==='mainnet'?'Your payments, requests and swaps will appear here.':'Your requests and payments will appear here.'}' : 'Try another search or filter.'}
+            {a.filter === 'All' && !a.input
+              ? cluster === 'mainnet'
+                ? 'Your payments, requests and swaps will appear here.'
+                : 'Your requests and payments will appear here.'
+              : 'Try another search or filter.'}
           </p>
         </div>
       ) : null}

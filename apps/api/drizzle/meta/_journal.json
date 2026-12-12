@@ -127,6 +127,13 @@
       "when": 1797089930199,
       "tag": "0017_alert_history",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797092030431,
+      "tag": "0018_wallet_notices",
+      "breakpoints": true
     }
   ]
 }
