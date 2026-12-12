@@ -44,9 +44,9 @@ Fix the USDC amount once when the seller creates the request. Give the buyer a s
   <tr>
     <td width="33%"><img src="apps/site/public/screens/wallet-390.webp" alt="Guest Home with Devnet test funds and search"></td>
     <td width="33%"><img src="apps/site/public/screens/receipt-390.webp" alt="Devnet receipt showing the final USDC credit and SOL costs"></td>
-    <td width="33%"><img src="apps/site/public/screens/issuer-390.webp" alt="Tesla tokens and issuer prices on Solana"></td>
+    <td width="33%"><img src="apps/site/public/screens/issuer-390.webp" alt="Tesla stock token with a price chart, Set alert, Buy and Sell"></td>
   </tr>
-  <tr><td>Start as a guest</td><td>Check a paid shop charge</td><td>Compare stock tokens</td></tr>
+  <tr><td>Start as a guest</td><td>Check a paid shop charge</td><td>Trade a stock token</td></tr>
 </table>
 
 Development screens from 12 December 2026. [Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral).
@@ -113,7 +113,7 @@ The server builds transactions for the selected cluster. The [settlement worker]
 | Surface | Implementation |
 |---|---|
 | [Explore](apps/site/content/docs/markets/index.mdx) | Tokens, pools, charts, permissions, concentration, holder history and issuer-aware search. |
-| [Stocks](apps/site/content/docs/markets/stocks.mdx) | Compare issuers, check company treasuries, price baskets, share weights, review orders, manage loan collateral and repayment. |
+| [Stocks](apps/site/content/docs/markets/stocks.mdx) | Buy, sell and swap stock tokens, set price alerts, share baskets and manage collateral and repayments. |
 | [Alerts and widgets](apps/site/content/docs/markets/alerts.mdx) | Wallet-specific rules, trigger history, native widget snapshots and waiting-payment Live Activity integration. |
 
 </details>
