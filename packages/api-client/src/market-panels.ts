@@ -1,7 +1,79 @@
 import { ago, compactMoney, money, count, dateTime, percent, shortAddress, type FiatCurrency } from '@kanjo/domain'
-import type { useInstrument } from './discovery'
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { CoinIdSchema, isBase58Address, searchCaption } from '@kanjo/domain'
+import type { Queries } from './queries'
+import { useDiscovery } from './discovery'
 
-export type Instrument = ReturnType<typeof useInstrument>
+/** Only the dedicated Explore tool requests analytics, never a price or trade page. */
+export function useCheckPicker(queries: Queries) {
+  const d = useDiscovery(queries)
+  const [selected, choose] = useState<{ ref: string; name: string; pool?: string }>()
+  const [count, limit] = useState(8)
+  const rows = [
+    ...d.assets
+      .filter((a) => !a.id.startsWith('rwa-') && !d.stockRows.some((s) => s.solana.some((t) => t.mint === a.id)))
+      .map((a) => ({ ref: a.id, name: a.name, image: a.image, symbol: a.symbol, caption: a.symbol, pool: undefined })),
+    ...d.hits.map((hit) => ({ ...hit, caption: searchCaption(hit) })),
+  ]
+  return {
+    selected,
+    choose,
+    input: d.input,
+    change: (v: string) => {
+      d.setInput(v)
+      limit(8)
+    },
+    rows: rows.slice(0, count),
+    more: rows.length > count ? () => limit(count + 12) : undefined,
+    busy: d.busy,
+    partial: d.partial,
+    retry: d.retry,
+    at: d.at,
+    stale: d.stale,
+  }
+}
+export function useTokenCheck(queries: Queries, ref: string) {
+  const [choice, select] = useState('')
+  const byMint = isBase58Address(ref)
+  const coinId = !byMint && CoinIdSchema.safeParse(ref).success ? ref : ''
+  const coin = useQuery(queries.coin(coinId))
+  const mint = byMint ? ref : (coin.data?.value.mint ?? '')
+  const token = useQuery(queries.token(mint))
+  const facts = token.data?.value
+  const catalog = useQuery(queries.stocks())
+  const stockToken = !!catalog.data?.value.some((s) => 'solana' in s && s.solana?.some((t) => t.mint === mint || t.id === ref))
+  const measure = !stockToken && facts?.found ? mint : ''
+  const flow = useQuery(queries.flow(choice === 'Trades' ? measure : ''))
+  const holders = useQuery(queries.holders(choice === 'Holders' ? measure : ''))
+  const trend = useQuery(queries.trend(choice === 'Holders' ? measure : ''))
+  const newsId = stockToken ? '' : coinId || facts?.coingeckoId || ''
+  const news = useQuery(queries.context(choice === 'News' ? newsId : ''))
+  return {
+    choice,
+    select,
+    newsId,
+    news,
+    holders,
+    flow,
+    trend,
+    facts,
+    stockToken,
+    listing: coin.data?.value,
+    at: coin.data?.sourceAt ?? coin.data?.fetchedAt,
+    listingStale: !!coin.data?.stale,
+    tokenAt: token.data?.sourceAt ?? token.data?.fetchedAt,
+    tokenStale: !!token.data?.stale,
+    tokenFailed: token.isError,
+    busy: coin.isLoading || token.isLoading,
+    retry: () => {
+      if (coinId) void coin.refetch()
+      if (mint) void token.refetch()
+    },
+  }
+}
+
+export type Instrument = ReturnType<typeof useTokenCheck>
 export type DetailRow = {
   label: string
   value?: string

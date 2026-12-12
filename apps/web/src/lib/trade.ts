@@ -1,6 +1,6 @@
 import { newTrade, parseTrade, useTrade, useTradeOrigin, type Side } from '@kanjo/api-client'
 import { useEffect, useMemo } from 'react'
-import { api, queries } from './api'
+import { api, queries, API_URL } from './api'
 import { stored } from './stored'
 import { LOCALE, useActiveWallet } from './prefs'
 import { useSession, isSignedIn } from './session'
@@ -42,6 +42,7 @@ export function useTradeTicket(mint: string, side: Side, address: string, resume
     checkWallet,
     wallet?.cluster === 'mainnet' ? wallet.address : '',
     counter,
+    API_URL,
   )
   const then =
     '/trade?mint=' +
@@ -60,5 +61,12 @@ export function useTradeTicket(mint: string, side: Side, address: string, resume
       opposite.set({ ...newTrade(next), amount: t.receiveValue || t.payValue, target: !t.receiveValue && !!t.payValue })
     go(next)
   }
-  return { ...t, then, signTransfer, device, flip, origin }
+  function changeAsset(nextMint: string, nextSide: Side, nextCounter: string | undefined, changingPay: boolean) {
+    if (t.busy || t.d.last) return
+    const nextKey = 'kanjo.trade.mainnet.' + nextMint + '.' + (nextCounter ? nextCounter + '.' : '') + nextSide + '.' + (address || 'guest')
+    const next = stored(nextKey, () => newTrade(nextSide), parseTrade)
+    // A different pair needs a new quote. Carry only the fixed leg, never an old approval.
+    if (!next.get().last) next.set({ ...newTrade(nextSide), amount: changingPay ? t.receiveValue : t.payValue, target: changingPay })
+  }
+  return { ...t, then, signTransfer, device, changeAsset, flip, origin }
 }

@@ -2,11 +2,15 @@ import { useMarketPrice } from './market-live'
 import {
   CLUSTERS,
   SOL_MINT,
+  MAINNET_COINS,
   rawToShown,
   summarizeWallet,
   type ClusterId,
   CoinIdSchema,
   discoverAssets,
+  primaryStockToken,
+  stockMatch,
+  usdcNetwork,
   isBase58Address,
   precisePrice,
   type Category,
@@ -28,26 +32,51 @@ export function useDiscovery(queries: Queries, initial: Category = 'Crypto') {
     const timer = setTimeout(() => setTerm(query), 350)
     return () => clearTimeout(timer)
   }, [query])
-  const remote = useQuery({ ...queries.search(term), enabled: term === query && term.length >= 2 })
   const coins = useQuery(queries.markets())
   const watch = useQuery(queries.watch([]))
   const stocks = useQuery({ ...queries.stocks(), enabled: category !== 'Crypto' || !!query })
   const stockRows = (stocks.data?.value ?? []).flatMap((stock) => ('market' in stock && stock.market ? [stock] : []))
-  const assets = discoverAssets([...(watch.data?.value ?? []), ...(coins.data?.value ?? [])], stockRows, category, query)
-  const searching = query.length >= 2
+  const matches = discoverAssets([...(watch.data?.value ?? []), ...(coins.data?.value ?? [])], stockRows, category, query)
+  const exactStock =
+    !!query &&
+    stockRows.some((stock) => {
+      const { company, explicit } = stockMatch(stock, query)
+      return company || !!explicit
+    })
+  const searching = query.length >= 2 && !exactStock
+  const remote = useQuery({ ...queries.search(term), enabled: searching && term === query })
   const results = searching && term === query ? remote.data : undefined
-  const hits = results?.hits.filter((hit) => hit.pool || !assets.some((asset) => asset.id === hit.ref)) ?? []
+  // An explicit issuer ticker has its own price. Never substitute the company's
+  // aggregate, even while waiting for the selected Solana mint to resolve.
+  const exactMint = exactStock && matches.length === 1 && matches[0] && isBase58Address(matches[0].id) ? matches[0].id : ''
+  const specific = useQuery(queries.token(exactMint))
+  const assets = matches.map((asset) => {
+    if (asset.id !== exactMint || !specific.data?.value.found) return asset
+    const { price, change24h } = specific.data.value
+    return { ...asset, price: price ?? null, change24h: change24h ?? null }
+  })
+  const hits = exactStock
+    ? []
+    : (results?.hits.filter(
+        (hit) =>
+          !stockRows.some((s) => s.solana.some((t) => t.mint === hit.ref || t.id === hit.ref)) &&
+          (hit.pool || !assets.some((asset) => asset.id === hit.ref)),
+      ) ?? [])
   const failed = !!query
-    ? (searching && remote.isError && term === query) || results?.partial || stocks.isError || coins.isError
+    ? (searching && remote.isError && term === query) ||
+      results?.partial ||
+      stocks.isError ||
+      (!exactStock && coins.isError) ||
+      specific.isError
     : category === 'Crypto'
       ? coins.isError || watch.isError
       : stocks.isError
   const busy = !!query
-    ? (searching && (term !== query || remote.isFetching)) || stocks.isLoading
+    ? (searching && (term !== query || remote.isFetching)) || stocks.isLoading || specific.isLoading
     : category === 'Crypto'
       ? watch.isLoading || coins.isLoading
       : stocks.isLoading
-  const source = category === 'Crypto' ? coins.data : stocks.data
+  const source = exactMint ? specific.data : category === 'Crypto' && !exactStock ? coins.data : stocks.data
   const stale = !!(source?.stale || results?.stale || ((query || category !== 'Crypto') && stocks.data?.stale))
   const partial = !!failed || ((!!query || category !== 'Crypto') && stocks.data?.value.some((stock) => 'error' in stock && !!stock.error))
   const retry = () => {
@@ -57,6 +86,7 @@ export function useDiscovery(queries: Queries, initial: Category = 'Crypto') {
     }
     if (query || category !== 'Crypto') void stocks.refetch()
     if (searching && term === query) void remote.refetch()
+    if (exactMint) void specific.refetch()
   }
   return {
     input,
@@ -66,11 +96,12 @@ export function useDiscovery(queries: Queries, initial: Category = 'Crypto') {
     setCategory,
     assets,
     hits,
+    stockRows,
     busy,
     stale,
     partial,
     retry,
-    at: source?.sourceAt ?? source?.fetchedAt,
+    at: specific.data?.value.priceAt ?? source?.sourceAt ?? source?.fetchedAt,
     empty: !assets.length && !hits.length && !busy,
   }
 }
@@ -112,10 +143,18 @@ export function useAssetBalance(queries: Queries, cluster: ClusterId, owner: str
   }
 }
 /** Resolve the pair by its Solana mints. Two issuers may use the same ticker. */
-export function useSwapAssets(queries: Queries, source: string, select: (mint: string, side: 'buy' | 'sell', counter?: string) => void) {
+export function useSwapAssets(
+  queries: Queries,
+  source: string,
+  select: (mint: string, side: 'buy' | 'sell', counter?: string) => void,
+  choosingPay = false,
+  exclude?: string,
+) {
   const cash = CLUSTERS.mainnet.usdcMint
   const buy = source === cash
   const client = useQueryClient()
+  const anchor = useQuery(queries.token(MAINNET_COINS[source] ? '' : source))
+  const current = useQuery(queries.token(exclude && !MAINNET_COINS[exclude] ? exclude : ''))
   const [text, filter] = useState('')
   const [count, show] = useState(12)
   const [busy, pending] = useState(false)
@@ -123,32 +162,36 @@ export function useSwapAssets(queries: Queries, source: string, select: (mint: s
   const rates = useQuery(queries.rates())
   const markets = useQuery(queries.markets())
   const stocks = useQuery(queries.stocks())
-  type Item = { id: string; mint?: string; symbol: string; name: string; image?: string | null }
+  type Item = { issuer?: string; id: string; mint?: string; symbol: string; name: string; image?: string | null }
   const assets: Item[] = []
-  const push = (option: Item) => {
+  const catalog = (stocks.data?.value ?? []).flatMap((s) => ('solana' in s && s.solana ? [s] : []))
+  const issued = new Set(catalog.flatMap((s) => s.solana.map((t) => t.id)))
+  const push = (option: Item, matched = false) => {
     if (
+      !issued.has(option.id) &&
       option.mint !== source &&
-      !(source === SOL_MINT && option.id === 'solana') &&
+      (!exclude || (option.mint !== exclude && option.id !== current.data?.value.coingeckoId && option.id !== MAINNET_COINS[exclude])) &&
+      option.id !== anchor.data?.value.coingeckoId &&
+      option.id !== MAINNET_COINS[source] &&
       !assets.some((t) => t.id === option.id) &&
-      [option.name, option.symbol, option.mint].some((s) => s?.toLowerCase().includes(text.trim().toLowerCase()))
+      (matched || [option.name, option.symbol, option.mint].some((s) => s?.toLowerCase().includes(text.trim().toLowerCase())))
     )
       assets.push(option)
   }
   if (!buy) push({ id: 'usd-coin', symbol: 'USDC', mint: cash, name: 'USD Coin', image: rates.data?.value.coins['usd-coin']?.image })
   for (const coin of Object.values(rates.data?.value.coins ?? {})) {
-    if (coin.id !== 'usd-coin' && coin.symbol && coin.name) push({ ...coin, symbol: coin.symbol, name: coin.name })
+    if (coin.id !== 'usd-coin' && coin.symbol && coin.name)
+      push({ ...coin, mint: Object.keys(MAINNET_COINS).find((m) => MAINNET_COINS[m] === coin.id), symbol: coin.symbol, name: coin.name })
   }
-  for (const stock of stocks.data?.value ?? []) {
-    if (!('solana' in stock) || !stock.solana) continue
-    for (const token of stock.solana)
-      if (isBase58Address(token.mint) && token.symbol)
-        push({
-          id: token.mint,
-          mint: token.mint,
-          name: [stock.name, token.issuer || token.mint.slice(0, 5) + '…' + token.mint.slice(-4)].join(' · '),
-          symbol: token.symbol,
-          image: stock.image,
-        })
+  for (const stock of catalog) {
+    const { company, explicit } = stockMatch(stock, text)
+    if (!explicit && stock.solana.some((t) => t.mint === source)) continue
+    const token = explicit ?? primaryStockToken(stock.solana)
+    if (!token?.symbol || !isBase58Address(token.mint)) continue
+    push(
+      { id: token.mint, mint: token.mint, name: stock.name, symbol: token.symbol, image: stock.image, issuer: token.issuer ?? undefined },
+      company || !!explicit,
+    )
   }
   for (const coin of markets.data?.value ?? []) if (coin.id !== 'usd-coin') push(coin)
   const choose = async (item: Item) => {
@@ -157,11 +200,14 @@ export function useSwapAssets(queries: Queries, source: string, select: (mint: s
     say('')
     try {
       const mint = item.mint ?? (await client.fetchQuery(queries.coin(item.id))).value.mint
-      if (!mint || !isBase58Address(mint) || mint === source) {
+      if (!mint || !isBase58Address(mint) || mint === source || mint === exclude) {
         say('This asset has no matching Solana market.')
         return
       }
-      select(buy ? mint : source, buy ? 'buy' : 'sell', buy || mint === cash ? undefined : mint)
+      // The fixed leg can be either the pay asset or the receive asset. USDC
+      // is the implicit counter on the trade API and is never passed as mint.
+      const side = buy !== choosingPay ? 'buy' : 'sell'
+      select(buy ? mint : source, side, buy || mint === cash ? undefined : mint)
     } catch {
       say('Couldn’t load this market. Try again.')
     } finally {
@@ -191,9 +237,6 @@ interface View {
 }
 export function useInstrument(queries: Queries, ref: string, view: View, origin = '', mainnetOwner = '') {
   const [period, setPeriod] = useState<Period>('1')
-  const [tab, setTab] = useState({ ref, name: '' })
-  const choice = tab.ref === ref ? tab.name : ''
-  const select = (name: string) => setTab({ ref, name })
   const stockId = ref.startsWith('rwa-') ? ref.slice(4) : ''
   const byMint = isBase58Address(ref)
   const coinId = !stockId && !byMint && CoinIdSchema.safeParse(ref).success ? ref : ''
@@ -202,16 +245,13 @@ export function useInstrument(queries: Queries, ref: string, view: View, origin 
   // A stock is a directory of Solana tokens. Keep the chart, quote, alerts and
   // trade ticket on one issuer's mint. A change in liquidity must never retarget a trade.
   const security = stock.data?.value
+  const options = security?.solana ?? []
   const [picked, setPicked] = useState({ ref, mint: '' })
-  const options = security?.solana.filter((t) => isBase58Address(t.mint)) ?? []
-  const first = options[0]?.mint
+  const first = primaryStockToken(options)?.mint
   useEffect(() => {
-    if (first) setPicked((current) => (current.ref === ref && current.mint ? current : { ref, mint: first }))
+    if (first) setPicked((prev) => (prev.ref === ref && prev.mint ? prev : { ref, mint: first }))
   }, [ref, first])
-  const issuer = picked.ref === ref && picked.mint ? options.find((t) => t.mint === picked.mint) : options[0]
-  const chooseIssuer = (mint: string) => {
-    if (options.some((t) => t.mint === mint)) setPicked({ ref, mint })
-  }
+  const issuer = options.find((t) => t.mint === (picked.ref === ref && picked.mint ? picked.mint : first))
   const mint = issuer?.mint ?? (byMint ? ref : (coin.data?.value.mint ?? ''))
   const balance = useAssetBalance(queries, 'mainnet', mainnetOwner, mint)
   const held = options.filter((t) => t.mint !== mint && Number(balance.find(t.mint)) > 0)
@@ -235,18 +275,19 @@ export function useInstrument(queries: Queries, ref: string, view: View, origin 
   const symbol = issuer?.symbol ?? security?.symbol ?? listing?.symbol ?? facts?.symbol ?? ''
   const image = security?.image ?? listing?.image ?? facts?.image
   const averageAt = main.data?.sourceAt ?? main.data?.fetchedAt
-  const time = issuer ? (token.data?.sourceAt ?? token.data?.fetchedAt) : averageAt
+  const time = issuer || byMint ? (facts?.priceAt ?? token.data?.sourceAt ?? token.data?.fetchedAt) : averageAt
   const live = feed.tick?.id === id && (!time || Date.parse(feed.tick.at) >= Date.parse(time)) ? feed.tick : null
   const price = live?.usd ?? (issuer ? facts?.price : (security?.market.price ?? listing?.price ?? facts?.price))
   // Also recognize stock tokens opened from a holding, alert or mint search.
   const catalog = useQuery({ ...queries.stocks(), enabled: !stockId && !!mint })
   const stockToken = !!stockId || !!catalog.data?.value.some((s) => 'solana' in s && s.solana?.some((t) => t.mint === mint))
-  const measure = !stockToken && token.data?.value.found ? mint : ''
-  const flow = useQuery(queries.flow(choice === 'Trades' ? measure : ''))
-  const holders = useQuery(queries.holders(choice === 'Holders' ? measure : ''))
-  const trend = useQuery(queries.trend(choice === 'Holders' ? measure : ''))
-  const newsId = stockToken ? '' : id
-  const news = useQuery(queries.context(choice === 'News' ? newsId : ''))
+  const canSwap =
+    !!mint &&
+    !main.isError &&
+    !!name &&
+    (usdcNetwork(mint) === 'mainnet' || !!issuer || !!facts?.found || !!listing?.mint) &&
+    usdcNetwork(mint) !== 'devnet'
+  const cash = mint === CLUSTERS.mainnet.usdcMint
   const format = (usd?: number | null) => precisePrice(usd, view.fxRate, view.currency, view.locale)
   const points = history.data?.value.points ?? []
   const stale = !!(!live && (issuer ? token.data?.stale : main.data?.stale || token.data?.stale))
@@ -258,12 +299,17 @@ export function useInstrument(queries: Queries, ref: string, view: View, origin 
     balance,
     held,
     issuer,
-    options,
-    chooseIssuer,
+    canSwap,
+    cash,
+    subtitle: issuer
+      ? [issuer.symbol, issuer.issuer].filter(Boolean).join(' · ')
+      : security
+        ? 'Average token price'
+        : mint
+          ? 'Solana'
+          : 'Global market',
     stockToken,
     pricing: !!issuer && price == null && token.isLoading,
-    choice,
-    select,
     symbol,
     image,
     price,
@@ -286,16 +332,7 @@ export function useInstrument(queries: Queries, ref: string, view: View, origin 
     live: !!live && feed.live,
     latest: !!live,
     mintChart: onchain.isEnabled,
-    flow,
-    holders,
-    trend,
-    news,
-    newsId,
     refreshChart: () => void history.refetch(),
-    tokenFailed: token.isError,
-    listingStale: coin.data?.stale ?? false,
-    tokenStale: token.data?.stale ?? false,
-    tokenAt: token.data?.sourceAt ?? token.data?.fetchedAt,
     chartAt: history.data?.sourceAt ?? history.data?.fetchedAt,
     chartStale: history.data?.stale ?? false,
   }

@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { TokenCheck } from './token-check'
 import { useDiscovery } from '@kanjo/api-client'
 import { CATEGORIES, searchCaption } from '@kanjo/domain'
 import { Pressable, TextInput, View } from 'react-native'
@@ -15,6 +17,7 @@ export function Discover({ children }: { children?: React.ReactNode }) {
   const p = useEmber()
   const view = useView()
   const d = useDiscovery(queries)
+  const [checking, check] = useState(false)
   const label = 'Search tokens, stocks or funds'
   return (
     <View style={{ gap: 16 }}>
@@ -111,8 +114,13 @@ export function Discover({ children }: { children?: React.ReactNode }) {
             <T role="title" style={{ flex: 1 }}>
               {d.query ? 'Markets' : d.category === 'Crypto' ? 'Crypto' : d.category === 'Stocks' ? 'Tokenized stocks' : 'Tokenized funds'}
             </T>
-            <T role="credit">{view.currency} · 24h</T>
+            {!d.query && d.category === 'Crypto' ? (
+              <TextButton onPress={() => check(true)}>Token check</TextButton>
+            ) : (
+              <T role="credit">{view.currency} · 24h</T>
+            )}
           </View>
+          {checking ? <TokenCheck close={() => check(false)} /> : null}
           {!d.query && d.category !== 'Crypto' ? <T role="credit">Average token prices</T> : null}
           <PriceCredit at={d.at} stale={d.stale} locale={view.locale} />
           {d.busy && !d.assets.length ? <SkeletonRows count={3} /> : null}

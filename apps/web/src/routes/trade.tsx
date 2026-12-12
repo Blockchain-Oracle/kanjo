@@ -6,6 +6,7 @@ import type { Side } from '@kanjo/api-client'
 import { useTradeTicket, useTrader } from '@/lib/trade'
 import { useView } from '@/lib/view'
 import { setPrefs, usePrefs, LOCALE } from '@/lib/prefs'
+import { SwapAssets } from '@/ui/swap-assets'
 import { DockSlot, Screen } from '@/ui/screen'
 import { CopyButton, PriceCredit, ClusterChip } from '@/ui/parts'
 import { Icon, Logo } from '@/ui/marks'
@@ -89,6 +90,7 @@ function Ticket({
 }) {
   const view = useView(),
     { hidden } = view
+  const [picking, pick] = useState<'pay' | 'receive' | null>(null)
   const [fiat, toggle] = useState(false)
   const navigate = Route.useNavigate()
   const t = useTradeTicket(mint, side, address, resume, alert, counter)
@@ -137,17 +139,18 @@ function Ticket({
           </div>
           <button
             className="trade-unit"
-            aria-label={'Enter ' + symbol + ' amount'}
-            onClick={() => {
-              const el = document.getElementById(id) as HTMLInputElement
-              el.focus()
-              el.select()
-            }}
+            aria-label={'Change ' + (out ? 'receive' : 'pay') + ' asset, ' + symbol}
+            disabled={t.busy}
+            onClick={() => pick(out ? 'receive' : 'pay')}
           >
             <Logo src={out ? t.receiveImage : t.payImage} symbol={symbol} size="sm" />
             {symbol}
+            <Icon name="caret-down" size="sm" />
           </button>
         </div>
+        <p className="pair-usd tnum" aria-live="polite">
+          {out ? t.receiveUsd : t.payUsd}
+        </p>
       </div>
     )
   }
@@ -256,6 +259,21 @@ function Ticket({
           <p className="body-sm">Checking the saved trade for this wallet…</p>
         ) : (
           <>
+            {picking ? (
+              <SwapAssets
+                picking={picking}
+                source={picking === 'pay' ? t.receiveMint : t.payMint}
+                exclude={picking === 'pay' ? t.payMint : t.receiveMint}
+                symbol={picking === 'pay' ? t.receive : t.pay}
+                amount={null}
+                close={() => pick(null)}
+                select={(mint, side, counter) => {
+                  t.changeAsset(mint, side, counter, picking === 'pay')
+                  pick(null)
+                  void navigate({ to: '/trade', search: { mint, side, counter }, replace: true })
+                }}
+              />
+            ) : null}
             <div className="pair-ticket">
               {field(false)}
               <button
@@ -292,6 +310,7 @@ function Ticket({
                     <strong className="row-title tnum">
                       {d.target ? 'Est. ' + q.receive : 'Min. ' + q.minimum} {t.receive}
                     </strong>
+                    <p className="row-sub">{t.unitRate}</p>
                     <p className="row-sub">Jupiter · {t.seconds}s</p>
                   </div>
                   <button type="button" className="text-button" aria-expanded={expanded} onClick={() => expand(!expanded)}>
@@ -300,8 +319,6 @@ function Ticket({
                 </div>
                 {expanded ? <Figures rows={t.estimateRows} /> : null}
               </div>
-            ) : t.referenceValue ? (
-              <p className="body-sm">{t.referenceValue}</p>
             ) : null}
             {open ? (
               <p className="body-sm">Check your open trade first.</p>
@@ -323,7 +340,7 @@ function Ticket({
           </p>
         ) : null}
         <DockSlot />
-        {t.token?.found ? <PriceCredit locale={LOCALE} at={t.at} /> : null}
+        <PriceCredit locale={LOCALE} at={t.at} />
       </div>
     </Screen>
   )

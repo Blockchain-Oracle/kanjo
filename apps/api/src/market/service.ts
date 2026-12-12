@@ -13,6 +13,7 @@
  */
 import {
   CACHE_TTL_MS,
+  MAINNET_COINS,
   isBase58Address,
   CoinIdSchema,
   type SearchHit,
@@ -48,14 +49,7 @@ export const RWA_IDS = [
   'invesco-nasdaq-100-etf',
   'spdr-bloomberg-1-3-month-t-bill-etf',
 ] as const
-/** Mainnet mints that are coins in the rates feed. */
-export const MAINNET_COINS: Readonly<Record<string, string>> = {
-  [MAINNET_USDC]: 'usd-coin',
-  [SOL_MINT]: 'solana',
-  JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN: 'jupiter-exchange-solana',
-  DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263: 'bonk',
-  SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3: 'seeker',
-}
+export { MAINNET_COINS }
 /** Coin ids for mints CoinGecko's platform list maps to more than one coin. */
 const PRICE_IDS: Readonly<Record<string, string>> = {
   [SOL_MINT]: 'solana',
@@ -141,6 +135,8 @@ export interface TokenCheck {
   developerHolding?: number | null
   /** USD per token as wallets show it (on-chain price ÷ multiplier); null when either is unknown. */
   price?: number | null
+  priceAt?: string
+  priceStale?: boolean
   /** The multiplier in force now; null when the mint's config couldn't be read. */
   multiplier?: string | null
   change24h?: number | null
@@ -619,6 +615,8 @@ export class Market {
         honeypot: (i.is_honeypot as string | boolean | null) ?? null,
         developerHolding: num(i.developer_holding_percentage),
         price: pricePerShownToken(detail.value.priceRaw, multiplier),
+        priceAt: detail.sourceAt ?? detail.fetchedAt,
+        priceStale: detail.stale,
         multiplier,
         change24h: pools[0]?.change24h ?? null,
         liquidity: detail.value.liquidity,

@@ -1,3 +1,4 @@
+import { isBase58Address } from './scan'
 import { type FiatCurrency } from './currencies'
 import { money, percent, shortAddress } from './format'
 
@@ -29,30 +30,63 @@ export type DiscoveryStock = {
   symbol: string | null
   image: string | null
   assetType: string | null
-  solana: { mint: string; issuer: string | null; symbol: string | null; name: string | null }[]
+  solana: { mint: string; id?: string; issuer: string | null; symbol: string | null; name: string | null }[]
   market: { price: number | null; change24h: number | null }
 }
 export function matchesAsset(query: string, values: (string | null | undefined)[]) {
   const term = query.trim().toLowerCase()
   return values.some((v) => v?.toLowerCase().includes(term))
 }
+/** A company search has one result. Specific issuer tickers and mint addresses
+ * always resolve to that token. Never silently change an explicit selection. */
+export function stockMatch(stock: DiscoveryStock, query: string) {
+  const text = query.trim(),
+    term = text.toLowerCase()
+  const same = (value?: string | null) => !!value && value.toLowerCase() === term
+  const company = [stock.name, stock.symbol, stock.id].some(same)
+  const exact = !company && text ? stock.solana.find((t) => t.mint === text || same(t.symbol) || same(t.id) || same(t.name)) : undefined
+  const byIssuer =
+    !company && text ? stock.solana.find((t) => t.issuer && (same(t.issuer) || same(stock.name + ' ' + t.issuer))) : undefined
+  return { company, explicit: exact ?? byIssuer }
+}
+export function primaryStockToken<T extends { mint: string; issuer: string | null }>(tokens: T[]) {
+  const tradable = tokens.filter((t) => isBase58Address(t.mint))
+  return tradable.find((t) => t.issuer === 'xStocks') ?? tradable[0]
+}
 export function discoverAssets(coins: Asset[], stocks: DiscoveryStock[], category: Category, query: string) {
   const entries: Asset[] = []
-  if (category === 'Crypto' || query) {
+  const named = query ? stocks.filter((s) => stockMatch(s, query).company) : []
+  const issued = new Set(stocks.flatMap((s) => s.solana.map((t) => t.id)))
+  if (!named.length && (category === 'Crypto' || query)) {
     for (const coin of coins)
-      if (!entries.some((item) => item.id === coin.id) && matchesAsset(query, [coin.name, coin.symbol, coin.id])) entries.push(coin)
+      if (!issued.has(coin.id) && !entries.some((item) => item.id === coin.id) && matchesAsset(query, [coin.name, coin.symbol, coin.id]))
+        entries.push(coin)
   }
-  for (const stock of stocks) {
+  for (const stock of named.length ? named : stocks) {
+    const { explicit } = stockMatch(stock, query)
     const group = stock.assetType === 'stock' ? 'Stocks' : 'Funds'
     if (
       (query || category === group) &&
-      matchesAsset(query, [
-        stock.name,
-        stock.id,
-        stock.symbol,
-        ...stock.solana.flatMap((token) => [token.mint, token.issuer, token.symbol, token.name]),
-      ])
+      (explicit ||
+        matchesAsset(query, [
+          stock.name,
+          stock.id,
+          stock.symbol,
+          ...stock.solana.flatMap((token) => [token.mint, token.issuer, token.symbol, token.name]),
+        ]))
     ) {
+      if (explicit) {
+        entries.push({
+          id: explicit.mint,
+          name: stock.name,
+          symbol: explicit.symbol ?? stock.symbol ?? stock.name,
+          image: stock.image,
+          price: null,
+          change24h: null,
+          sparkline: null,
+        })
+        continue
+      }
       entries.push({
         id: 'rwa-' + stock.id,
         name: stock.name,

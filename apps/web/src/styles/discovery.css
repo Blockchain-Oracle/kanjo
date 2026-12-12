@@ -381,6 +381,8 @@
 }
 .trade-actions > .button {
   flex: 1;
+  min-width: 0;
+  padding-inline: 6px;
 }
 
 .explore-page {
@@ -480,22 +482,9 @@
 .activity-start .button {
   width: min(100%, 360px);
 }
-.asset-select {
-  background: none;
-  border: 0;
-  cursor: pointer;
-  color: var(--text-2);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0;
-  min-height: 48px;
-  font: inherit;
-  font-size: 14px;
-}
-.asset-select svg {
-  transform: rotate(90deg);
-  width: 14px;
+.asset-mint {
+  justify-content: flex-start;
+  gap: 4px;
 }
 .asset-orders {
   padding: 22px;
@@ -506,7 +495,7 @@
 }
 .asset-orders .button {
   min-width: 0;
-  padding-inline: 12px;
+  padding-inline: 6px;
 }
 .asset-actions {
   min-width: 0;

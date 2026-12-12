@@ -1,25 +1,14 @@
 import { SwapAssets } from '@/ui/swap-assets'
 import { StockLoan } from '@/ui/loans'
 import { AssetAlert } from '@/ui/asset-alert'
-import { Icon } from '@/ui/marks'
-import { Sheet, SheetRadioRow } from '@/ui/sheet'
+import { Sheet } from '@/ui/sheet'
 import { setPrefs, useActiveWallet } from '@/lib/prefs'
-import { useInstrument, marketPanels, type ResearchSection } from '@kanjo/api-client'
-import {
-  chartShape,
-  nearestPoint,
-  periodChange,
-  PERIOD_LABELS,
-  PERIODS,
-  dateTime,
-  shortAddress,
-  CLUSTERS,
-  usdcNetwork,
-} from '@kanjo/domain'
+import { useInstrument } from '@kanjo/api-client'
+import { chartShape, nearestPoint, periodChange, PERIOD_LABELS, PERIODS, dateTime, shortAddress, CLUSTERS } from '@kanjo/domain'
 import { pinMarket } from '@/widgets/snapshot'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { Linking, Pressable, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import Svg, { Path, Circle, Line, Defs, LinearGradient, Stop } from 'react-native-svg'
 
 import { API_URL, queries } from '@/lib/api'
@@ -36,8 +25,7 @@ export default function AssetDetail() {
   const wallet = useActiveWallet()
   const owner = !view.hidden && view.cluster === 'mainnet' && wallet?.cluster === 'mainnet' ? wallet.address : ''
   const a = useInstrument(queries, ref, view, API_URL, owner)
-  const [details, openDetails] = useState(false)
-  const [sheet, show] = useState<null | 'swap' | 'issuer' | 'tools' | 'alert' | 'buy' | 'sell'>(null)
+  const [sheet, show] = useState<null | 'swap' | 'tools' | 'alert' | 'buy' | 'sell'>(null)
   const [cursor, setCursor] = useState<number | null>(null)
   const [width, setWidth] = useState(300)
   const { coords, path, lo, hi, narrow } = chartShape(a.points, width, 164)
@@ -48,45 +36,32 @@ export default function AssetDetail() {
   const diff = (nowPoint?.price ?? 0) - (coords[0]?.price ?? 0)
   const tone = diff > 0 ? p.up : diff < 0 ? p.down : p.fg2
   const market = a.mint || a.id
-  const canTrade = !!a.mint && !usdcNetwork(a.mint) && (!!a.issuer || !!a.facts?.found)
   function trade(side: 'buy' | 'sell', confirmed = false) {
-    if (!canTrade) return
+    if (!a.canSwap) return
     if (view.cluster === 'devnet' && !confirmed) {
       show(side)
       return
     }
     if (confirmed) setPrefs({ cluster: 'mainnet' })
     show(null)
-    router.push({ pathname: '/trade', params: { mint: a.mint, side } })
+    if (a.cash) router.push(side === 'buy' ? '/card' : '/cash-out')
+    else router.push({ pathname: '/trade', params: { mint: a.mint, side } })
   }
-
   const actionRow = { flexDirection: 'row' as const, gap: 10 }
-  const hasFunds = !!a.mint && Number(a.balance.available) > 0
-  const swap = hasFunds ? (
-    <IconButton
-      label={'Swap ' + a.symbol}
-      glyph="arrows-left-right"
-      onPress={() => show('swap')}
-      style={{ backgroundColor: p.inset, borderRadius: 28, alignSelf: 'center' }}
-    />
-  ) : null
-  const tradeDock = canTrade ? (
+  const actionSize = { flex: 1, paddingHorizontal: 6 }
+  const tradeDock = a.canSwap ? (
     <View style={actionRow}>
-      <Button style={{ flex: 1 }} onPress={() => trade('buy')}>
+      <Button style={actionSize} onPress={() => trade('buy')}>
         Buy
       </Button>
-      <Button kind="secondary" style={{ flex: 1 }} onPress={() => trade('sell')}>
+      <Button style={actionSize} kind="secondary" onPress={() => trade('sell')}>
         Sell
       </Button>
-      {swap}
+      <Button style={actionSize} kind="secondary" onPress={() => show('swap')}>
+        Swap
+      </Button>
     </View>
-  ) : hasFunds ? (
-    <Button glyph="arrows-left-right" onPress={() => show('swap')}>
-      Swap {a.symbol}
-    </Button>
   ) : undefined
-  const [full, setFull] = useState(false)
-  const sections = !a.stockToken && (details || pool) ? marketPanels(a, view, pool, full) : []
   const value = point?.price ?? a.price
   const peg =
     (a.id === 'usd-coin' || a.mint === CLUSTERS.mainnet.usdcMint) && value != null
@@ -132,29 +107,7 @@ export default function AssetDetail() {
               <T role="title" accessibilityRole="header">
                 {a.name}
               </T>
-              {a.options.length && (a.options.length > 1 || !a.issuer) ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Choose trading token"
-                  onPress={() => show('issuer')}
-                  style={{ flexDirection: 'row', gap: 5, minHeight: 48, alignItems: 'center' }}
-                >
-                  <T role="rowSub">{a.issuer?.symbol ?? 'Choose token'} · Mainnet</T>
-                  <View style={{ transform: [{ rotate: '90deg' }] }}>
-                    <Icon name="caret-right" size={14} />
-                  </View>
-                </Pressable>
-              ) : (
-                <T role="rowSub">
-                  {a.issuer
-                    ? a.issuer.symbol + ' · Mainnet'
-                    : a.security
-                      ? 'Average token price'
-                      : a.mint
-                        ? 'Solana · ' + shortAddress(a.mint)
-                        : 'Global market'}
-                </T>
-              )}
+              <T role="rowSub">{pool ? 'Pool · ' + shortAddress(pool) : a.subtitle}</T>
             </View>
             {market ? (
               <Button small kind="secondary" glyph="bell" style={{ minHeight: 48 }} onPress={() => show('alert')}>
@@ -310,31 +263,12 @@ export default function AssetDetail() {
               sub="View this token"
               glyph="wallet"
               onPress={() => {
-                a.chooseIssuer(t.mint)
-                setCursor(null)
+                router.push({ pathname: '/token/[ref]', params: { ref: t.mint } })
               }}
             />
           ))}
-          {a.security && !a.issuer ? (
-            <T role="bodySm">{a.options.length ? 'Choose a trading token above.' : 'No Solana token is listed for this asset.'}</T>
-          ) : null}
-          {a.mint ? <StockLoan mint={a.mint} /> : null}
-          <Sheet open={sheet === 'issuer'} title="Choose trading token" onClose={() => show(null)}>
-            {a.options.map((t) => (
-              <SheetRadioRow
-                key={t.mint}
-                checked={a.mint === t.mint}
-                lead={<Logo src={a.image} symbol={a.symbol} size={32} />}
-                title={t.symbol ?? a.name ?? 'Token'}
-                sub={[t.issuer, shortAddress(t.mint)].filter(Boolean).join(' · ')}
-                onPress={() => {
-                  a.chooseIssuer(t.mint)
-                  setCursor(null)
-                  show(null)
-                }}
-              />
-            ))}
-          </Sheet>
+          {a.security && !a.issuer ? <T role="bodySm">No Solana token is available for this asset.</T> : null}
+          {a.mint && a.stockToken ? <StockLoan mint={a.mint} /> : null}
           <Sheet open={sheet === 'tools'} title={a.symbol} onClose={() => show(null)}>
             {a.mint ? (
               <View style={{ ...actionRow, alignItems: 'center' }}>
@@ -386,10 +320,10 @@ export default function AssetDetail() {
               </Button>
             </View>
           </Sheet>
-          {sheet === 'swap' && hasFunds ? (
+          {sheet === 'swap' && a.canSwap ? (
             <SwapAssets
               source={a.mint}
-              amount={a.balance.amount ?? a.balance.available!}
+              amount={a.balance.amount}
               symbol={a.symbol}
               close={() => show(null)}
               select={(mint, side, counter) => {
@@ -399,194 +333,8 @@ export default function AssetDetail() {
             />
           ) : null}
           {sheet === 'alert' ? <AssetAlert key={market} asset={market} symbol={a.symbol} image={a.image} close={() => show(null)} /> : null}
-          {!a.stockToken && !pool ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: details }}
-              style={{ ...actionRow, alignItems: 'center', minHeight: 52, borderTopWidth: 1, borderColor: p.line }}
-              onPress={() => openDetails(!details)}
-            >
-              <T role="rowTitle" style={{ flex: 1 }}>
-                Market details
-              </T>
-              <View style={{ transform: [{ rotate: details ? '90deg' : '0deg' }] }}>
-                <Icon name="caret-right" size={18} />
-              </View>
-            </Pressable>
-          ) : null}
-          {!a.stockToken && (details || pool) ? (
-            <Research
-              key={market || ref}
-              sections={sections}
-              locale={view.locale}
-              choice={a.choice}
-              select={a.select}
-              full={full}
-              toggleValues={() => setFull((v) => !v)}
-            />
-          ) : null}
         </View>
       )}
     </Screen>
-  )
-}
-
-function Figures({ items }: { items: [string, string][] }) {
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 }}>
-      {items.map(([label, value]) => (
-        <View style={{ width: '50%', paddingRight: 6 }} key={label}>
-          <T role="rowSub">{label}</T>
-          <T role="rowTitle" tnum>
-            {value}
-          </T>
-        </View>
-      ))}
-    </View>
-  )
-}
-function Research({
-  sections,
-  locale,
-  choice,
-  select,
-  full,
-  toggleValues,
-}: {
-  sections: ResearchSection[]
-  locale: string
-  choice: string
-  select: (name: string) => void
-  full: boolean
-  toggleValues: () => void
-}) {
-  const p = useEmber()
-  const [more, expand] = useState<string[]>([])
-  const [expanded, toggle] = useState('')
-  const selected = sections.find((t) => t.name === choice) ?? sections[0]
-  if (!selected) return null
-  const meter = (value: number, split = false) => (
-    <View style={{ height: 6, backgroundColor: split ? p.fg2 : p.inset, borderRadius: 4, overflow: 'hidden' }}>
-      <View style={{ height: 6, width: (Math.max(0, Math.min(100, value)) + '%') as `${number}%`, backgroundColor: p.ember }} />
-    </View>
-  )
-  return (
-    <View style={{ gap: 22 }}>
-      {sections.length > 1 ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-          {sections.map((t) => (
-            <Pressable
-              key={t.name}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: t === selected }}
-              onPress={() => select(t.name)}
-              style={{
-                minHeight: 48,
-                flexGrow: 1,
-                paddingHorizontal: 7,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderBottomWidth: 2,
-                borderColor: t === selected ? p.ember : p.line,
-              }}
-            >
-              <T role="buttonSm" style={{ color: t === selected ? p.fg : p.fg2 }}>
-                {t.name}
-              </T>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-      {selected.panels.map((item, i) => (
-        <View key={item.title + i} style={{ gap: 12 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <T role="title" style={{ flex: 1 }} accessibilityRole="header">
-              {item.title}
-            </T>
-            {i === 0 && item.figures && selected.name !== 'Holders' ? (
-              <TextButton onPress={toggleValues}>{full ? 'Compact' : 'Full figures'}</TextButton>
-            ) : null}
-          </View>
-          {item.figures ? <Figures items={item.figures} /> : null}
-          {item.split ? meter((100 * item.split.buys) / (item.split.buys + item.split.sells), true) : null}
-          {item.points && item.points.length > 1 ? (
-            <Svg width="100%" height={76} viewBox="0 0 320 76" preserveAspectRatio="none" accessible={false}>
-              <Path d={chartShape(item.points, 320, 76).path} fill="none" stroke={p.ember} strokeWidth={2} />
-            </Svg>
-          ) : null}
-          {item.note ? <T role="rowSub">{item.note}</T> : null}
-          {item.rows && item.rows.length > 3 ? (
-            <TextButton onPress={() => expand((v) => (v.includes(item.title) ? v.filter((k) => k !== item.title) : [...v, item.title]))}>
-              {more.includes(item.title)
-                ? 'Show less'
-                : item.title === 'Token check'
-                  ? 'Token controls and checks'
-                  : 'Show all ' + item.rows.length}
-            </TextButton>
-          ) : null}
-          {item.rows?.slice(0, more.includes(item.title) ? undefined : item.title === 'Token check' ? 0 : 3).map((r, j) => {
-            const active = !!r.address && expanded === r.address
-            const action = r.mint || r.href || r.address
-            const details = (
-              <View
-                style={{ gap: 7, paddingVertical: 10, minHeight: 48, justifyContent: 'center', borderTopWidth: 1, borderColor: p.line }}
-              >
-                <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-                  {r.logo ? <Logo src={r.logo} symbol={r.label} size={32} /> : null}
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <T role="rowTitle">
-                      {r.label}
-                      {r.href ? ' ↗' : r.mint ? ' ›' : ''}
-                    </T>
-                    {r.sub ? <T role="rowSub">{r.sub}</T> : null}
-                  </View>
-                  {r.value ? (
-                    <T role="rowTitle" tnum style={{ maxWidth: '48%', textAlign: 'right' }}>
-                      {r.value}
-                    </T>
-                  ) : null}
-                  {r.address ? <T role="rowSub">{active ? '−' : '+'}</T> : null}
-                </View>
-                {r.share != null ? meter(r.share) : null}
-              </View>
-            )
-            return (
-              <View key={j}>
-                {action ? (
-                  <Pressable
-                    accessibilityRole={r.address ? 'button' : 'link'}
-                    accessibilityState={r.address ? { expanded: active } : undefined}
-                    onPress={() => {
-                      if (r.mint) router.push({ pathname: '/token/[ref]', params: { ref: r.mint } })
-                      else if (r.href) void Linking.openURL(r.href)
-                      else toggle(active ? '' : (r.address ?? ''))
-                    }}
-                  >
-                    {details}
-                  </Pressable>
-                ) : (
-                  details
-                )}
-                {active && r.address ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <T role="monoSm" selectable style={{ flex: 1 }}>
-                      {r.address}
-                    </T>
-                    <CopyButton text={r.address} label="Copy address" />
-                  </View>
-                ) : null}
-              </View>
-            )
-          })}
-          {item.retry ? <TextButton onPress={item.retry}>Retry</TextButton> : null}
-          {item.credit ? (
-            <View>
-              <PriceCredit at={item.credit.at} locale={locale} stale={item.credit.stale} />
-              {item.credit.chain ? <TerminalCredit at={item.credit.at} locale={locale} /> : null}
-            </View>
-          ) : null}
-        </View>
-      ))}
-    </View>
   )
 }

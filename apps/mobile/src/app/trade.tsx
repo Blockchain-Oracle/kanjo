@@ -2,6 +2,7 @@ import { CLUSTERS, AddressSchema, shortAddress, dateTime, usdcNetwork } from '@k
 import type { Side } from '@kanjo/api-client'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
+import { SwapAssets } from '@/ui/swap-assets'
 import { Pair } from '@/ui/trade-pair'
 import { View, Linking } from 'react-native'
 import { useTradeTicket, useTrader } from '@/lib/trade'
@@ -82,6 +83,7 @@ function Ticket({
   const t = useTradeTicket(mint, side, address, resume, alert, counter)
 
   const { estimate: q, order, summary, d } = t
+  const [picking, pick] = useState<'pay' | 'receive' | null>(null)
   const [expanded, expand] = useState(false)
   const [showDetails, toggleDetails] = useState(false)
   const pending = t.open
@@ -179,8 +181,24 @@ function Ticket({
           <T role="rowSub">Checking the saved trade for this wallet…</T>
         ) : (
           <>
+            {picking ? (
+              <SwapAssets
+                picking={picking}
+                source={picking === 'pay' ? t.receiveMint : t.payMint}
+                exclude={picking === 'pay' ? t.payMint : t.receiveMint}
+                symbol={picking === 'pay' ? t.receive : t.pay}
+                amount={null}
+                close={() => pick(null)}
+                select={(mint, side, counter) => {
+                  t.changeAsset(mint, side, counter, picking === 'pay')
+                  pick(null)
+                  router.replace({ pathname: '/trade', params: { mint, side, counter } })
+                }}
+              />
+            ) : null}
             <Pair
               t={t}
+              pick={pick}
               flip={() => t.flip((next) => router.replace({ pathname: '/trade', params: { mint, counter, side: next, alert } }))}
             />
             {t.noRoute ? (
@@ -195,14 +213,13 @@ function Ticket({
                     <T role="rowTitle" tnum>
                       {d.target ? 'Est. ' + q.receive : 'Min. ' + q.minimum} {t.receive}
                     </T>
+                    <T role="rowSub">{t.unitRate}</T>
                     <T role="rowSub">Jupiter · {t.seconds}s</T>
                   </View>
                   <TextButton onPress={() => expand(!expanded)}>{expanded ? 'Hide details' : 'Quote details'}</TextButton>
                 </View>
                 {expanded ? <Figures rows={t.estimateRows} /> : null}
               </>
-            ) : t.referenceValue ? (
-              <T role="bodySm">{t.referenceValue}</T>
             ) : null}
             {pending ? (
               <T role="bodySm">Check your open trade first.</T>
@@ -223,7 +240,7 @@ function Ticket({
             {t.error}
           </T>
         ) : null}
-        {t.token?.found ? <PriceCredit locale={LOCALE} at={t.at} /> : null}
+        <PriceCredit locale={LOCALE} at={t.at} />
       </View>
     </Screen>
   )

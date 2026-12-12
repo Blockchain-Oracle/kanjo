@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { persistOptions, queryClient } from '@/lib/api'
 import { applyTheme, prefs, watchTheme } from '@/lib/prefs'
 
+import { RecoverScreen } from '@/ui/recover-screen'
 import { routeTree } from './routeTree.gen'
 
 import './global.css'
@@ -24,6 +25,7 @@ applyTheme()
 watchTheme()
 
 const router = createRouter({
+  defaultErrorComponent: RecoverScreen,
   routeTree,
   defaultPreload: 'intent',
   scrollRestoration: true,

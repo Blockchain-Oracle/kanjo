@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { TokenCheck } from './token-check'
 import { useDiscovery } from '@kanjo/api-client'
 import { CATEGORIES, searchCaption, type Category } from '@kanjo/domain'
 import { Link } from '@tanstack/react-router'
@@ -9,6 +11,7 @@ import { MarketRow } from './rows'
 
 export function Discover({ children, category }: { children?: React.ReactNode; category?: Category }) {
   const d = useDiscovery(queries, category)
+  const [checking, check] = useState(false)
   const view = useView()
   const label = 'Search tokens, stocks or funds'
   return (
@@ -70,7 +73,17 @@ export function Discover({ children, category }: { children?: React.ReactNode; c
             </aside>
           ) : null}
           <div className="market-context">
-            {!d.query ? <h2 className="title">{d.category === 'Crypto' ? 'Crypto' : 'Tokenized ' + d.category.toLowerCase()}</h2> : null}
+            {!d.query ? (
+              <div className="spread">
+                <h2 className="title">{d.category === 'Crypto' ? 'Crypto' : 'Tokenized ' + d.category.toLowerCase()}</h2>
+                {d.category === 'Crypto' ? (
+                  <button className="text-button" onClick={() => check(true)}>
+                    Token check
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            {checking ? <TokenCheck close={() => check(false)} /> : null}
             <p className="body-sm">
               {d.query
                 ? 'Tokens, stocks, funds and pools'

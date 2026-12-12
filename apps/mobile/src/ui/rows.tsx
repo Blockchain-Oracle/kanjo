@@ -3,7 +3,17 @@
  * holding row, the market row with its sparkline, the PnL strip (check 30) and the watchlist.
  * Values arrive already in the display currency; a missing price reads "No price".
  */
-import { ago, type FiatCurrency, type HoldingLine, holdingMoney, pnlState, price, signedMoney, tokenAmount } from '@kanjo/domain'
+import {
+  isBase58Address,
+  ago,
+  type FiatCurrency,
+  type HoldingLine,
+  holdingMoney,
+  pnlState,
+  price,
+  signedMoney,
+  tokenAmount,
+} from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
 import type { Href } from 'expo-router'
 import type { ReactNode } from 'react'
@@ -129,7 +139,7 @@ export function MarketRow({
         <T role="rowTitle" numberOfLines={2}>
           {coin.name}
         </T>
-        <T role="rowSub">{coin.symbol.toUpperCase()}</T>
+        <T role="rowSub">{isBase58Address(coin.id) ? coin.symbol : coin.symbol.toUpperCase()}</T>
       </View>
       <View style={{ width: 56, alignItems: 'center' }}>{coin.sparkline?.length ? <Spark values={coin.sparkline} /> : null}</View>
       <View style={{ alignItems: 'flex-end', minWidth: 72 }}>

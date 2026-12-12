@@ -3,19 +3,9 @@ import { Sheet } from '@/ui/sheet'
 import { AssetAlert } from '@/ui/asset-alert'
 import { SwapAssets } from '@/ui/swap-assets'
 import { StockLoan } from '@/ui/loans'
-import { useInstrument, marketPanels, type ResearchSection } from '@kanjo/api-client'
-import {
-  chartShape,
-  nearestPoint,
-  periodChange,
-  PERIOD_LABELS,
-  PERIODS,
-  dateTime,
-  shortAddress,
-  CLUSTERS,
-  usdcNetwork,
-} from '@kanjo/domain'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { useInstrument } from '@kanjo/api-client'
+import { chartShape, nearestPoint, periodChange, PERIOD_LABELS, PERIODS, dateTime, shortAddress, CLUSTERS } from '@kanjo/domain'
+import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { z } from 'zod'
 import { API_URL, queries } from '@/lib/api'
@@ -42,48 +32,37 @@ function Detail() {
   const wallet = useActiveWallet()
   const owner = !view.hidden && view.cluster === 'mainnet' && wallet?.cluster === 'mainnet' ? wallet.address : ''
   const a = useInstrument(queries, ref, view, API_URL, owner)
-  const [sheet, show] = useState<null | 'swap' | 'token' | 'alert' | 'buy' | 'sell'>(null)
+  const [sheet, show] = useState<null | 'swap' | 'alert' | 'buy' | 'sell'>(null)
   const navigate = Route.useNavigate()
   const market = a.mint || a.id
   const trade = (side: 'buy' | 'sell', confirmed = false) => {
-    if (!a.mint || usdcNetwork(a.mint)) return
+    if (!a.canSwap) return
     if (view.cluster === 'devnet' && !confirmed) {
       show(side)
       return
     }
     if (confirmed) setPrefs({ cluster: 'mainnet' })
     show(null)
-    void navigate({ to: '/trade', search: { mint: a.mint, side } })
+    if (a.cash) void navigate({ to: side === 'buy' ? '/card' : '/cash-out' })
+    else void navigate({ to: '/trade', search: { mint: a.mint, side } })
   }
-  const hasFunds = !!a.mint && Number(a.balance.available) > 0
-  const swap = hasFunds ? (
-    <button className="icon-button" aria-label={'Swap ' + a.symbol} onClick={() => show('swap')}>
-      <Icon name="arrows-left-right" />
-    </button>
-  ) : null
-  const actions =
-    a.mint && !a.unavailable && !usdcNetwork(a.mint) && (a.issuer || a.facts?.found) ? (
-      <div className="trade-actions">
-        <button className="button" onClick={() => trade('buy')}>
-          Buy
-        </button>
-        <button className="button secondary" onClick={() => trade('sell')}>
-          Sell
-        </button>
-        {swap}
-      </div>
-    ) : hasFunds ? (
-      <button className="button" onClick={() => show('swap')}>
-        <Icon name="arrows-left-right" />
-        Swap {a.symbol}
+  const actions = a.canSwap ? (
+    <div className="trade-actions">
+      <button className="button" onClick={() => trade('buy')}>
+        Buy
       </button>
-    ) : null
+      <button className="button secondary" onClick={() => trade('sell')}>
+        Sell
+      </button>
+      <button className="button secondary" onClick={() => show('swap')}>
+        Swap
+      </button>
+    </div>
+  ) : null
   const [cursor, setCursor] = useState<number | null>(null)
   const { coords, path, lo, hi, narrow } = chartShape(a.points, 500, 195)
   const point = cursor == null ? null : coords[cursor]
   const time = point?.time ?? a.at
-  const [full, setFull] = useState(false)
-  const sections = marketPanels(a, view, pool, full)
   const value = point?.price ?? a.price
   const peg =
     (a.id === 'usd-coin' || a.mint === CLUSTERS.mainnet.usdcMint) && value != null
@@ -117,23 +96,8 @@ function Detail() {
               <Logo src={a.image} symbol={a.symbol} size="lg" />
               <div className="row-main">
                 <h2 className="title">{a.name}</h2>
-                {a.options.length > 1 || (a.options.length && !a.issuer) ? (
-                  <button className="asset-select" aria-label="Choose trading token" onClick={() => show('token')}>
-                    {a.issuer?.symbol ?? 'Choose token'} · Mainnet <Icon name="caret-right" />
-                  </button>
-                ) : (
-                  <p className="body-sm">
-                    {a.issuer
-                      ? a.issuer.symbol + ' · Mainnet'
-                      : a.security
-                        ? 'Average token price'
-                        : a.mint
-                          ? 'Solana · ' + shortAddress(a.mint)
-                          : 'Global market'}
-                  </p>
-                )}
+                <p className="body-sm">{pool ? 'Pool · ' + shortAddress(pool) : a.subtitle}</p>
               </div>
-              {a.mint && !a.stockToken ? <CopyButton text={a.mint} label="Copy Solana mint" /> : null}
             </div>
             <div>
               <p className="quote-price tnum">{a.pricing ? '…' : display}</p>
@@ -150,7 +114,7 @@ function Detail() {
               </p>
             </div>
             {a.security && !a.issuer ? (
-              <p className="body-sm">{a.options.length ? 'Choose a trading token above.' : 'No Solana token is listed for this asset.'}</p>
+              <p className="body-sm">No Solana token is available for this asset.</p>
             ) : (
               <>
                 {a.historyBusy ? (
@@ -291,33 +255,27 @@ function Detail() {
                     key={t.mint}
                     className="row"
                     onClick={() => {
-                      a.chooseIssuer(t.mint)
-                      setCursor(null)
+                      void navigate({ to: '/token/$ref', params: { ref: t.mint } })
                     }}
                   >
                     You own {a.balance.find(t.mint)} {t.symbol}
                     <Icon name="caret-right" />
                   </button>
                 ))}
-                {a.mint ? <StockLoan mint={a.mint} /> : null}
+                {a.mint && a.stockToken ? <StockLoan mint={a.mint} /> : null}
+                {a.mint ? (
+                  <div className="cluster asset-mint">
+                    <span className="row-sub">{shortAddress(a.mint)}</span>
+                    <CopyButton text={a.mint} label="Copy Solana mint" />
+                  </div>
+                ) : null}
               </div>
             ) : null}
-            {a.stockToken ? null : (
-              <Research
-                key={market || ref}
-                sections={sections}
-                locale={view.locale}
-                choice={a.choice}
-                select={a.select}
-                full={full}
-                toggleValues={() => setFull((v) => !v)}
-              />
-            )}
           </aside>
-          {sheet === 'swap' && hasFunds ? (
+          {sheet === 'swap' && a.canSwap ? (
             <SwapAssets
               source={a.mint}
-              amount={a.balance.amount ?? a.balance.available!}
+              amount={a.balance.amount}
               symbol={a.symbol}
               close={() => show(null)}
               select={(mint, side, counter) => {
@@ -327,27 +285,6 @@ function Detail() {
             />
           ) : null}
           {sheet === 'alert' ? <AssetAlert key={market} asset={market} symbol={a.symbol} image={a.image} close={() => show(null)} /> : null}
-          <Sheet open={sheet === 'token'} title="Choose trading token" onClose={() => show(null)}>
-            {a.options.map((t) => (
-              <button
-                className="row"
-                key={t.mint}
-                aria-pressed={t.mint === a.mint}
-                onClick={() => {
-                  a.chooseIssuer(t.mint)
-                  setCursor(null)
-                  show(null)
-                }}
-              >
-                <Logo src={a.image} symbol={a.symbol} />
-                <span className="row-main">
-                  <span className="row-title">{t.symbol}</span>
-                  <span className="row-sub">{[t.issuer, shortAddress(t.mint)].filter(Boolean).join(' · ')}</span>
-                </span>
-                {t.mint === a.mint ? <Icon name="check" /> : null}
-              </button>
-            ))}
-          </Sheet>
           <Sheet
             open={sheet === 'buy' || sheet === 'sell'}
             title={(sheet === 'sell' ? 'Sell ' : 'Buy ') + a.symbol}
@@ -375,132 +312,5 @@ function Detail() {
         </div>
       )}
     </Screen>
-  )
-}
-
-function Figures({ items }: { items: [string, string][] }) {
-  return (
-    <dl className="asset-figures">
-      {items.map(([label, value]) => (
-        <div key={label}>
-          <dt className="body-sm">{label}</dt>
-          <dd className="row-title tnum">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-function Research({
-  sections,
-  locale,
-  choice,
-  select,
-  full,
-  toggleValues,
-}: {
-  sections: ResearchSection[]
-  locale: string
-  choice: string
-  select: (name: string) => void
-  full: boolean
-  toggleValues: () => void
-}) {
-  const selected = sections.find((t) => t.name === choice) ?? sections[0]
-  if (!selected) return null
-  const meter = (n: number, split = false) => (
-    <span className={'share-line' + (split ? ' split' : '')}>
-      <span style={{ width: Math.max(0, Math.min(n, 100)) + '%' }} />
-    </span>
-  )
-  return (
-    <div className="stack research">
-      {sections.length > 1 ? (
-        <div className="research-picks" role="group" aria-label="Market details">
-          {sections.map((t) => (
-            <button type="button" key={t.name} aria-pressed={t === selected} onClick={() => select(t.name)}>
-              {t.name}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {selected.panels.map((item, i) => (
-        <section className="stack-sm" key={item.title + i}>
-          <div className="spread">
-            <h2 className="title">{item.title}</h2>
-            {i === 0 && item.figures && selected.name !== 'Holders' ? (
-              <button className="amount-mode" onClick={toggleValues}>
-                {full ? 'Compact' : 'Full figures'}
-              </button>
-            ) : null}
-          </div>
-          {item.figures ? <Figures items={item.figures} /> : null}
-          {item.split ? meter((100 * item.split.buys) / (item.split.buys + item.split.sells), true) : null}
-          {item.points && item.points.length > 1 ? (
-            <svg viewBox="0 0 320 76" className="market-curve" aria-hidden="true">
-              <path
-                d={chartShape(item.points, 320, 76).path}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2}
-                vectorEffect="non-scaling-stroke"
-              />
-            </svg>
-          ) : null}
-          {item.note ? <p className="body-sm">{item.note}</p> : null}
-          {item.rows?.length ? (
-            <div>
-              {item.rows.map((r, j) => {
-                const details = (
-                  <span className="research-info">
-                    {r.logo ? <Logo src={r.logo} symbol={r.label} size="sm" /> : null}
-                    <span className="row-main">
-                      <span className="row-title">{r.label}</span>
-                      {r.sub ? <span className="row-sub">{r.sub}</span> : null}
-                    </span>
-                    {r.value ? <span className="row-title tnum">{r.value}</span> : null}
-                    {r.mint ? <Icon name="caret-right" /> : r.href ? <span aria-hidden="true">↗</span> : null}
-                  </span>
-                )
-                return (
-                  <div key={j} className="research-row">
-                    {r.mint ? (
-                      <Link to="/token/$ref" params={{ ref: r.mint }}>
-                        {details}
-                      </Link>
-                    ) : r.href ? (
-                      <a href={r.href} target="_blank" rel="noopener noreferrer">
-                        {details}
-                      </a>
-                    ) : r.address ? (
-                      <details>
-                        <summary>{details}</summary>
-                        <div className="cluster">
-                          <span className="mono address-full">{r.address}</span>
-                          <CopyButton text={r.address} label="Copy address" />
-                        </div>
-                      </details>
-                    ) : (
-                      details
-                    )}
-                    {r.share != null ? meter(r.share) : null}
-                  </div>
-                )
-              })}
-            </div>
-          ) : null}
-          {item.retry ? (
-            <button className="button secondary" onClick={item.retry}>
-              Retry
-            </button>
-          ) : null}
-          {item.credit ? (
-            <div className="market-context">
-              <PriceCredit at={item.credit.at} locale={locale} stale={item.credit.stale} />
-              {item.credit.chain ? <TerminalCredit at={item.credit.at} locale={locale} /> : null}
-            </div>
-          ) : null}
-        </section>
-      ))}
-    </div>
   )
 }

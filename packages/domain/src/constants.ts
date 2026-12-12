@@ -2,6 +2,8 @@
  * Every product number in one place (plan §5). Never inline these elsewhere.
  */
 
+import { CLUSTERS } from './clusters'
+
 export const SECOND_MS = 1_000
 export const MINUTE_MS = 60 * SECOND_MS
 export const HOUR_MS = 60 * MINUTE_MS
@@ -146,3 +148,12 @@ export const FAUCETS = {
 
 /** How often the test-funds screen re-reads the wallet while it is open. */
 export const TEST_FUNDS_POLL_MS = 5 * SECOND_MS
+
+/** Mainnet mints that are coins in the rates feed. */
+export const MAINNET_COINS: Readonly<Record<string, string>> = {
+  [CLUSTERS.mainnet.usdcMint]: 'usd-coin',
+  [SOL_MINT]: 'solana',
+  JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN: 'jupiter-exchange-solana',
+  DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263: 'bonk',
+  [SKR_MINT]: 'seeker',
+}

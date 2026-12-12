@@ -2,7 +2,7 @@
  * List rows that show tokens and coins (S02 check 14): the holding row and the market row with its
  * sparkline. Values arrive already in the display currency; a missing price reads "No price".
  */
-import { holdingMoney, price, tokenAmount, type FiatCurrency, type HoldingLine } from '@kanjo/domain'
+import { isBase58Address, holdingMoney, price, tokenAmount, type FiatCurrency, type HoldingLine } from '@kanjo/domain'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
@@ -90,7 +90,7 @@ export function MarketRow({
       <Logo src={coin.image} symbol={coin.symbol} />
       <span className="row-main">
         <span className="row-title">{coin.name}</span>
-        <span className="row-sub">{coin.symbol.toUpperCase()}</span>
+        <span className="row-sub">{isBase58Address(coin.id) ? coin.symbol : coin.symbol.toUpperCase()}</span>
       </span>
       <span className="row-spark">{coin.sparkline?.length ? <Spark values={coin.sparkline} /> : null}</span>
       <span className="row-end">

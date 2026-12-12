@@ -1,5 +1,9 @@
 import {
   money,
+  holdingMoney,
+  CACHE_TTL_MS,
+  MAINNET_COINS,
+  RATE_MAX_AGE_MS,
   type FiatCurrency,
   CLUSTERS,
   billKey,
@@ -14,11 +18,23 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import { useEffect, useRef, useState } from 'react'
+import { useMarketPrice } from './market-live'
 import { useAssetBalance } from './discovery'
 import { apiProblem } from './queries'
 import type { ApiClient, Queries } from './index'
 import { sayProblem, Unreachable } from './problems'
 import type { SignPayment } from './payments'
+
+/** Indicative USD is display only. A quote, including a receive target, always
+ * uses the exact decimal amount in the selected token's wallet units. */
+function usdCaption(amount: string, rate: number | null, locale: string, loading: boolean, pending: boolean) {
+  if (!amount && pending) return '—'
+  const units = Number(amount)
+  if (units === 0) return money(0, 'USD', locale)
+  if (rate == null || rate <= 0 || !Number.isFinite(units * rate)) return loading ? 'Checking USD…' : 'USD unavailable'
+  const label = holdingMoney(units * rate, 'USD', locale)
+  return label.startsWith('<') ? label : '≈ ' + label
+}
 
 export type Side = 'buy' | 'sell'
 type Draft = { target?: boolean; amount: string; side: Side; intent: string; last?: string }
@@ -114,6 +130,7 @@ export function useTrade(
   check: () => void,
   balanceOwner = wallet,
   counter?: string,
+  origin = '',
 ) {
   const d = store.use(),
     client = useQueryClient()
@@ -123,9 +140,9 @@ export function useTrade(
     [busy, working] = useState(false)
   const lock = useRef(false)
   const [local, setLocal] = useState<Order>()
-  const token = useQuery(queries.token(mint))
-  const rates = useQuery(queries.rates())
-  const otherToken = useQuery(queries.token(counter || ''))
+  const token = useQuery({ ...queries.token(mint), refetchInterval: CACHE_TTL_MS.markets })
+  const rates = useQuery({ ...queries.rates(), refetchInterval: CACHE_TTL_MS.prices })
+  const otherToken = useQuery({ ...queries.token(counter || ''), refetchInterval: CACHE_TTL_MS.markets })
   const otherImage = counter ? otherToken.data?.value.image : rates.data?.value.coins['usd-coin']?.image
   const tokenImage = token.data?.value.image
   const otherMint = counter ?? CLUSTERS.mainnet.usdcMint
@@ -221,15 +238,38 @@ export function useTrade(
   const receiveValue = d.target ? amount : (quoted?.receive ?? '')
   const payment = order?.review.amount ?? payValue
   const refreshNeeded = !activeId && valid && debounced === amount && !quote.isFetching && !quoted
-  const tokenPrice = token.data?.value.price,
-    cashPrice = rates.data?.value.coins['usd-coin']?.prices.USD
-  const indicative =
-    !counter && refreshNeeded && d.target && d.side === 'buy' && tokenPrice && cashPrice && !token.data?.stale && !rates.data?.stale
-      ? (Number(amount) * tokenPrice) / cashPrice
-      : null
-  const referenceValue =
-    indicative && Number.isFinite(indicative)
-      ? 'Market value ≈ ' + indicative.toLocaleString(locale, { maximumFractionDigits: 2 }) + ' USDC'
+  // Use each mint's own price per shown token (including Token-2022 scaling).
+  // Never treat a USDC as a dollar or use the trade ratio to price both sides.
+  const tokenTick = useMarketPrice(origin, MAINNET_COINS[mint] || token.data?.value.coingeckoId || '').tick
+  const counterTick = useMarketPrice(origin, counter ? MAINNET_COINS[counter] || otherToken.data?.value.coingeckoId || '' : '').tick
+  function reference(key: string) {
+    const asset = key === mint ? token : otherToken
+    const tick = key === mint ? tokenTick : counterTick
+    const tracked = MAINNET_COINS[key]
+    const priceAt = asset.data?.value.priceAt ?? asset.data?.sourceAt ?? asset.data?.fetchedAt
+    const rateAt = rates.data?.sourceAt ?? rates.data?.fetchedAt
+    const rate = tracked ? rates.data?.value.coins[tracked]?.prices.USD : null
+    const useRate =
+      rate != null && rate > 0 && !rates.isError && !rates.data?.stale && rateAt && now - Date.parse(rateAt) <= RATE_MAX_AGE_MS
+    const at = useRate ? rateAt : priceAt
+    if (tick && (!at || Date.parse(tick.at) >= Date.parse(at))) return { rate: tick.usd, loading: false, at: tick.at }
+    if (useRate) return { rate, loading: false, at: rateAt }
+    const stale = asset.data?.value.priceStale ?? asset.data?.stale
+    const value = !asset.isError && !stale && priceAt && now - Date.parse(priceAt) <= CACHE_TTL_MS.token ? asset.data?.value.price : null
+    return { rate: value != null && value > 0 ? value : null, loading: tracked ? rates.isLoading : asset.isLoading, at: priceAt }
+  }
+  const from = reference(payMint),
+    to = reference(receiveMint)
+  const payUsd = usdCaption(payValue, from.rate, locale, from.loading, !!d.target && !!amount)
+  const receiveUsd = usdCaption(receiveValue, to.rate, locale, to.loading, !d.target && !!amount)
+  const unitRate =
+    quoted && Number(quoted.amount) > 0 && Number(quoted.receive) > 0
+      ? '1 ' +
+        pay +
+        ' ≈ ' +
+        (Number(quoted.receive) / Number(quoted.amount)).toLocaleString(locale, { maximumSignificantDigits: 6 }) +
+        ' ' +
+        receive
       : null
   const canReview = !!(valid && payment && (order || quoted))
   async function review() {
@@ -338,14 +378,18 @@ export function useTrade(
     valid,
     canReview,
     refreshNeeded,
-    referenceValue,
+    payUsd,
+    receiveUsd,
+    payMint,
+    receiveMint,
+    unitRate,
     payValue,
     receiveValue,
     reserve,
     balanceValue: (rate: number | null, currency: FiatCurrency) => {
-      const usd = d.side === 'sell' ? tokenPrice : counter ? otherToken.data?.value.price : cashPrice
-      const stale = d.side === 'sell' ? token.data?.stale : counter ? otherToken.data?.stale : rates.data?.stale
-      return available != null && rate != null && usd != null && !stale ? money(Number(available) * usd * rate, currency, locale) : null
+      return available != null && rate != null && from.rate != null
+        ? holdingMoney(Number(available) * from.rate * rate, currency, locale)
+        : null
     },
     usePortion: (pct: number) => {
       const size = portion(pct)
@@ -375,7 +419,7 @@ export function useTrade(
     historyFailed: history.isError,
     orderMissing: activeId && !order,
     token: token.data?.value,
-    at: token.data?.sourceAt ?? token.data?.fetchedAt,
+    at: [from.at, to.at].filter((x): x is string => !!x).sort()[0],
     checking: quote.isFetching || (valid && debounced !== amount),
     refresh: () => (activeId ? void orderQuery.refetch() : void quote.refetch()),
     reopen: (row: Order) => {

@@ -1,4 +1,5 @@
-import { useRef, useState, type ComponentRef } from 'react'
+import { useState } from 'react'
+import { Icon } from './marks'
 import { Pressable, TextInput, View } from 'react-native'
 import { useEmber } from '@/lib/theme'
 import { useView } from '@/lib/view'
@@ -7,16 +8,13 @@ import { T, FACE } from './text'
 import { IconButton, Logo } from './parts'
 
 type Ticket = ReturnType<typeof useTradeTicket>
-export function Pair({ t, flip }: { t: Ticket; flip: () => void }) {
+export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (asset: 'pay' | 'receive') => void }) {
   const p = useEmber(),
     view = useView()
   const [fiat, toggle] = useState(false)
-  const pay = useRef<ComponentRef<typeof TextInput>>(null),
-    receive = useRef<ComponentRef<typeof TextInput>>(null)
   const [widths, measure] = useState([155, 155])
   const local = t.balanceValue(view.fxRate, view.currency)
   function panel(out: boolean) {
-    const ref = out ? receive : pay
     const active = !!t.d.target === out
     const amount = out ? t.receiveValue : t.payValue
     const symbol = out ? t.receive : t.pay
@@ -28,8 +26,8 @@ export function Pair({ t, flip }: { t: Ticket; flip: () => void }) {
           backgroundColor: p.inset,
           borderRadius: 24,
           paddingHorizontal: 18,
-          paddingTop: out ? 26 : 12,
-          paddingBottom: out ? 14 : 26,
+          paddingTop: out ? 22 : 4,
+          paddingBottom: out ? 14 : 22,
         }}
       >
         <View style={{ flexDirection: 'row', minHeight: 48, gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
@@ -60,10 +58,9 @@ export function Pair({ t, flip }: { t: Ticket; flip: () => void }) {
                 values[Number(out)] === layout.width ? values : out ? [values[0]!, layout.width] : [layout.width, values[1]!],
               )
             }
-            ref={ref}
             style={{
               flex: 1,
-              minHeight: 58,
+              minHeight: 52,
               fontFamily: FACE[500],
               color: p.fg,
               fontSize: Math.max(14, Math.min(37, Math.floor(((widths[Number(out)]! - 4) * 1.5) / Math.max(amount.length, 1)))),
@@ -81,11 +78,9 @@ export function Pair({ t, flip }: { t: Ticket; flip: () => void }) {
           />
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={'Enter ' + symbol + ' amount'}
-            onPress={() => {
-              ref.current?.focus()
-              ref.current?.setSelection(0, amount.length)
-            }}
+            accessibilityLabel={'Change ' + (out ? 'receive' : 'pay') + ' asset, ' + symbol}
+            disabled={t.busy}
+            onPress={() => pick(out ? 'receive' : 'pay')}
             style={{
               backgroundColor: p.raised,
               flexDirection: 'row',
@@ -93,16 +88,20 @@ export function Pair({ t, flip }: { t: Ticket; flip: () => void }) {
               gap: 6,
               minHeight: 48,
               borderRadius: 24,
-              padding: 10,
-              maxWidth: '47%',
+              padding: 8,
+              maxWidth: '54%',
             }}
           >
             <Logo symbol={symbol} src={image} size={26} />
             <T role="rowTitle" style={{ flexShrink: 1 }} numberOfLines={1}>
               {symbol}
             </T>
+            <Icon name="caret-down" size={14} color={p.fg2} />
           </Pressable>
         </View>
+        <T role="bodySm" tnum accessibilityLiveRegion="polite" style={{ color: p.fg2 }}>
+          {out ? t.receiveUsd : t.payUsd}
+        </T>
       </View>
     )
   }
