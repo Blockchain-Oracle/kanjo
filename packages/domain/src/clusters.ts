@@ -54,3 +54,8 @@ export const CLUSTERS: Record<ClusterId, ClusterInfo> = {
 export function isClusterId(value: unknown): value is ClusterId {
   return typeof value === 'string' && (CLUSTER_IDS as readonly string[]).includes(value)
 }
+
+/** A mint on one cluster may be an ordinary system account on another. */
+export function usdcNetwork(address: string | null | undefined): ClusterId | undefined {
+  return CLUSTER_IDS.find((id) => CLUSTERS[id].usdcMint === address)
+}

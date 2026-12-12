@@ -40,6 +40,7 @@
     "@wallet-standard/app": "1.1.1",
     "@wallet-standard/base": "1.1.1",
     "@wallet-standard/features": "1.1.1",
+    "jsqr": "1.4.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "zod": "4.6.7"

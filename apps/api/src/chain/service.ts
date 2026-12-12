@@ -6,7 +6,7 @@
  * - an RPC failure is an error (502), never an empty wallet (pre-mortem #11);
  * - the send check reads the destination's own associated token account (pre-mortem #12).
  */
-import { CACHE_TTL_MS, CLUSTERS, type ClusterId, type Fresh } from '@kanjo/domain'
+import { CACHE_TTL_MS, CLUSTERS, usdcNetwork, type ClusterId, type Fresh } from '@kanjo/domain'
 import { effectiveMultiplier, multiplierChangesAt, type ScaledUiAmountConfig } from '@kanjo/solana'
 import { getSeekerGenesisTokens } from '@solana-mobile/skr-genesis-token'
 import { address, getAddressEncoder, getProgramDerivedAddress, type Address } from '@solana/kit'
@@ -237,7 +237,7 @@ export class Chain {
             cluster,
             mint,
             destinationKind: destination.value.kind,
-            destinationIsWallet: destination.value.kind === 'wallet',
+            destinationIsWallet: destination.value.kind === 'wallet' && !usdcNetwork(to),
             tokenAccount,
             hasTokenAccount: ata.value != null,
             rentLamports: ata.value != null ? '0' : rent,

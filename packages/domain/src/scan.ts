@@ -50,10 +50,10 @@ export function isBase58Address(value: string): boolean {
  */
 export function resolveScan(text: string, appOrigins: readonly string[]): Scanned {
   const input = text.trim()
-  if (!input) return { kind: 'unsupported' }
+  if (!input || input.length > 4096) return { kind: 'unsupported' }
 
   if (/^solana:/i.test(input)) return solanaPay(input.slice('solana:'.length), appOrigins)
-  if (/^https:\/\//i.test(input)) return ourRequest(input, appOrigins) ?? { kind: 'unsupported' }
+  if (/^https?:\/\//i.test(input)) return ourRequest(input, appOrigins) ?? { kind: 'unsupported' }
   // A link pasted without its scheme ("app.kanjo.xyz/r/…").
   if (/^[a-z0-9.-]+\.[a-z]{2,}\/r\//i.test(input)) return ourRequest(`https://${input}`, appOrigins) ?? { kind: 'unsupported' }
   if (isBase58Address(input)) return { kind: 'key', address: input }
@@ -106,7 +106,7 @@ function ourRequest(link: string, appOrigins: readonly string[]): Scanned | null
   } catch {
     return null
   }
-  if (!appOrigins.some((origin) => sameOrigin(origin, url))) return null
+  if (url.username || url.password || !appOrigins.some((origin) => sameOrigin(origin, url))) return null
   const match = url.pathname.match(/^\/r\/([^/]+)\/?$/) ?? url.pathname.match(/^\/v1\/requests\/([^/]+)\/solana-pay\/?$/)
   const id = match?.[1]
   return id && PublicIdSchema.safeParse(id).success ? { kind: 'request', id } : null
@@ -114,7 +114,9 @@ function ourRequest(link: string, appOrigins: readonly string[]): Scanned | null
 
 function sameOrigin(origin: string, url: URL) {
   try {
-    return new URL(origin).host.toLowerCase() === url.host.toLowerCase()
+    const allowed = new URL(origin)
+    const loopback = url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+    return (url.protocol === 'https:' || loopback) && allowed.origin === url.origin
   } catch {
     return false
   }
