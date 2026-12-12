@@ -1,7 +1,8 @@
+import * as Clipboard from 'expo-clipboard'
 import { platformWallets } from '@/wallets/platform'
 import { useEmbeddedSolanaWallet } from '@privy-io/expo'
 import { useQuery } from '@tanstack/react-query'
-import { type Bill, usePayment, useReceipt, useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
+import { type Bill, receiptDetails, usePayment, useReceipt, useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
 import {
   CLUSTERS,
   shortAddress,
@@ -25,7 +26,7 @@ import type { FlagCode } from '@kanjo/tokens'
 import { router, type Href } from 'expo-router'
 import { useMemo, useState, type ReactNode } from 'react'
 import { View, Linking, Pressable, TextInput, Share, Alert } from 'react-native'
-import Svg, { Path, Rect } from 'react-native-svg'
+import Svg, { Defs, RadialGradient, Stop, Path, Rect } from 'react-native-svg'
 import { api, queries, API_URL } from '@/lib/api'
 import { APP_ORIGIN } from '@/lib/config'
 import { billStore } from '@/lib/bills'
@@ -33,7 +34,7 @@ import { prefs, useActiveWallet, LOCALE, usePrefs, setPrefs } from '@/lib/prefs'
 import { useSession, isSignedIn } from '@/lib/session'
 import { useNow, useOnline } from '@/lib/view'
 import { useEmber } from '@/lib/theme'
-import { Flag } from './marks'
+import { Flag, Icon } from './marks'
 import { Button, Logo, ClusterChip, PriceCredit, TextButton, CopyButton } from './parts'
 import { Screen } from './screen'
 import { Sheet, SheetRadioRow } from './sheet'
@@ -400,27 +401,31 @@ export function LiveBill({ id }: { id: string }) {
       }
     >
       <View style={{ gap: 16 }}>
-        <T role="title">
-          {bill.status === 'paid'
-            ? 'Payment complete'
-            : bill.status === 'paying' && bill.submitted
-              ? 'Payment submitted'
-              : live.open && !owner && !checkingOwner
-                ? 'Review payment'
-                : live.open || bill.status !== 'open'
-                  ? statusText[bill.status]
-                  : 'Checking status…'}
-        </T>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Logo src={logo} symbol="USDC" size={36} />
-          <T role="titleLg" style={{ flexShrink: 1 }}>
-            {usdcAmount(bill.usdcBase)}
-          </T>
-        </View>
-        <Line label={lockedFiat(bill.fiatMinor, bill.fiatCurrency, LOCALE)}>
-          <T role="bodySm">To {bill.recipient}</T>
-        </Line>
-        {bill.label ? <T role="body">{bill.label}</T> : null}
+        {bill.status === 'paid' ? (
+          <Receipt bill={bill} url={url} logo={logo} address={signed && device?.cluster === bill.cluster ? address : undefined} />
+        ) : (
+          <>
+            <T role="title">
+              {bill.status === 'paying' && bill.submitted
+                ? 'Payment submitted'
+                : live.open && !owner && !checkingOwner
+                  ? 'Review payment'
+                  : live.open || bill.status !== 'open'
+                    ? statusText[bill.status]
+                    : 'Checking status…'}
+            </T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Logo src={logo} symbol="USDC" size={36} />
+              <T role="titleLg" style={{ flexShrink: 1 }}>
+                {usdcAmount(bill.usdcBase)}
+              </T>
+            </View>
+            <Line label={lockedFiat(bill.fiatMinor, bill.fiatCurrency, LOCALE)}>
+              <T role="bodySm">To {bill.recipient}</T>
+            </Line>
+            {bill.label ? <T role="body">{bill.label}</T> : null}
+          </>
+        )}
         {settling ? (
           <Panel>
             <T role="rowTitle">Verifying the transfer</T>
@@ -430,7 +435,7 @@ export function LiveBill({ id }: { id: string }) {
             </Button>
           </Panel>
         ) : null}
-        {bill.status === 'paid' ? <Receipt bill={bill} url={url} /> : null}
+
         {query.isError ? <T role="bodySm">Couldn’t refresh this request. Showing the last update.</T> : null}
         {live.open ? (
           <>
@@ -635,7 +640,8 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
   )
 }
 
-function Receipt({ bill, url }: { bill: Bill; url: string }) {
+function Receipt({ logo, address, bill, url }: { logo?: string | null; address?: string; bill: Bill; url: string }) {
+  const p = useEmber()
   const receipt = useReceipt(api, bill)
   const r = receipt.data
   if (!r)
@@ -645,45 +651,101 @@ function Receipt({ bill, url }: { bill: Bill; url: string }) {
         {receipt.isError ? <Button onPress={() => void receipt.refetch()}>Retry</Button> : null}
       </Panel>
     )
+  const proof = receiptDetails(r, address, LOCALE)
   return (
-    <Panel>
-      <T role="rowTitle" tone="up">
-        ✓ Verified on Solana {r.cluster === 'devnet' ? 'Devnet' : 'Mainnet'}
-      </T>
-      <Line label="Received">
-        <T role="buttonSm">{usdcAmount(r.creditedBase)}</T>
-      </Line>
-      <Line label="From">
-        <T role="mono" selectable>
-          {shortAddress(r.payer)}
+    <>
+      <View style={{ alignItems: 'center', gap: 8, paddingVertical: 8 }}>
+        <View pointerEvents="none" style={{ position: 'absolute', top: -67, height: 186, width: '100%' }}>
+          <Svg width="100%" height="100%">
+            <Defs>
+              <RadialGradient id="settled" cx="50%" cy="50%" rx="50%" ry="50%">
+                <Stop offset="0" stopColor={p.volt} stopOpacity={p.name === 'light' ? 0.68 : 0.38} />
+                <Stop offset="1" stopColor={p.volt} stopOpacity={0} />
+              </RadialGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#settled)" />
+          </Svg>
+        </View>
+        <Logo src={logo} symbol="USDC" size={56} />
+        <T role="rowTitle">{proof.primary}</T>
+        <T role="titleLg" style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }}>
+          {proof.amount}
         </T>
-      </Line>
-      <Line label="To">
-        <T role="mono" selectable>
-          {shortAddress(r.recipient)}
+        <T role="bodySm" tone="fg2">
+          {proof.fiat}
         </T>
-      </Line>
-      <Line label="Network fee">
-        <T role="buttonSm">{formatUnits(BigInt(r.feeLamports), 9)} SOL</T>
-      </Line>
-      <Line label="Paid by">
-        <T role="mono">{shortAddress(r.feePayer)}</T>
-      </Line>
-      <T role="rowSub">{new Date(r.blockTime ?? r.finalizedAt).toLocaleString(LOCALE)}</T>
-      <T role="monoSm" selectable>
-        {r.signature}
-      </T>
-      <Button
-        kind="secondary"
-        onPress={() =>
-          void Linking.openURL(CLUSTERS[r.cluster].explorerTx(r.signature)).catch(() => Alert.alert('Could not open Explorer'))
-        }
-      >
+        <View style={{ flexDirection: 'row', gap: 7, alignItems: 'center' }}>
+          <T role="bodySm">{proof.party}</T>
+          <T role="mono">{shortAddress(proof.other)}</T>
+          <CopyButton label="Copy counterparty address" text={proof.other} />
+        </View>
+        <View
+          style={{
+            backgroundColor: p.volt,
+            paddingHorizontal: 14,
+            paddingVertical: 8,
+            gap: 6,
+            flexDirection: 'row',
+            alignItems: 'center',
+            borderRadius: 24,
+            marginTop: 6,
+          }}
+        >
+          <Icon name="seal-check" color={p.voltInk} size={18} />
+          <T role="action" tone="voltInk" style={{ flexShrink: 1 }}>
+            Finalized on Solana {proof.network}
+          </T>
+        </View>
+      </View>
+      <Panel>
+        {bill.label ? <T role="rowTitle">{bill.label}</T> : null}
+        {proof.rows.map((row) => (
+          <Line key={row.label} label={row.label}>
+            <T role={row.copy ? 'mono' : 'bodySm'} style={{ flexShrink: 1 }}>
+              {row.value}
+            </T>
+            {row.copy ? <CopyButton text={row.copy} label={'Copy ' + row.label.toLowerCase() + ' address'} /> : null}
+          </Line>
+        ))}
+        <View style={{ borderTopWidth: 1, borderStyle: 'dashed', borderColor: p.line }} />
+        <View>
+          {proof.proof.map((row) => (
+            <CopyProof key={row.label} {...row} />
+          ))}
+        </View>
+      </Panel>
+      <Button kind="secondary" onPress={() => void Linking.openURL(proof.explorer).catch(() => Alert.alert('Could not open Explorer'))}>
         View on Solana Explorer
       </Button>
       <Button onPress={() => void Share.share({ message: url }).catch(() => Alert.alert('Could not share the receipt'))}>
         Share receipt
       </Button>
-    </Panel>
+      {proof.incoming && (
+        <Button kind="tonal" href={r.kind === 'charge' ? '/charge' : '/request'}>
+          {r.kind === 'charge' ? 'New charge' : 'New request'}
+        </Button>
+      )}
+    </>
+  )
+}
+function CopyProof({ label, value, copy }: { label: string; value: string; copy: string }) {
+  const [copied, setCopied] = useState(false)
+  const p = useEmber()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={'Copy ' + label.toLowerCase()}
+      style={{ minHeight: 48, justifyContent: 'center' }}
+      onPress={() =>
+        void Clipboard.setStringAsync(copy)
+          .then(() => setCopied(true))
+          .catch(() => Alert.alert('Could not copy', copy))
+      }
+    >
+      <Line label={label}>
+        <T role="mono">{copied ? 'Copied' : value}</T>
+        <Icon name={copied ? 'check' : 'copy'} size={16} color={p.fg2} />
+      </Line>
+    </Pressable>
   )
 }

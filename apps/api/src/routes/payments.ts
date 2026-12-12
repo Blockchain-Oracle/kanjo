@@ -93,12 +93,27 @@ export function paymentRoutes(s: Services) {
     .get('/receipts/:id', idParam, async (c) => {
       reads.take(clientIp(c))
       const [row] = await s.db
-        .select()
+        .select({
+          receipt: receipts,
+          reference: requests.reference,
+          recipient: requests.recipient,
+          due: requests.usdcBase,
+          network: requests.cluster,
+        })
         .from(receipts)
+        .innerJoin(requests, eq(requests.id, receipts.requestId))
         .where(eq(receipts.id, c.req.valid('param').id))
       if (!row) throw notFound('Receipt not found. Check the link and try again.')
-      const body = row.body as Receipt
-      if (body.cluster !== row.cluster || body.requestId !== row.requestId) throw notFound('Receipt unavailable.')
-      return c.json({ ...body, id: row.id })
+      const body = row.receipt.body as Receipt
+      if (
+        body.cluster !== row.receipt.cluster ||
+        body.cluster !== row.network ||
+        body.requestId !== row.receipt.requestId ||
+        body.mint !== CLUSTERS[row.network].usdcMint ||
+        body.recipient !== row.recipient ||
+        body.requestedBase !== String(row.due)
+      )
+        throw notFound('Receipt unavailable.')
+      return c.json({ ...body, id: row.receipt.id, reference: row.reference })
     })
 }

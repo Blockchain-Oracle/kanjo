@@ -1,7 +1,7 @@
 import { findWallet, standardWallet } from '@/wallets/standard'
 import { useQuery } from '@tanstack/react-query'
 import { Sheet } from './sheet'
-import { type Bill, usePayment, useReceipt, useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
+import { type Bill, receiptDetails, usePayment, useReceipt, useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
 import {
   CLUSTERS,
   shortAddress,
@@ -26,7 +26,7 @@ import { billStore } from '@/lib/bills'
 import { prefs, useActiveWallet, LOCALE, usePrefs, setPrefs } from '@/lib/prefs'
 import { useSession, isSignedIn } from '@/lib/session'
 import { useNow, useOnline } from '@/lib/view'
-import { Logo, Flag } from './marks'
+import { Logo, Flag, Icon } from './marks'
 import { ClusterChip, PriceCredit } from './parts'
 import { Screen } from './screen'
 
@@ -331,26 +331,30 @@ export function LiveBill({ id }: { id: string }) {
       }
     >
       <div className="stack-sm desk-narrow bill">
-        <h2 className="title">
-          {bill.status === 'paid'
-            ? 'Payment complete'
-            : bill.status === 'paying' && bill.submitted
-              ? 'Payment submitted'
-              : live.open && !owner && !checkingOwner
-                ? 'Review payment'
-                : live.open || bill.status !== 'open'
-                  ? statusText[bill.status]
-                  : 'Checking status…'}
-        </h2>
-        <div className="bill-transfer">
-          <Logo src={logo} symbol="USDC" />
-          <div className="bill-total">{usdcAmount(bill.usdcBase)}</div>
-        </div>
-        <div className="spread body-sm">
-          <span>{lockedFiat(bill.fiatMinor, bill.fiatCurrency, LOCALE)}</span>
-          <span>To {bill.recipient}</span>
-        </div>
-        {bill.label ? <p className="bill-address">{bill.label}</p> : null}
+        {bill.status === 'paid' ? (
+          <Receipt bill={bill} share={share} logo={logo} address={signed && device?.cluster === bill.cluster ? address : undefined} />
+        ) : (
+          <>
+            <h2 className="title">
+              {bill.status === 'paying' && bill.submitted
+                ? 'Payment submitted'
+                : live.open && !owner && !checkingOwner
+                  ? 'Review payment'
+                  : live.open || bill.status !== 'open'
+                    ? statusText[bill.status]
+                    : 'Checking status…'}
+            </h2>
+            <div className="bill-transfer">
+              <Logo src={logo} symbol="USDC" />
+              <div className="bill-total">{usdcAmount(bill.usdcBase)}</div>
+            </div>
+            <div className="spread body-sm">
+              <span>{lockedFiat(bill.fiatMinor, bill.fiatCurrency, LOCALE)}</span>
+              <span>To {bill.recipient}</span>
+            </div>
+            {bill.label ? <p className="bill-address">{bill.label}</p> : null}
+          </>
+        )}
         {settling ? (
           <div className="bill-card">
             <h3 className="row-title">Verifying the transfer</h3>
@@ -360,7 +364,7 @@ export function LiveBill({ id }: { id: string }) {
             </Link>
           </div>
         ) : null}
-        {bill.status === 'paid' ? <Receipt bill={bill} share={share} /> : null}
+
         {query.isError ? <p role="alert">Couldn’t refresh this request. Showing the last update.</p> : null}
         {live.open ? (
           <>
@@ -560,7 +564,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
   )
 }
 
-function Receipt({ bill, share }: { bill: Bill; share: () => Promise<void> }) {
+function Receipt({ logo, address, bill, share }: { logo?: string | null; address?: string; bill: Bill; share: () => Promise<void> }) {
   const receipt = useReceipt(api, bill)
   const r = receipt.data
   if (!r)
@@ -574,36 +578,80 @@ function Receipt({ bill, share }: { bill: Bill; share: () => Promise<void> }) {
         ) : null}
       </div>
     )
+  const proof = receiptDetails(r, address, LOCALE)
   return (
-    <div className="bill-card">
-      <p className="row-title">✓ Verified on Solana {r.cluster === 'devnet' ? 'Devnet' : 'Mainnet'}</p>
-      <div className="spread">
-        <span>Received</span>
-        <strong>{usdcAmount(r.creditedBase)}</strong>
+    <div className="receipt-layout">
+      <div className="receipt-head">
+        <Logo src={logo} symbol="USDC" size="lg" />
+        <h2>{proof.primary}</h2>
+        <div className="bill-total">{proof.amount}</div>
+        <span className="body-sm">{proof.fiat}</span>
+        <div className="receipt-party">
+          {proof.party}
+          <CopyProof label="counterparty address" value={shortAddress(proof.other)} copy={proof.other} />
+        </div>
+        <div className="receipt-seal">
+          <Icon name="seal-check" />
+          Finalized on Solana {proof.network}
+        </div>
       </div>
-      <div className="spread">
-        <span>From</span>
-        <strong title={r.payer}>{shortAddress(r.payer)}</strong>
+      <div className="bill-card receipt-info">
+        {bill.label ? <p className="row-title">{bill.label}</p> : null}
+        {proof.rows.map((row) => (
+          <div className="spread" key={row.label}>
+            <span>{row.label}</span>
+            {row.copy ? (
+              <CopyProof label={row.label.toLowerCase() + ' address'} value={row.value} copy={row.copy} />
+            ) : (
+              <strong>{row.value}</strong>
+            )}
+          </div>
+        ))}
+        <div className="receipt-cut" />
+        {proof.proof.map((row) => (
+          <div key={row.label} className="spread">
+            <span>{row.label}</span>
+            <CopyProof {...row} />
+          </div>
+        ))}
       </div>
-      <div className="spread">
-        <span>To</span>
-        <strong title={r.recipient}>{shortAddress(r.recipient)}</strong>
+      <div className="receipt-actions">
+        <a className="button secondary" href={proof.explorer} target="_blank" rel="noreferrer">
+          View on Solana Explorer
+        </a>
+        <button className="button" onClick={() => void share()}>
+          {typeof navigator.share === 'function' ? 'Share receipt' : 'Copy receipt link'}
+        </button>
+        {proof.incoming && (
+          <Link className="button tonal" to={r.kind === 'charge' ? '/charge' : '/request'}>
+            {r.kind === 'charge' ? 'New charge' : 'New request'}
+          </Link>
+        )}
       </div>
-      <div className="spread">
-        <span>Network fee</span>
-        <strong>{formatUnits(BigInt(r.feeLamports), 9)} SOL</strong>
-      </div>
-      <div className="spread">
-        <span>Paid by</span>
-        <strong>{shortAddress(r.feePayer)}</strong>
-      </div>
-      <p className="body-sm">{new Date(r.blockTime ?? r.finalizedAt).toLocaleString(LOCALE)}</p>
-      <a className="button secondary" href={CLUSTERS[r.cluster].explorerTx(r.signature)} target="_blank" rel="noreferrer">
-        View on Solana Explorer
-      </a>
-      <button className="button" onClick={() => void share()}>
-        {typeof navigator.share === 'function' ? 'Share receipt' : 'Copy receipt link'}
-      </button>
     </div>
+  )
+}
+function CopyProof({ label, value, copy }: { label: string; value: string; copy: string }) {
+  const [copied, setCopied] = useState(false)
+  const [manual, setManual] = useState(false)
+  if (manual) return <input aria-label={label} className="mono" value={copy} readOnly onFocus={(e) => e.target.select()} />
+  return (
+    <button
+      type="button"
+      className="receipt-copy mono"
+      aria-label={'Copy ' + label.toLowerCase()}
+      title={copy}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(copy)
+          setCopied(true)
+        } catch {
+          setManual(true)
+        }
+      }}
+    >
+      {copied ? 'Copied' : value}
+      <Icon name={copied ? 'check' : 'copy'} />
+    </button>
   )
 }

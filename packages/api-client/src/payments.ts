@@ -1,7 +1,18 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, useRef } from 'react'
 import { DetailedError, parseResponse } from 'hono/client'
-import { CLUSTERS, usdcAmount, checkDirectTransfer, fromBase64, toBase64, shortAddress, WalletProblem } from '@kanjo/domain'
+import {
+  CLUSTERS,
+  dateTime,
+  formatUnits,
+  lockedFiat,
+  usdcAmount,
+  checkDirectTransfer,
+  fromBase64,
+  toBase64,
+  shortAddress,
+  WalletProblem,
+} from '@kanjo/domain'
 import type { Queries } from './queries'
 import type { ApiClient } from './index'
 import { useRequestCosts, type Bill } from './bills'
@@ -132,10 +143,52 @@ export function useReceipt(api: ApiClient, bill: Bill) {
         receipt.requestId !== bill.id ||
         receipt.cluster !== bill.cluster ||
         receipt.requestedBase !== bill.usdcBase ||
+        receipt.mint !== CLUSTERS[bill.cluster].usdcMint ||
+        receipt.fiatMinor !== bill.fiatMinor ||
+        receipt.fiatCurrency !== bill.fiatCurrency ||
+        receipt.rate !== bill.rate ||
+        receipt.kind !== bill.kind ||
+        !/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(receipt.signature) ||
+        !/^[1-9]\d*$/.test(receipt.creditedBase) ||
         shortAddress(receipt.recipient) !== bill.recipient
       )
         throw new WalletProblem('This receipt does not match the request.')
       return receipt
     },
   })
+}
+
+export function receiptDetails(r: NonNullable<ReturnType<typeof useReceipt>['data']>, address: string | undefined, locale: string) {
+  const incoming = address === r.recipient
+  const outgoing = address === r.payer
+  const primary = incoming ? 'You received' : outgoing ? 'You paid' : 'Payment complete'
+  const other = incoming ? r.payer : r.recipient
+  const type = r.kind === 'charge' ? 'Shop charge' : 'Payment request'
+  const rows: { label: string; value: string; copy?: string }[] = [
+    { label: 'Type', value: type },
+    {
+      label: incoming ? 'Received by' : 'Sent from',
+      value: shortAddress(incoming ? r.recipient : r.payer),
+      copy: incoming ? r.recipient : r.payer,
+    },
+    { label: 'Date', value: dateTime(r.blockTime ?? r.finalizedAt, locale) },
+    { label: 'Network fee', value: formatUnits(BigInt(r.feeLamports), 9) + ' SOL' },
+    { label: 'Fee payer', value: address === r.feePayer ? 'You' : shortAddress(r.feePayer), copy: r.feePayer },
+  ]
+  const proof = [
+    { label: 'Request', value: shortAddress(r.reference), copy: r.reference },
+    { label: 'Transaction', value: shortAddress(r.signature), copy: r.signature },
+  ]
+  return {
+    primary,
+    other,
+    party: incoming ? 'From' : 'To',
+    rows,
+    proof,
+    incoming,
+    amount: usdcAmount(r.creditedBase),
+    fiat: lockedFiat(r.fiatMinor, r.fiatCurrency, locale),
+    network: CLUSTERS[r.cluster].label,
+    explorer: CLUSTERS[r.cluster].explorerTx(r.signature),
+  }
 }
