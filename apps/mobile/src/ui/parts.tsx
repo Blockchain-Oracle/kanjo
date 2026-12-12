@@ -508,12 +508,17 @@ export function Credits({ children }: { children: ReactNode }) {
   return <View style={{ paddingTop: 4, paddingHorizontal: 4 }}>{children}</View>
 }
 
+/** " · 2 minutes ago" joined by no-break spaces, so a wrapped credit never strands "now" or splits "2" from "minutes". */
+function age(at: string | number | null | undefined, locale: string, prefix = '') {
+  return at == null ? '' : ` · ${`${prefix}${ago(at, locale)}`.replace(/ /g, ' ')}`
+}
+
 /** "Price data by CoinGecko · 2 minutes ago" (S02 check 15, R4). */
 export function PriceCredit({ at, stale = false, locale, prefix = '' }: { at: string | number | null | undefined; stale?: boolean; locale: string; prefix?: string }) {
   return (
     <T role="credit">
       {prefix}Price data by <CreditLink url={COINGECKO_CREDIT_URL}>CoinGecko</CreditLink>
-      {at != null ? ` · ${stale ? 'last update ' : ''}${ago(at, locale)}` : ''}
+      {age(at, locale, stale ? 'last update ' : '')}
     </T>
   )
 }
@@ -522,13 +527,13 @@ export function TerminalCredit({ at, locale }: { at: string | number | null | un
   return (
     <T role="credit">
       On-chain data by <CreditLink url={GECKOTERMINAL_CREDIT_URL}>GeckoTerminal</CreditLink>, a CoinGecko product
-      {at != null ? ` · ${ago(at, locale)}` : ''}
+      {age(at, locale)}
     </T>
   )
 }
 
 export function RpcCredit({ cluster, at, locale }: { cluster: ClusterId; at: string | number | null | undefined; locale: string }) {
-  return <T role="credit">Balances from {clusterName(cluster)} RPC{at != null ? ` · ${ago(at, locale)}` : ''}</T>
+  return <T role="credit">Balances from {clusterName(cluster)} RPC{age(at, locale)}</T>
 }
 
 /** A credit line with its own text, the CoinGecko link at the end ("… · Price data by CoinGecko"). */

@@ -6,7 +6,7 @@
 import { money, shortAddress, summarizeWallet, tokenAmount } from '@kanjo/domain'
 import { useQueries } from '@tanstack/react-query'
 import { router } from 'expo-router'
-import { View } from 'react-native'
+import { View, useWindowDimensions } from 'react-native'
 
 import { queries } from '@/lib/api'
 import { clusterName } from '@/lib/format'
@@ -20,6 +20,7 @@ import { T } from './text'
 export function WalletsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { wallets, active } = usePrefs()
   const view = useView()
+  const narrow = useWindowDimensions().width <= 374
   const results = useQueries({
     queries: wallets.map((wallet) => ({ ...queries.holdings(view.cluster, wallet.address), enabled: open })),
   })
@@ -56,7 +57,7 @@ export function WalletsSheet({ open, onClose }: { open: boolean; onClose: () => 
               <SheetRadioRow
                 key={wallet.address}
                 checked={wallet.address === active}
-                lead={<Avatar address={wallet.address} />}
+                lead={<Avatar address={wallet.address} size={narrow ? 32 : 44} />}
                 title={shortAddress(wallet.address)}
                 mono
                 sub={sub}

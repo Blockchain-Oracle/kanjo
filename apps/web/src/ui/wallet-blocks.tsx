@@ -7,7 +7,6 @@ import { useQuery } from '@tanstack/react-query'
 import { queries } from '@/lib/api'
 import type { View } from '@/lib/view'
 
-import { Icon } from './marks'
 import { Banner, Credits, PriceCredit, SeeAll, SectionHead, SkeletonRows } from './parts'
 import { MarketRow } from './rows'
 
@@ -31,13 +30,12 @@ function Figure({
   const tone = value == null ? '' : value < 0 ? 'down' : value > 0 ? 'up' : ''
   return (
     <span className={`value-sm tnum nowrap ${tone}`.trim()}>
-      {value != null && value !== 0 ? <Icon name={value > 0 ? 'trend-up' : 'trend-down'} size="sm" /> : null}
       {signedMoney(value, currency, locale)}
     </span>
   )
 }
 
-/** Profit and loss on Solana Mainnet, from CoinGecko's on-chain trades. Signs and arrows carry direction. */
+/** Profit and loss on Solana Mainnet, from CoinGecko's on-chain trades. The sign carries direction, as on the board. */
 export function PnlStrip({ pnl, failed, view }: { pnl: Pnl | undefined; failed: boolean; view: View }) {
   if (failed && !pnl) return <p className="body-sm dim">Profit and loss didn't load from CoinGecko.</p>
   if (!pnl) return null

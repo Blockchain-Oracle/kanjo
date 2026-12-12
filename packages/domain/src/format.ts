@@ -79,11 +79,15 @@ export function change(value: number | null | undefined, locale: string): { dire
   return { direction, text, label: `${direction === 'up' ? 'Up' : 'Down'} ${text}` }
 }
 
-/** A token amount given as a decimal string (the API's exact `shown`), for display. */
+/**
+ * A token amount given as a decimal string (the API's exact `shown`), for display. From 10 million up it
+ * is compact ("5.25B"): a full figure that long is cut mid-number on a 320 px row.
+ */
 export function tokenAmount(shown: string | number | null | undefined, locale: string, { max, min = 2 }: { max?: number; min?: number } = {}): string {
   if (shown == null) return UNAVAILABLE
   const value = Number(shown)
   if (!Number.isFinite(value)) return UNAVAILABLE
+  if (Math.abs(value) >= 10_000_000) return numberFormat(locale, { notation: 'compact', maximumFractionDigits: 2 }).format(value)
   const most = max ?? (Math.abs(value) < 1 && value !== 0 ? 6 : 4)
   return numberFormat(locale, { maximumFractionDigits: most, minimumFractionDigits: Math.min(min, most) }).format(value)
 }

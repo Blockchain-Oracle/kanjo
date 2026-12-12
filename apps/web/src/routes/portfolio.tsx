@@ -157,7 +157,7 @@ function Portfolio() {
               ))}
             </div>
             {summary.unnamed > 0 ? (
-              <p className="row-sub" style={{ padding: '8px 10px 0' }}>
+              <p className="row-sub" style={{ padding: '8px 10px 0', textWrap: 'pretty' }}>
                 {summary.unnamed === 1 ? '1 other token' : `${summary.unnamed} other tokens`} with no name or price{' '}
                 {summary.unnamed === 1 ? "isn't" : "aren't"} shown.
               </p>

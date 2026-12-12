@@ -164,16 +164,13 @@ function Figure({ usd, view }: { usd: number | null; view: ViewState }) {
   const value = usd == null || view.fxRate == null ? null : usd * view.fxRate
   const color = value == null || value === 0 ? p.fg : value < 0 ? p.down : p.up
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      {value != null && value !== 0 ? <Icon name={value > 0 ? 'trend-up' : 'trend-down'} size={14} color={color} /> : null}
-      <T role="valueSm" tnum style={{ color }}>
-        {signedMoney(value, view.currency, view.locale)}
-      </T>
-    </View>
+    <T role="valueSm" tnum numberOfLines={1} style={{ color }}>
+      {signedMoney(value, view.currency, view.locale)}
+    </T>
   )
 }
 
-/** Profit and loss on Solana Mainnet, from CoinGecko's on-chain trades. Signs and arrows carry direction. */
+/** Profit and loss on Solana Mainnet, from CoinGecko's on-chain trades. The sign carries direction, as on the board. */
 export function PnlStrip({ pnl, failed, view }: { pnl: Pnl | undefined; failed: boolean; view: ViewState }) {
   const p = useEmber()
   if (failed && !pnl) return <T role="bodySm">{`Profit and loss didn't load from CoinGecko.`}</T>

@@ -218,6 +218,20 @@ export function SkeletonRows({ count = 3 }: { count?: number }) {
 
 // ---------- credits ----------
 
+/** " · 2 minutes ago" kept on one line, so a wrapped credit never strands "now" or splits "2" from "minutes". */
+function Age({ at, locale, prefix = '' }: { at: string | number | null | undefined; locale: string; prefix?: string }) {
+  if (at == null) return null
+  return (
+    <>
+      {' '}
+      <span className="nowrap">
+        · {prefix}
+        {ago(at, locale)}
+      </span>
+    </>
+  )
+}
+
 export function Credits({ children }: { children: ReactNode }) {
   return <p className="credit credits">{children}</p>
 }
@@ -240,7 +254,7 @@ export function PriceCredit({
       <a href={COINGECKO_CREDIT_URL} target="_blank" rel="noopener">
         CoinGecko
       </a>
-      {at != null ? ` · ${stale ? 'last update ' : ''}${ago(at, locale)}` : ''}
+      <Age at={at} locale={locale} prefix={stale ? 'last update ' : ''} />
     </span>
   )
 }
@@ -252,7 +266,8 @@ export function TerminalCredit({ at, locale }: { at: string | number | null | un
       <a href={GECKOTERMINAL_CREDIT_URL} target="_blank" rel="noopener">
         GeckoTerminal
       </a>
-      , a CoinGecko product{at != null ? ` · ${ago(at, locale)}` : ''}
+      , a CoinGecko product
+      <Age at={at} locale={locale} />
     </span>
   )
 }
@@ -268,7 +283,8 @@ export function RpcCredit({
 }) {
   return (
     <span className="credit-line">
-      Balances from {clusterName(cluster)} RPC{at != null ? ` · ${ago(at, locale)}` : ''}
+      Balances from {clusterName(cluster)} RPC
+      <Age at={at} locale={locale} />
     </span>
   )
 }

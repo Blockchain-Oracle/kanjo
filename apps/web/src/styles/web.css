@@ -80,11 +80,11 @@ a.button.tonal {
   }
 }
 
-/* Each credit on its own line (the board joined them with <br>); a wrapped line never leaves its
-   age ("now", "ago") alone on the last line. */
+/* Each credit on its own line (the board joined them with <br>). A wrapped credit splits into even
+   lines, and its age stays whole (Age in ui/parts.tsx). */
 .credit-line {
   display: block;
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 
 /* The drawer's viewport spans the screen for its swipe; only the sheet itself takes presses. */
@@ -102,4 +102,15 @@ a.button.tonal {
 .list > .row {
   content-visibility: auto;
   contain-intrinsic-size: auto 64px;
+}
+
+/* The board shrinks the wallet row's first column and the logo to 32px under 375px but leaves the
+   44px avatar, which then spills into the gap and touches the address. It takes the board's own
+   small avatar size (.avatar.sm). */
+@media (max-width: 374px) {
+  .holding > .avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 12px;
+  }
 }
