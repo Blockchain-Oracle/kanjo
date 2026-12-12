@@ -529,14 +529,21 @@ export function LiveBill({ id }: { id: string }) {
 function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
   const { id, cluster } = bill
   const { hidden } = usePrefs()
-  const { costs, approve, busy, message, submitted, available, short, refresh } = usePayment(api, bill, payer, queries, hidden)
   const device = useActiveWallet()
   const label = bill.status === 'paying' ? 'Resume approval' : 'Pay ' + usdcAmount(bill.usdcBase)
   const checkWallet = () => {
     const state = prefs.get()
-    if (!device || device.cluster !== cluster || state.cluster !== cluster || state.active !== payer || device.address !== payer)
+    if (
+      !device ||
+      device.cluster !== cluster ||
+      state.cluster !== cluster ||
+      state.active !== payer ||
+      device.address !== payer ||
+      !isSignedIn(payer)
+    )
       throw new WalletProblem('Your wallet changed. Review the request again.')
   }
+  const { costs, approve, busy, message, submitted, available, short, refresh } = usePayment(api, bill, payer, queries, hidden, checkWallet)
 
   const solana = useEmbeddedSolanaWallet()
   const then = '/r/' + id

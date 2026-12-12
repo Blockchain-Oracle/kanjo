@@ -1,14 +1,43 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, useRef } from 'react'
-import { parseResponse } from 'hono/client'
+import { DetailedError, parseResponse } from 'hono/client'
 import { CLUSTERS, usdcAmount, checkDirectTransfer, fromBase64, toBase64, shortAddress, WalletProblem } from '@kanjo/domain'
 import type { Queries } from './queries'
 import type { ApiClient } from './index'
 import { useRequestCosts, type Bill } from './bills'
-import { sayProblem } from './problems'
+import { sayProblem, Unreachable } from './problems'
 
 export type SignPayment = (bytes: Uint8Array) => Promise<Uint8Array>
-export function usePayment(api: ApiClient, bill: Bill, payer: string, queries: Queries, hidden: boolean) {
+// Re-deliver only the original signed payload. A missing HTTP response never
+// starts another attempt or asks the wallet for another signature.
+export async function deliverSigned(
+  api: ApiClient,
+  payload: Parameters<ApiClient['v1']['attempts'][':id']['signed']['$post']>[0],
+  check: () => void,
+  retrying: () => void,
+) {
+  for (let pass = 0; ; pass++) {
+    check()
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 8500)
+    try {
+      const response = await parseResponse(api.v1.attempts[':id'].signed.$post(payload, { init: { signal: controller.signal } }))
+      if (response.id !== payload.param.id || ['failed', 'expired'].includes(response.status))
+        throw new WalletProblem('This attempt closed. Check the request before trying again.')
+      return response
+    } catch (error) {
+      const transient =
+        controller.signal.aborted || error instanceof Unreachable || (error instanceof DetailedError && (error.statusCode ?? 0) >= 500)
+      if (!transient) throw error
+      if (pass >= 2) throw new WalletProblem('Payment status unknown. Reconnect and check Activity before approving another payment.')
+    } finally {
+      clearTimeout(timeout)
+    }
+    retrying()
+    await new Promise((resolve) => setTimeout(resolve, pass === 0 ? 700 : 1800))
+  }
+}
+export function usePayment(api: ApiClient, bill: Bill, payer: string, queries: Queries, hidden: boolean, checkWallet: () => void) {
   const { id, cluster, usdcBase } = bill
   const costs = useRequestCosts(api, id, payer, cluster)
   const holdings = useQuery({
@@ -46,10 +75,12 @@ export function usePayment(api: ApiClient, bill: Bill, payer: string, queries: Q
     setBusy(true)
     setMessage('Checking your balance and the transfer…')
     const assertCurrent = () => {
+      checkWallet()
       if (current.current.id !== id || current.current.payer !== payer || current.current.cluster !== cluster)
         throw new WalletProblem('The paying wallet or network has changed. Review again.')
     }
     try {
+      assertCurrent()
       const { feeLamports, rentLamports } = quote
       const attempt = await parseResponse(
         api.v1.requests[':id'].attempts.$post({ param: { id }, json: { payer, cluster, usdcBase, feeLamports, rentLamports } }),
@@ -73,7 +104,7 @@ export function usePayment(api: ApiClient, bill: Bill, payer: string, queries: Q
       assertCurrent()
       setMessage('Submitting your signed payment…')
       const payload = { param: { id: attempt.id }, json: { transaction: toBase64(signed), cluster, requestId: id } }
-      await parseResponse(api.v1.attempts[':id'].signed.$post(payload))
+      await deliverSigned(api, payload, assertCurrent, () => setMessage('Connection interrupted. Checking the same signed payment…'))
       setSubmitted(true)
       setMessage('Payment submitted. Waiting for Solana to verify it.')
     } catch (error) {
