@@ -92,6 +92,13 @@
       "when": 1797086094575,
       "tag": "0012_asset_trades",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797087339765,
+      "tag": "0013_basket_sharing",
+      "breakpoints": true
     }
   ]
 }

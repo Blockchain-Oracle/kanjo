@@ -1,6 +1,6 @@
 import { contextFor, holderTrend, marketFlow, tokenHistory, treasury, issuerMarkets } from '../market/research'
 /** Market data and quotes: CoinGecko through our cache, Jupiter through its queue. */
-import { AddressSchema, BASKET_MAX_LEGS, CoinIdSchema } from '@kanjo/domain'
+import { AddressSchema, BASKET_MAX_LEGS, CoinIdSchema, validWeights } from '@kanjo/domain'
 import { Hono, type Context } from 'hono'
 import { z } from 'zod'
 
@@ -23,6 +23,8 @@ const commaList = <T extends z.ZodType<string, string>>(item: T, max: number) =>
 /** A basket in a link: "id:weight,id:weight", one to five stocks, whole percents. */
 const BasketSpec = z
   .string()
+  .max(460)
+  .regex(/^[a-z0-9._-]+:\d{1,3}(?:,[a-z0-9._-]+:\d{1,3})*$/)
   .transform((text) =>
     text
       .split(',')
@@ -41,7 +43,8 @@ const BasketSpec = z
         }),
       )
       .min(1)
-      .max(BASKET_MAX_LEGS),
+      .max(BASKET_MAX_LEGS)
+      .refine((legs) => validWeights(legs) && new Set(legs.map((l) => l.id)).size === legs.length),
   )
 
 export function marketRoutes(s: Services) {
@@ -119,6 +122,9 @@ export function marketRoutes(s: Services) {
     })
     .get('/baskets/history', valid('query', z.object({ b: BasketSpec, days: z.enum(['30', '365']).default('365') })), async (c) => {
       const { b, days } = c.req.valid('query')
+      const universe = await s.market.basketUniverse()
+      if (!b.every((leg) => universe.value.some((item) => item.id === leg.id)))
+        throw badRequest('A stock is missing from the current list.')
       return c.json(await s.market.basketHistory(b, days, gate(c)))
     })
     .get('/wallets/:owner/pnl', valid('param', z.object({ owner: AddressSchema })), async (c) =>

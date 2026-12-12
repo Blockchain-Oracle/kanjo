@@ -7,7 +7,7 @@ import { useEmber } from '@/lib/theme'
 import { useView } from '@/lib/view'
 
 import { Icon } from './marks'
-import { go, Logo, PriceCredit, SkeletonRows, TextButton, IconButton } from './parts'
+import { Button, go, Logo, PriceCredit, SkeletonRows, TextButton, IconButton } from './parts'
 import { MarketRow } from './rows'
 import { T, FACE } from './text'
 
@@ -76,6 +76,11 @@ export function Discover({ children }: { children?: React.ReactNode }) {
               ))}
             </View>
           )}
+          {!d.query && d.category === 'Stocks' ? (
+            <Button kind="secondary" href="/basket">
+              Stock baskets
+            </Button>
+          ) : null}
           <T role="bodySm">
             {d.query
               ? 'Coins, issuers and Solana pools'

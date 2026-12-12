@@ -596,11 +596,13 @@ export const baskets = pgTable(
       .references(() => wallets.address),
     cluster: cluster('cluster').notNull().default('mainnet'),
     name: text('name').notNull(),
-    items: jsonb('items').$type<{ mint: string; weightBps: number }[]>().notNull(),
+    items: jsonb('items').$type<{ mint: string; weightBps: number; coinId?: string }[]>().notNull(),
+    shareId: text('share_id').unique(),
+    intent: text('intent'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index('baskets_owner').on(t.ownerWallet)],
+  (t) => [index('baskets_owner').on(t.ownerWallet), unique('basket_intent').on(t.cluster, t.ownerWallet, t.intent)],
 )
 
 // ---------- Market data and budget (PLAN §2.5) ----------

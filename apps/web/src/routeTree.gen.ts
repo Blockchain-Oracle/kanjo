@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ActivityRouteImport } from './routes/activity'
 import { Route as AddRouteImport } from './routes/add'
 import { Route as AlertsRouteImport } from './routes/alerts'
+import { Route as BasketRouteImport } from './routes/basket'
 import { Route as CardRouteImport } from './routes/card'
 import { Route as CashOutRouteImport } from './routes/cash-out'
 import { Route as ChargeRouteImport } from './routes/charge'
@@ -29,6 +30,7 @@ import { Route as TestFundsRouteImport } from './routes/test-funds'
 import { Route as TradeRouteImport } from './routes/trade'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as YouRouteImport } from './routes/you'
+import { Route as BIdRouteImport } from './routes/b.$id'
 import { Route as CIdRouteImport } from './routes/c.$id'
 import { Route as RIdRouteImport } from './routes/r.$id'
 import { Route as TokenRefRouteImport } from './routes/token.$ref'
@@ -52,6 +54,11 @@ const AddRoute = AddRouteImport.update({
 const AlertsRoute = AlertsRouteImport.update({
   id: '/alerts',
   path: '/alerts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BasketRoute = BasketRouteImport.update({
+  id: '/basket',
+  path: '/basket',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CardRoute = CardRouteImport.update({
@@ -134,6 +141,11 @@ const YouRoute = YouRouteImport.update({
   path: '/you',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BIdRoute = BIdRouteImport.update({
+  id: '/b/$id',
+  path: '/b/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CIdRoute = CIdRouteImport.update({
   id: '/c/$id',
   path: '/c/$id',
@@ -160,6 +172,7 @@ export interface FileRoutesByFullPath {
   '/activity': typeof ActivityRoute
   '/add': typeof AddRoute
   '/alerts': typeof AlertsRoute
+  '/basket': typeof BasketRoute
   '/card': typeof CardRoute
   '/cash-out': typeof CashOutRoute
   '/charge': typeof ChargeRoute
@@ -176,6 +189,7 @@ export interface FileRoutesByFullPath {
   '/trade': typeof TradeRoute
   '/welcome': typeof WelcomeRoute
   '/you': typeof YouRoute
+  '/b/$id': typeof BIdRoute
   '/c/$id': typeof CIdRoute
   '/r/$id': typeof RIdRoute
   '/token/$ref': typeof TokenRefRoute
@@ -186,6 +200,7 @@ export interface FileRoutesByTo {
   '/activity': typeof ActivityRoute
   '/add': typeof AddRoute
   '/alerts': typeof AlertsRoute
+  '/basket': typeof BasketRoute
   '/card': typeof CardRoute
   '/cash-out': typeof CashOutRoute
   '/charge': typeof ChargeRoute
@@ -202,6 +217,7 @@ export interface FileRoutesByTo {
   '/trade': typeof TradeRoute
   '/welcome': typeof WelcomeRoute
   '/you': typeof YouRoute
+  '/b/$id': typeof BIdRoute
   '/c/$id': typeof CIdRoute
   '/r/$id': typeof RIdRoute
   '/token/$ref': typeof TokenRefRoute
@@ -213,6 +229,7 @@ export interface FileRoutesById {
   '/activity': typeof ActivityRoute
   '/add': typeof AddRoute
   '/alerts': typeof AlertsRoute
+  '/basket': typeof BasketRoute
   '/card': typeof CardRoute
   '/cash-out': typeof CashOutRoute
   '/charge': typeof ChargeRoute
@@ -229,6 +246,7 @@ export interface FileRoutesById {
   '/trade': typeof TradeRoute
   '/welcome': typeof WelcomeRoute
   '/you': typeof YouRoute
+  '/b/$id': typeof BIdRoute
   '/c/$id': typeof CIdRoute
   '/r/$id': typeof RIdRoute
   '/token/$ref': typeof TokenRefRoute
@@ -241,6 +259,7 @@ export interface FileRouteTypes {
     | '/activity'
     | '/add'
     | '/alerts'
+    | '/basket'
     | '/card'
     | '/cash-out'
     | '/charge'
@@ -257,6 +276,7 @@ export interface FileRouteTypes {
     | '/trade'
     | '/welcome'
     | '/you'
+    | '/b/$id'
     | '/c/$id'
     | '/r/$id'
     | '/token/$ref'
@@ -267,6 +287,7 @@ export interface FileRouteTypes {
     | '/activity'
     | '/add'
     | '/alerts'
+    | '/basket'
     | '/card'
     | '/cash-out'
     | '/charge'
@@ -283,6 +304,7 @@ export interface FileRouteTypes {
     | '/trade'
     | '/welcome'
     | '/you'
+    | '/b/$id'
     | '/c/$id'
     | '/r/$id'
     | '/token/$ref'
@@ -293,6 +315,7 @@ export interface FileRouteTypes {
     | '/activity'
     | '/add'
     | '/alerts'
+    | '/basket'
     | '/card'
     | '/cash-out'
     | '/charge'
@@ -309,6 +332,7 @@ export interface FileRouteTypes {
     | '/trade'
     | '/welcome'
     | '/you'
+    | '/b/$id'
     | '/c/$id'
     | '/r/$id'
     | '/token/$ref'
@@ -320,6 +344,7 @@ export interface RootRouteChildren {
   ActivityRoute: typeof ActivityRoute
   AddRoute: typeof AddRoute
   AlertsRoute: typeof AlertsRoute
+  BasketRoute: typeof BasketRoute
   CardRoute: typeof CardRoute
   CashOutRoute: typeof CashOutRoute
   ChargeRoute: typeof ChargeRoute
@@ -336,6 +361,7 @@ export interface RootRouteChildren {
   TradeRoute: typeof TradeRoute
   WelcomeRoute: typeof WelcomeRoute
   YouRoute: typeof YouRoute
+  BIdRoute: typeof BIdRoute
   CIdRoute: typeof CIdRoute
   RIdRoute: typeof RIdRoute
   TokenRefRoute: typeof TokenRefRoute
@@ -370,6 +396,13 @@ declare module '@tanstack/react-router' {
       path: '/alerts'
       fullPath: '/alerts'
       preLoaderRoute: typeof AlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/basket': {
+      id: '/basket'
+      path: '/basket'
+      fullPath: '/basket'
+      preLoaderRoute: typeof BasketRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/card': {
@@ -484,6 +517,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof YouRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/b/$id': {
+      id: '/b/$id'
+      path: '/b/$id'
+      fullPath: '/b/$id'
+      preLoaderRoute: typeof BIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/c/$id': {
       id: '/c/$id'
       path: '/c/$id'
@@ -520,6 +560,7 @@ const rootRouteChildren: RootRouteChildren = {
   ActivityRoute: ActivityRoute,
   AddRoute: AddRoute,
   AlertsRoute: AlertsRoute,
+  BasketRoute: BasketRoute,
   CardRoute: CardRoute,
   CashOutRoute: CashOutRoute,
   ChargeRoute: ChargeRoute,
@@ -536,6 +577,7 @@ const rootRouteChildren: RootRouteChildren = {
   TradeRoute: TradeRoute,
   WelcomeRoute: WelcomeRoute,
   YouRoute: YouRoute,
+  BIdRoute: BIdRoute,
   CIdRoute: CIdRoute,
   RIdRoute: RIdRoute,
   TokenRefRoute: TokenRefRoute,

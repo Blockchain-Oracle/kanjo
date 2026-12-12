@@ -1138,7 +1138,8 @@ export class Market {
         change1y: num(coin.price_change_percentage_1y_in_currency),
         updatedAt: coin.last_updated ?? null,
       }))
-    return combine(value, [mints, markets])
+    // The mint directory is refreshed daily. Its age is separate from the displayed market quotes.
+    return { ...combine(value, [markets]), mintDirectoryAt: mints.fetchedAt, directoryStale: mints.stale }
   }
 
   /**
@@ -1159,8 +1160,11 @@ export class Market {
       }
       return found
     }
+    const commonEnd = Math.min(...series.map((points) => points.at(-1)![0]))
     const longest = series.reduce((a, b) => (b.length > a.length ? b : a))
-    const grid = longest.map(([time]) => time).filter((time) => time >= start)
+    const grid = [...new Set([start, ...longest.map(([time]) => time).filter((time) => time > start && time < commonEnd), commonEnd])]
+    if (commonEnd <= start || series.some(points => points.some(([, price]) => !Number.isFinite(price) || price <= 0)))
+      throw new ProviderError('coingecko', 404, 'No overlapping price history')
     const total = legs.reduce((sum, leg) => sum + leg.weight, 0)
     const base = series.map((points) => priceAt(points, start))
     const points = grid.map(
