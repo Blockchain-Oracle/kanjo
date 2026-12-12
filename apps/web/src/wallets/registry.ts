@@ -5,6 +5,7 @@
  * - MWA connects to a wallet on the same phone in Chrome on Android. Elsewhere (a desktop browser)
  *   it registers as "Remote Mobile Wallet Adapter", which shows a QR for a phone wallet and carries
  *   the session over Solana Mobile's Nostr relay (`nostrRelay`, wallet-standard-mobile 0.7.2).
+ *   The QR shows in Kanjo's own connecting sheet (`phone-qr.ts`).
  * - Seeker Connect is fixed to one chain when it is built, and its stock cache has one key for every
  *   chain (s02-research.md §3). So it is registered for the current cluster with a cache of its own,
  *   and re-registered when the cluster changes; the old one leaves the registry first.
@@ -20,11 +21,15 @@ import { createNostrSeekerLink } from '@solana-mobile/seeker-connect-web'
 import { registerMwa } from '@solana-mobile/wallet-standard-mobile'
 import { getWallets } from '@wallet-standard/app'
 
+import { definePhoneHandoff } from './phone-qr'
+
 const RELAY = 'relay.solanamobile.com'
 
 const identity = () => ({ name: 'Kanjo', uri: location.origin, icon: 'icon-192.png' })
 
 export function registerMobileWallets() {
+  // Our sheet shows the phone QR; the library's own modal never draws (phone-qr.ts).
+  definePhoneHandoff()
   registerMwa({
     appIdentity: identity(),
     chains: [CLUSTERS.devnet.chain, CLUSTERS.mainnet.chain],

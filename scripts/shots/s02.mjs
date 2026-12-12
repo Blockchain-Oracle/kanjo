@@ -95,17 +95,26 @@ export default {
       name: "connect-connecting",
       viewportOnly: true,
       path: "/connect",
-      actions: [{ ...click("Wallet on"), wait: 300 }],
+      // On desktop the phone QR arrives once Solana Mobile's relay answers.
+      actions: [{ js: "0", wait: 1500 }, { ...click("Wallet on"), wait: 3000 }],
       settle: 200,
       busyOk: true,
     },
     {
       name: "connect-rejected",
       path: "/connect",
-      actions: [{ ...click("Wallet on"), wait: 300 }, click("Cancel")],
+      // The phone wallet registers just after first paint, so the first click waits for it.
+      actions: [{ js: "0", wait: 1500 }, { ...click("Wallet on"), wait: 3000 }, click("Cancel")],
       settle: 800,
     },
     { name: "connect-create", path: "/connect?step=create", settle: 4000 },
+    {
+      // Headless Chrome has no wallet extensions: the plain message with the other ways (check 22).
+      name: "connect-no-browser-wallet",
+      path: "/connect",
+      actions: [{ js: "0", wait: 1500 }, click("Browser wallet")],
+      settle: 400,
+    },
     { name: "test-funds-start", path: "/test-funds", prefs: on(EMPTY) },
     {
       name: "test-funds-checking",

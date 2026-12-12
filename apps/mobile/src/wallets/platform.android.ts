@@ -20,6 +20,7 @@ import { SeekerConnect, SeekerConnectError } from '@solana-mobile/seeker-connect
 import {
   SolanaMobileWalletAdapterProtocolError,
   SolanaMobileWalletAdapterProtocolErrorCode as MwaCode,
+  SolanaSignInWithSolana,
   transact,
 } from '@solana-mobile/mobile-wallet-adapter-protocol'
 import { getAddressDecoder } from '@solana/kit'
@@ -65,6 +66,25 @@ const METHODS: readonly Method[] = [
   },
 ]
 
+/**
+ * Seed Vault is offered only where `walletAvailability()` says a connection would reach the Seeker's
+ * certified wallet (check 19); a Pixel with Fake Wallet or Phantom answers 'other'. It launches
+ * nothing, and the answer holds for the launch.
+ */
+let reachable: Promise<readonly Method[]> | null = null
+function available() {
+  reachable ??= (async () => {
+    try {
+      await SeekerConnect.configure({ identity: IDENTITY, chain: CLUSTERS.devnet.chain })
+      if ((await SeekerConnect.walletAvailability()) === 'certified') return METHODS
+    } catch {
+      // No answer: offer the generic wallet path, which works on every phone.
+    }
+    return METHODS.filter((method) => method.id !== 'seed-vault')
+  })()
+  return reachable
+}
+
 /** Signs in when the wallet returned an output; a declined sign-in still connects (check 24b). */
 async function finish(
   cluster: ClusterId,
@@ -87,12 +107,34 @@ async function connectPhone(cluster: ClusterId): Promise<Connected> {
   const issued = await issueSignIn(cluster)
   const chain = CLUSTERS[cluster].chain
   const result = await transact(async (wallet) => {
+    // One approval where the wallet signs in itself. Elsewhere the sign-in is a second step after the
+    // connection, which the person can decline and stay connected (check 24b). The protocol library
+    // signs the message inside `authorize` for a wallet that skips sign-in, and a "no" to that message
+    // would undo the approved connection, so only a wallet that lists sign-in gets the payload.
+    const capabilities = await wallet.getCapabilities().catch(() => null)
+    const oneStep = capabilities?.features?.includes(SolanaSignInWithSolana) === true
+    const authorize = (withSignIn: boolean) =>
+      wallet.authorize({ identity: IDENTITY, chain, ...(withSignIn ? { sign_in_payload: issued.input } : {}) })
     let authorization
+    let skipSignIn = false
     try {
-      authorization = await wallet.authorize({ identity: IDENTITY, chain, sign_in_payload: issued.input })
+      authorization = await authorize(oneStep)
     } catch (error) {
-      if (declined(error)) throw new Declined()
-      throw error
+      // A wallet that lists sign-in yet skips it, then hears "no" to the message: the connection was
+      // approved, so ask for it alone and carry on without a session.
+      const signInRefused =
+        oneStep && error instanceof SolanaMobileWalletAdapterProtocolError && error.code === MwaCode.ERROR_NOT_SIGNED
+      if (!signInRefused) {
+        if (declined(error)) throw new Declined()
+        throw error
+      }
+      try {
+        authorization = await authorize(false)
+      } catch (again) {
+        if (declined(again)) throw new Declined()
+        throw again
+      }
+      skipSignIn = true
     }
     const account = authorization.accounts[0]
     if (!account) throw new WalletProblem('The wallet returned no account.')
@@ -107,7 +149,7 @@ async function connectPhone(cluster: ClusterId): Promise<Connected> {
         signedMessage: fromBase64(signIn.signed_message),
         signature: fromBase64(signIn.signature),
       })
-    } else {
+    } else if (!skipSignIn) {
       // A wallet without MWA sign-in: the same message, signed in the same session.
       const message = new TextEncoder().encode(createSignInMessageText({ ...issued.input, address }))
       try {
@@ -173,6 +215,7 @@ async function connectSeedVault(cluster: ClusterId): Promise<Connected> {
 
 export const platformWallets: PlatformWallets = {
   methods: METHODS,
+  available,
   connect(id: MethodId, cluster: ClusterId) {
     if (id === 'phone') return connectPhone(cluster)
     if (id === 'seed-vault') return connectSeedVault(cluster)

@@ -11,7 +11,7 @@ import {
 } from '@solana-mobile/wallet-standard-mobile'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import type { Wallet } from '@wallet-standard/base'
-import { lazy, Suspense, useCallback, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 
 import { usePrefs } from '@/lib/prefs'
@@ -21,6 +21,7 @@ import { Avatar, ClusterChip, Label, Problem, StatusBlock } from '@/ui/parts'
 import { Screen } from '@/ui/screen'
 import { Sheet } from '@/ui/sheet'
 import { connectWallet, isMobileWallet } from '@/wallets/connect'
+import { cancelPhoneHandoff, usePhoneHandoff } from '@/wallets/phone-qr'
 import { disconnectStandard, isRejection, useStandardWallets } from '@/wallets/standard'
 
 const PrivyCreate = lazy(() => import('@/wallets/privy'))
@@ -52,6 +53,13 @@ function Connect() {
   const wallets = useStandardWallets(cluster)
   const [phase, setPhase] = useState<Phase>({ kind: 'choose' })
   const attempt = useRef(0)
+  const handoff = usePhoneHandoff()
+
+  // A phone session that opens after its attempt was cancelled (Cancel during the sign-in fetch) has no
+  // sheet to show its QR, so it is ended at once.
+  useEffect(() => {
+    if (handoff.open && phase.kind !== 'connecting') cancelPhoneHandoff()
+  }, [handoff.open, phase.kind])
 
   const finish = () => void navigate({ to: then ?? '/', replace: true })
   const onPrivyCancel = useCallback(
@@ -93,9 +101,21 @@ function Connect() {
         glow="soft"
         narrow
         dock={
-          <button type="button" className="button" onClick={finish}>
-            {then === '/test-funds' ? 'Get test funds' : then && then !== '/' ? 'Continue' : 'Go to Home'}
-          </button>
+          then === '/test-funds' ? (
+            // Home's own words for the next step, and Home within reach.
+            <>
+              <button type="button" className="button" onClick={finish}>
+                Get test funds
+              </button>
+              <button type="button" className="button secondary" onClick={() => void navigate({ to: '/', replace: true })}>
+                Go to Home
+              </button>
+            </>
+          ) : (
+            <button type="button" className="button" onClick={finish}>
+              {then && then !== '/' ? 'Continue' : 'Go to Home'}
+            </button>
+          )
         }
       >
         <div className="stack desk-narrow">
@@ -139,6 +159,7 @@ function Connect() {
   const cancel = () => {
     if (phase.kind !== 'connecting') return
     attempt.current += 1
+    cancelPhoneHandoff()
     void disconnectStandard(phase.wallet.name)
     setPhase({ kind: 'rejected' })
   }
@@ -203,7 +224,12 @@ function Connect() {
           <ClusterChip cluster={cluster} />
         </div>
       </div>
-      <ConnectingSheet open={phase.kind === 'connecting'} cluster={cluster} onCancel={cancel} />
+      <ConnectingSheet
+        open={phase.kind === 'connecting'}
+        cluster={cluster}
+        qr={handoff.open ? handoff.qr ?? 'waiting' : null}
+        onCancel={cancel}
+      />
     </Screen>
   )
 }
@@ -252,8 +278,21 @@ function WayButton({
   )
 }
 
-/** Waiting on the wallet: closes only through Cancel, which ends the attempt (check 12). */
-function ConnectingSheet({ open, cluster, onCancel }: { open: boolean; cluster: ClusterId; onCancel: () => void }) {
+/**
+ * Waiting on the wallet: closes only through Cancel, which ends the attempt (check 12). A phone wallet
+ * on desktop adds DESIGN.md's phone handoff card, with the QR the wallet scans.
+ */
+function ConnectingSheet({
+  open,
+  cluster,
+  qr,
+  onCancel,
+}: {
+  open: boolean
+  cluster: ClusterId
+  qr: string | null
+  onCancel: () => void
+}) {
   return (
     <Sheet open={open} onClose={onCancel} locked label="Waiting for your wallet">
       <div className="stack-sm center">
@@ -270,6 +309,21 @@ function ConnectingSheet({ open, cluster, onCancel }: { open: boolean; cluster: 
         <p className="body-sm">
           Your wallet asks to share its address with Kanjo on {clusterName(cluster)}. Connecting never moves funds.
         </p>
+        {qr ? (
+          <div className="handoff connect-handoff">
+            {qr === 'waiting' ? (
+              <span className="handoff-wait">
+                <Icon name="spinner-gap" className="spin" label="Making the QR" />
+              </span>
+            ) : (
+              <img src={qr} alt="QR for your phone's wallet" width={216} height={216} />
+            )}
+            <div className="stack-xs">
+              <p className="row-title">Wallet on your phone</p>
+              <p className="row-sub">Scan this with the phone that has your wallet.</p>
+            </div>
+          </div>
+        ) : null}
         <button type="button" className="button secondary" onClick={onCancel}>
           Cancel
         </button>

@@ -42,7 +42,7 @@ export function KanjoPrivy({ children }: { children: ReactNode }) {
 /** Privy's refusals, said for a person. */
 function googleProblem(error: unknown) {
   const text = String((error as { message?: string })?.message ?? error)
-  if (/disallowed_login_method|not allowed/i.test(text)) return "Google sign-in isn't available for Kanjo right now."
+  if (/disallowed_login_method|not allowed/i.test(text)) return "Google sign-in isn't turned on for Kanjo yet. Connect a wallet you already have instead."
   if (/popup|cancel|closed|denied/i.test(text)) return 'Google sign-in was closed before it finished.'
   return `Google sign-in didn't finish. ${sayProblem(error, 'Try again.')}`
 }

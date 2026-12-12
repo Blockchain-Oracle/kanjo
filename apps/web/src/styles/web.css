@@ -114,3 +114,11 @@ a.button.tonal {
     font-size: 12px;
   }
 }
+
+/* The phone QR in the connecting sheet: the board's handoff card (components.css), its text set from
+   the start inside the sheet's centred stack. 216 px with the card's 8 px padding keeps the library's
+   200 px QR at its own size. Narrow drawers stack the QR above the words. */
+.connect-handoff { width: 100%; text-align: start; }
+.connect-handoff img { flex: none; image-rendering: pixelated; }
+.handoff-wait { flex: none; display: grid; place-items: center; width: 216px; height: 216px; border-radius: var(--radius-qr); background: var(--qr-bg); color: #0b0b0b; }
+@media (max-width: 479px) { .connect-handoff { flex-direction: column; text-align: center; } }

@@ -43,6 +43,17 @@ export default function Connect() {
   const { cluster } = usePrefs()
   const [phase, setPhase] = useState<Phase>({ kind: 'choose' })
   const attempt = useRef(0)
+  // The ways this phone has (Seed Vault only on a Seeker); the list draws once known, so no row pops in.
+  const [methods, setMethods] = useState<readonly Method[] | null>(null)
+  useEffect(() => {
+    let live = true
+    void platformWallets.available().then((list) => {
+      if (live) setMethods(list)
+    })
+    return () => {
+      live = false
+    }
+  }, [])
 
   // Back to where the person was headed if it is under this screen (Home), otherwise in this screen's place.
   const finish = (target?: string) => router.dismissTo((target ?? then ?? '/') as Href)
@@ -96,9 +107,17 @@ export default function Connect() {
         parent="Back"
         glow="soft"
         dock={
-          <Button onPress={() => finish()}>
-            {then === '/test-funds' ? 'Get test funds' : then && then !== '/' ? 'Continue' : 'Go to Home'}
-          </Button>
+          then === '/test-funds' ? (
+            // Home's own words for the next step, and Home within reach.
+            <>
+              <Button onPress={() => finish()}>Get test funds</Button>
+              <Button kind="secondary" onPress={() => finish('/')}>
+                Go to Home
+              </Button>
+            </>
+          ) : (
+            <Button onPress={() => finish()}>{then && then !== '/' ? 'Continue' : 'Go to Home'}</Button>
+          )
         }
       >
         <View style={{ gap: 16 }}>
@@ -132,7 +151,7 @@ export default function Connect() {
         {phase.kind === 'failed' ? <Problem>{phase.message}</Problem> : null}
         <T role="bodySm">Kanjo never holds your funds. Your wallet approves every payment.</T>
         <View style={{ gap: 12 }}>
-          {platformWallets.methods.map((method) => (
+          {(methods ?? []).map((method) => (
             <Option
               key={method.id}
               glyph={method.glyph}
@@ -296,9 +315,9 @@ function Connecting({
       </T>
       {wallet ? (
         <>
-          <T role="bodySm" accessibilityLiveRegion="polite" style={{ textAlign: 'center', color: p.fg }}>
-            {`${wallet.name} didn't answer. If it isn't on this phone, get it from the App Store, or cancel and pick another way.`}
-          </T>
+          <View accessibilityLiveRegion="polite" style={{ alignSelf: 'stretch' }}>
+            <Problem>{`${wallet.name} didn't answer. If it isn't on this phone, get it from the App Store, or cancel and pick another way.`}</Problem>
+          </View>
           <Button
             kind="tonal"
             trailing="arrow-square-out"

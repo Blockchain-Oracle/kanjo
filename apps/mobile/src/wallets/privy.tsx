@@ -33,7 +33,7 @@ export function signInProblem(provider: SignInProvider, error: unknown) {
   const name = PROVIDER_NAME[provider]
   const text = String((error as { message?: string })?.message ?? error)
   if (/disallowed_login_method|not allowed|not enabled/i.test(text))
-    return `${name} sign-in isn't available for Kanjo right now.`
+    return `${name} sign-in isn't turned on for Kanjo yet. Connect a wallet you already have instead.`
   if (isRejection(error)) return `${name} sign-in was closed before it finished.`
   return `${name} sign-in didn't finish. ${sayProblem(error, 'Try again.')}`
 }

@@ -39,6 +39,11 @@ export class Declined extends Error {
 
 export interface PlatformWallets {
   methods: readonly Method[]
+  /**
+   * The ways this phone can use: on Android, Seed Vault only where Seeker Connect reaches the
+   * Seeker's own wallet (check 19). Asked once per launch.
+   */
+  available(): Promise<readonly Method[]>
   /** Connects an installed wallet and signs in with Sign In With Solana in the same approval where it can. */
   connect(id: MethodId, cluster: ClusterId, app?: WalletAppId): Promise<Connected>
   /** Forgets what this phone keeps for the wallet (its authorization or deeplink session). */

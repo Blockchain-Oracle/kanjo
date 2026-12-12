@@ -55,6 +55,7 @@ async function connectWalletApp(app: WalletAppId, cluster: ClusterId): Promise<C
 
 export const platformWallets: PlatformWallets = {
   methods: METHODS,
+  available: () => Promise.resolve(METHODS),
   connect(id: MethodId, cluster: ClusterId, app?: WalletAppId) {
     if (id === 'wallet-app' && app) return connectWalletApp(app, cluster)
     return Promise.reject(new Error(`${id} isn't a wallet app`))
