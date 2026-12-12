@@ -125,7 +125,7 @@ function You() {
         </Group>
 
         <Group title="Notifications">
-          <Row glyph="bell" title="Price alerts" sub="None yet" link={{ to: '/alerts' }} />
+          <Row glyph="bell" title="Alerts" sub="Market moves and loan health" link={{ to: '/alerts' }} />
           <Row
             glyph="hand-coins"
             title="Payment received"

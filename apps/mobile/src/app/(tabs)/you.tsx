@@ -146,7 +146,7 @@ export default function You() {
         </Group>
 
         <Group title="Notifications">
-          <Row glyph="bell" title="Price alerts" sub="None yet" href="/alerts" />
+          <Row glyph="bell" title="Alerts" sub="Market moves and loan health" href="/alerts" />
           <Row
             glyph="hand-coins"
             title="Payment received"

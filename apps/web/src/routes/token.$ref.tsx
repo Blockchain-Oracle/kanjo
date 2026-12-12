@@ -208,6 +208,11 @@ function Detail() {
               </div>
             ) : null}
           </section>
+          {a.mint || a.id ? (
+            <Link className="button secondary" to="/alerts" search={{ asset: a.mint || a.id }}>
+              Set alert
+            </Link>
+          ) : null}
           {a.mint ? <StockLoan mint={a.mint} /> : null}
           <Research
             key={ref}

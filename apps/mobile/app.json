@@ -78,6 +78,7 @@
         }
       ],
       "expo-router",
+      ["expo-notifications", { "defaultChannel": "alerts", "color": "#FF5100" }],
       "./plugins/with-ios-build-config.js",
       "./plugins/with-android-nfc.js",
       [

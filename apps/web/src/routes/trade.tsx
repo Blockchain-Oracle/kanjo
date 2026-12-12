@@ -15,12 +15,13 @@ export const Route = createFileRoute('/trade')({
   validateSearch: z.object({
     mint: AddressSchema.optional().catch(undefined),
     side: z.enum(['buy', 'sell']).catch('buy'),
+    alert: z.uuid().optional().catch(undefined),
     resume: z.string().optional().catch(undefined),
   }),
   component: Trade,
 })
 function Trade() {
-  const { mint, side, resume } = Route.useSearch(),
+  const { mint, side, resume, alert } = Route.useSearch(),
     { cluster } = usePrefs()
   const address = useTrader()
   if (!mint || usdcNetwork(mint))
@@ -52,12 +53,12 @@ function Trade() {
         </div>
       </Screen>
     )
-  return <Ticket key={mint + side + address} mint={mint} side={side} address={address} resume={resume} />
+  return <Ticket key={mint + side + address + (alert ?? '')} mint={mint} side={side} address={address} resume={resume} alert={alert} />
 }
 
-function Ticket({ mint, side, address, resume }: { mint: string; side: Side; address: string; resume?: string }) {
+function Ticket({ mint, side, address, resume, alert }: { mint: string; side: Side; address: string; resume?: string; alert?: string }) {
   const navigate = Route.useNavigate()
-  const t = useTradeTicket(mint, side, address, resume)
+  const t = useTradeTicket(mint, side, address, resume, alert)
   const { estimate: q, order, summary, d, open } = t
   const action = (label: string, click: () => void, disabled = false) => (
     <button type="button" className="button" disabled={t.busy || disabled} onClick={click}>
@@ -98,6 +99,7 @@ function Ticket({ mint, side, address, resume }: { mint: string; side: Side; add
   return (
     <Screen kind="pushed" title="Trade" back="/explore" narrow actions={<ClusterChip cluster="mainnet" short />} dock={cta} slotted>
       <div className="stack desk-narrow trade-ticket">
+        {t.origin ? <p className="body-sm">{t.origin}</p> : null}
         <div className="cluster">
           <Logo symbol={t.symbol} src={t.token?.image} size="lg" />
           <div className="row-main">
@@ -152,7 +154,7 @@ function Ticket({ mint, side, address, resume }: { mint: string; side: Side; add
                   type="button"
                   className="amount-mode"
                   disabled={t.busy}
-                  onClick={() => t.flip((next) => void navigate({ search: { mint, side: next }, replace: true }))}
+                  onClick={() => t.flip((next) => void navigate({ search: { mint, side: next, alert }, replace: true }))}
                 >
                   {d.side === 'buy' ? 'Sell instead' : 'Buy instead'}
                 </button>

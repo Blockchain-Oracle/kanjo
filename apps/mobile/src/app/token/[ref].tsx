@@ -196,6 +196,11 @@ export default function AssetDetail() {
               </Button>
             </View>
           ) : null}
+          {a.mint || a.id ? (
+            <Button kind="secondary" href={{ pathname: '/alerts', params: { asset: a.mint || a.id } }}>
+              Set alert
+            </Button>
+          ) : null}
           {a.mint ? <StockLoan mint={a.mint} /> : null}
           <Research
             key={ref}

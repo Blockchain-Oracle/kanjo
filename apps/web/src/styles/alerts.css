@@ -1,0 +1,109 @@
+.al-page {
+  overflow-wrap: anywhere;
+}
+.al-page .row-sub,
+.al-page .row-title {
+  display: block;
+  white-space: normal;
+}
+.al-page .row-sub {
+  line-height: 1.45;
+}
+.al-page .stack-sm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.al-head,
+.al-link,
+.al-pills {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.al-head {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.al-action,
+.al-link,
+.al-pills button,
+.al-search {
+  font: inherit;
+  text-align: left;
+  min-height: 48px;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: inherit;
+  padding: 0;
+}
+.al-link {
+  text-decoration: none;
+  min-height: 64px;
+  width: 100%;
+  padding-block: 12px;
+}
+.al-link > :nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.al-link:hover,
+.al-action:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.al-rule,
+.al-page button.al-link {
+  border-bottom: 1px solid var(--line);
+}
+.al-rule button.al-link {
+  border: none;
+}
+.al-pills {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.al-pills button {
+  flex: 1;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 32px;
+  font-size: 14px;
+  padding: 6px 10px;
+  min-width: 48px;
+}
+.al-pills [aria-pressed='true'] {
+  background: var(--text);
+  color: var(--bg);
+}
+.al-search,
+.al-entry {
+  padding: 14px 18px;
+  border-radius: 22px;
+  box-sizing: border-box;
+  background: var(--inset);
+  width: 100%;
+  cursor: text;
+}
+.al-entry:focus-within {
+  outline: 2px solid var(--ember);
+}
+.al-entry .trade-amount {
+  font-size: 32px;
+  color: var(--text);
+}
+.al-plot {
+  margin: 12px 0;
+  fill: none;
+}
+.al-plot svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.al-page .trade-box .title {
+  margin-block: 6px;
+}

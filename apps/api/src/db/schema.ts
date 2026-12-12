@@ -535,6 +535,13 @@ export const alerts = pgTable(
     /** Only a loan alert has a cluster; market alerts read Mainnet data on both. */
     cluster: cluster('cluster'),
     kind: text('kind').notNull(),
+    intent:text('intent'),
+    rule:jsonb('rule').$type<import('@kanjo/domain').AlertRule>(),
+    series:jsonb('series').$type<import('@kanjo/domain').AlertPoint[]>().notNull().default([]),
+    version:integer('version').notNull().default(1),
+    lastError:text('last_error'),
+    removedAt:at('removed_at'),
+
     /** A coin id, a mint or a loan account. */
     subject: text('subject').notNull(),
     comparator: text('comparator').notNull(),
@@ -542,12 +549,13 @@ export const alerts = pgTable(
     threshold: text('threshold').notNull(),
     active: boolean('active').notNull().default(true),
     side: text('side').notNull().default('unknown'),
-    lastSample: jsonb('last_sample'),
+    lastSample: jsonb('last_sample').$type<import('@kanjo/domain').AlertSample>(),
     lastEvaluatedAt: at('last_evaluated_at'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
+    unique('alerts_intent').on(t.ownerWallet,t.intent),
     index('alerts_active_kind').on(t.active, t.kind),
     index('alerts_owner').on(t.ownerWallet),
     check('alerts_kind', oneOf(t.kind, ['price', 'liquidity', 'top10', 'loan-health'])),
@@ -565,7 +573,7 @@ export const alertEvents = pgTable(
       .notNull()
       .references(() => alerts.id, { onDelete: 'cascade' }),
     crossingKey: text('crossing_key').notNull(),
-    sample: jsonb('sample').notNull(),
+    sample: jsonb('sample').$type<import('@kanjo/domain').Crossing>().notNull(),
     firedAt: at('fired_at').notNull().defaultNow(),
     pushedAt: at('pushed_at'),
   },
@@ -714,4 +722,21 @@ export const loanOrders = pgTable('loan_orders', {
   check('loan_order_receipt', sql`(${t.status} = 'confirmed') = (${t.receipt} is not null)`),
   uniqueIndex('one_wallet_loan_order').on(t.cluster,t.wallet).where(sql`${t.status} in ('approving','sent','checking')`),
   index('loan_order_wallet_history').on(t.cluster,t.wallet,t.createdAt)
+])
+
+
+export const alertDeliveries=pgTable('alert_deliveries',{
+  id:uuid('id').primaryKey().defaultRandom(),
+  eventId:uuid('event_id').notNull().references(()=>alertEvents.id,{onDelete:'cascade'}),
+  device:text('device').notNull(),
+  state:text('state').notNull().default('queued'),
+  ticket:text('ticket'),
+  attempts:integer('attempts').notNull().default(0),
+  nextAt:at('next_at').notNull().defaultNow(),
+  createdAt:createdAt(),
+  updatedAt:updatedAt(),
+},t=>[
+ unique('one_notification').on(t.eventId,t.device),
+ index('push_due').on(t.state,t.nextAt),
+ check('delivery_state',oneOf(t.state,['queued','sending','accepted','delivered','unavailable','uncertain','failed','cancelled']))
 ])

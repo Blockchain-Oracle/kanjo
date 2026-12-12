@@ -1,4 +1,4 @@
-import { newTrade, parseTrade, useTrade, type Side } from '@kanjo/api-client'
+import { newTrade, parseTrade, useTrade, useTradeOrigin, type Side } from '@kanjo/api-client'
 import { useEffect, useMemo } from 'react'
 import { api, queries } from './api'
 import { stored } from './stored'
@@ -15,8 +15,10 @@ export function useTrader() {
     ? wallet.address
     : ''
 }
-export function useTradeTicket(mint: string, side: Side, address: string, resume?: string) {
-  const key = 'kanjo.trade.mainnet.' + mint + '.' + side + '.'
+export function useTradeTicket(mint: string, side: Side, address: string, resume?: string, alert?: string) {
+  const origin = useTradeOrigin(api, address, mint, LOCALE, alert)
+  const fromAlert = alert ? alert + '.' : ''
+  const key = 'kanjo.trade.mainnet.' + mint + '.' + side + '.' + fromAlert
   const guest = useMemo(() => stored(key + 'guest', () => newTrade(side), parseTrade), [key, side])
   const draft = useMemo(() => (address ? stored(key + address, () => newTrade(side), parseTrade) : guest), [address, key, side, guest])
   useEffect(() => {
@@ -28,13 +30,17 @@ export function useTradeTicket(mint: string, side: Side, address: string, resume
   }, [resume, address, draft, guest, side])
   const { signTransfer, checkWallet, device } = useTransferWallet('mainnet', address)
   const t = useTrade(api, queries, mint, address, draft, useNow(1000), LOCALE, checkWallet)
-  const then = '/trade?mint=' + mint + '&side=' + side + '&resume=' + t.d.intent
+  const then = '/trade?mint=' + mint + '&side=' + side + '&resume=' + t.d.intent + (alert ? '&alert=' + alert : '')
   function flip(go: (next: Side) => void) {
     if (t.busy) return
     const next = t.d.side === 'buy' ? 'sell' : 'buy'
-    const opposite = stored('kanjo.trade.mainnet.' + mint + '.' + next + '.' + (address || 'guest'), () => newTrade(next), parseTrade)
+    const opposite = stored(
+      'kanjo.trade.mainnet.' + mint + '.' + next + '.' + fromAlert + (address || 'guest'),
+      () => newTrade(next),
+      parseTrade,
+    )
     if (!opposite.get().last) opposite.set({ ...newTrade(next), amount: t.estimate && t.seconds ? t.estimate.receive : '' })
     go(next)
   }
-  return { ...t, then, signTransfer, device, flip }
+  return { ...t, then, signTransfer, device, flip, origin }
 }

@@ -120,6 +120,13 @@
       "when": 1797089040841,
       "tag": "0016_stock_loans",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797089930199,
+      "tag": "0017_alert_history",
+      "breakpoints": true
     }
   ]
 }

@@ -4,6 +4,7 @@
  */
 import { apiProblem, parseResponse } from '@kanjo/api-client'
 
+import { stopPush } from '@/lib/notifications'
 import { api } from '@/lib/api'
 import { prefs, removeWallet } from '@/lib/prefs'
 import { isSignedIn, session } from '@/lib/session'
@@ -15,6 +16,7 @@ export async function disconnectWallet(address: string) {
   const wallet = prefs.get().wallets.find((w) => w.address === address)
   if (isSignedIn(address)) {
     try {
+      await stopPush(address)
       const { session: info } = await parseResponse(api.v1.auth.wallets[':address'].$delete({ param: { address } }))
       session.set((current) => (info && current ? { ...current, wallets: info.wallets, expiresAt: info.expiresAt } : null))
     } catch (error) {

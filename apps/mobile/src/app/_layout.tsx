@@ -15,6 +15,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { persistOptions, queryClient } from '@/lib/api'
 import { resolveTheme, usePrefs } from '@/lib/prefs'
 import { ThemeContext, palette } from '@/lib/theme'
+import { NotificationLinks } from '@/lib/notifications'
 import { KanjoPrivy } from '@/wallets/privy'
 
 export default function Root() {
@@ -32,6 +33,7 @@ export default function Root() {
       <ThemeContext.Provider value={p}>
         <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
           <KanjoPrivy>
+            <NotificationLinks />
             <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.surface } }}>
               <Stack.Screen name="(tabs)" />

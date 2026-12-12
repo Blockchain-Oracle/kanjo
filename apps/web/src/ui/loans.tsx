@@ -282,6 +282,11 @@ function Ticket(props: LoanProps) {
               <Facts rows={t.estimate} />
             </section>
           ) : null}
+          {positionId && !o && t.a && t.a.balances.debt !== '0' ? (
+            <Link className="button secondary" to="/alerts" search={{ asset: v.mint, vault: v.id, id: positionId }}>
+              Set loan alert
+            </Link>
+          ) : null}
           <Terms v={v} />
           {!o ? (
             <button className="button" disabled={!t.canReview} onClick={() => void t.review()}>

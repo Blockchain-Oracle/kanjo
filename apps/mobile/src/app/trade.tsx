@@ -10,7 +10,8 @@ import { Button, CopyButton, TextButton, Logo, PriceCredit, ClusterChip } from '
 import { T, FACE } from '@/ui/text'
 
 export default function Trade() {
-  const { mint, side, resume } = useLocalSearchParams<{ mint?: string; side?: string; resume?: string }>()
+  const { mint, side, resume, alert: rawAlert } = useLocalSearchParams<{ mint?: string; side?: string; resume?: string; alert?: string }>()
+  const alert = typeof rawAlert === 'string' && /^[a-f0-9-]{36}$/i.test(rawAlert) ? rawAlert : undefined
   const { cluster } = usePrefs()
   const address = useTrader()
   if (!mint || !AddressSchema.safeParse(mint).success || usdcNetwork(mint))
@@ -38,10 +39,19 @@ export default function Trade() {
         </View>
       </Screen>
     )
-  return <Ticket key={mint + side + address} mint={mint} side={side === 'sell' ? 'sell' : 'buy'} address={address} resume={resume} />
+  return (
+    <Ticket
+      key={mint + side + address + (alert ?? '')}
+      mint={mint}
+      side={side === 'sell' ? 'sell' : 'buy'}
+      address={address}
+      resume={resume}
+      alert={alert}
+    />
+  )
 }
-function Ticket({ mint, side, address, resume }: { mint: string; side: Side; address: string; resume?: string }) {
-  const t = useTradeTicket(mint, side, address, resume),
+function Ticket({ mint, side, address, resume, alert }: { mint: string; side: Side; address: string; resume?: string; alert?: string }) {
+  const t = useTradeTicket(mint, side, address, resume, alert),
     p = useEmber()
   const { estimate: q, order, summary, d } = t
   const pending = t.open
@@ -80,6 +90,7 @@ function Ticket({ mint, side, address, resume }: { mint: string; side: Side; add
   return (
     <Screen kind="pushed" title="Trade" parent="Market" back="/explore" actions={<ClusterChip cluster="mainnet" short />} dock={cta}>
       <View style={{ gap: 18 }}>
+        {t.origin ? <T role="bodySm">{t.origin}</T> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Logo symbol={t.symbol} src={t.token?.image} size={44} />
           <View style={{ flex: 1 }}>
@@ -124,7 +135,7 @@ function Ticket({ mint, side, address, resume }: { mint: string; side: Side; add
                 <T role="rowSub" style={{ flex: 1 }}>
                   You pay · {t.pay}
                 </T>
-                <TextButton onPress={() => t.flip((next) => router.replace({ pathname: '/trade', params: { mint, side: next } }))}>
+                <TextButton onPress={() => t.flip((next) => router.replace({ pathname: '/trade', params: { mint, side: next, alert } }))}>
                   {d.side === 'buy' ? 'Sell instead' : 'Buy instead'}
                 </TextButton>
               </View>
