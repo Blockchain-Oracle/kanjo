@@ -55,15 +55,10 @@ export const usdcAmount = (raw: string) => formatUnits(BigInt(raw), 6) + ' USDC'
 
 /** An already locked fiat amount has exactly two decimal places in the eight request currencies. */
 export function lockedFiat(minor: string, code: string, locale: string) {
-  const value = BigInt(minor)
+  // Hermes on iOS lacks formatToParts. The server caps amounts at 14 minor digits.
+  // Convert only at this display boundary, where every cent remains distinguishable.
+  const exact = formatUnits(BigInt(minor), 2)
+  if (minor.length > 14) return exact + ' ' + code
   const formatter = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  const fractional = new Intl.NumberFormat(locale, { minimumIntegerDigits: 2, useGrouping: false }).format(value % 100n)
-  return (
-    formatter
-      .formatToParts(value / 100n)
-      .map((part) => (part.type === 'fraction' ? fractional : part.value))
-      .join('') +
-    ' ' +
-    code
-  )
+  return formatter.format(Number(exact)) + ' ' + code
 }

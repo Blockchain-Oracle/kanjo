@@ -70,6 +70,12 @@ export function createQueries(api: ApiClient) {
       enabled: !!id,
       staleTime: CACHE_TTL_MS.chart1d,
     }),
+    devnetFunding: () => ({
+      queryKey: ['devnetFunding'] as const,
+      queryFn: () => parseResponse(v1.devnet.funding.$get()),
+      staleTime: 60_000,
+      refetchInterval: 60_000,
+    }),
     rates: () => ({
       queryKey: ['rates'] as const,
       queryFn: () => parseResponse(v1.rates.$get()),

@@ -10,14 +10,13 @@
 import { CLUSTERS } from './clusters'
 import { SOL_MINT } from './constants'
 import { tokenAmount } from './format'
-import { divCeil, formatUnits } from './money'
+import { formatUnits } from './money'
 
 /** Solana's base fee for one signature. */
 export const SIGNATURE_FEE_LAMPORTS = 5_000n
-/** Rent-exempt minimum of a 165-byte token account: opening a payee's USDC account costs this. */
-export const TOKEN_ACCOUNT_RENT_LAMPORTS = 2_039_280n
-/** Planning estimate only. Requests need the payer and reference signatures. The payment review reads the real fee and rent. */
-export const PAYMENT_SOL_LAMPORTS = 2n * SIGNATURE_FEE_LAMPORTS + TOKEN_ACCOUNT_RENT_LAMPORTS
+// Payment review reads the compiled message fee. Before a bill is selected, allow for
+// the payer, the reference signature and a new associated account at Devnet's current rent.
+export const estimatedPaymentCost = (rent: string | undefined) => (rent == null ? null : 2n * SIGNATURE_FEE_LAMPORTS + BigInt(rent))
 
 /** The two tokens Test funds watches, both on Solana Devnet. */
 export const TEST_FUND_MINTS = {
@@ -26,7 +25,7 @@ export const TEST_FUND_MINTS = {
 } as const
 export type TestFund = keyof typeof TEST_FUND_MINTS
 
-export type FundState = 'none' | 'short' | 'available' | 'arrived'
+export type FundState = 'unknown-cost' | 'none' | 'short' | 'available' | 'arrived'
 
 export interface FundLine {
   state: FundState
@@ -46,11 +45,12 @@ export function heldRaw(holdings: readonly { mint: string; raw: string }[] | und
  * One token's line. `first` is the screen's first read for this wallet (null until it lands);
  * `need` is the least that counts as enough (one base unit for USDC, a payment's SOL for SOL).
  */
-export function fundLine(held: bigint | null, first: bigint | null, need: bigint = 1n): FundLine {
+export function fundLine(held: bigint | null, first: bigint | null, need: bigint | null = 1n): FundLine {
   const now = held ?? 0n
   const base = first ?? now
   const arrived = now > base ? now - base : 0n
-  const state: FundState = now === 0n ? 'none' : now < need ? 'short' : arrived > 0n ? 'arrived' : 'available'
+  const state: FundState =
+    now === 0n ? 'none' : need == null ? 'unknown-cost' : now < need ? 'short' : arrived > 0n ? 'arrived' : 'available'
   return { state, held: now, arrived }
 }
 
@@ -70,7 +70,7 @@ const FUND_DECIMALS: Record<TestFund, number> = { sol: 9, usdc: 6 }
 const NBSP_DEVNET = 'Solana Devnet'
 
 /** What one token's step says, the same on every platform. `notYet`: a faucet was opened and a later read still found nothing. */
-export function fundSub(which: TestFund, line: FundLine, locale: string, notYet: boolean): string {
+export function fundSub(which: TestFund, line: FundLine, locale: string, notYet: boolean, need: bigint | null): string {
   const symbol = which === 'sol' ? 'SOL' : 'USDC'
   const say = (raw: bigint) => `${tokenAmount(formatUnits(raw, FUND_DECIMALS[which]), locale, { max: FUND_DECIMALS[which] })} ${symbol}`
   switch (line.state) {
@@ -78,9 +78,10 @@ export function fundSub(which: TestFund, line: FundLine, locale: string, notYet:
       return `${say(line.arrived)} arrived`
     case 'available':
       return `${say(line.held)} available`
+    case 'unknown-cost':
+      return 'Could not check account setup costs. Refresh to try again.'
     case 'short':
-      // The need rounds up at the shown digits, so it never reads as less than a payment takes.
-      return `${say(line.held)} here. A payment can need ${say(divCeil(PAYMENT_SOL_LAMPORTS, 100_000n) * 100_000n)} for fees and account setup`
+      return need == null ? 'Fee estimate unavailable' : `Allow ${say(need)} for fees and a new account. Existing accounts cost less.`
     case 'none':
       if (which === 'sol') return notYet ? 'Not here yet' : 'Free from the Solana faucet'
       return notYet ? `Not here yet. Pick ${NBSP_DEVNET} on the faucet` : `From Circle's faucet. Pick ${NBSP_DEVNET}`
@@ -94,9 +95,9 @@ export const fundsReady = (sol: FundLine, usdc: FundLine) =>
 type Read = readonly { mint: string; raw: string }[] | undefined
 
 /** Both lines from the latest read and the screen's first read of the same wallet. */
-export function testFundLines(latest: Read, first: Read): Record<TestFund, FundLine> {
+export function testFundLines(latest: Read, first: Read, need: bigint | null): Record<TestFund, FundLine> {
   return {
-    sol: fundLine(heldRaw(latest, TEST_FUND_MINTS.sol), heldRaw(first, TEST_FUND_MINTS.sol), PAYMENT_SOL_LAMPORTS),
+    sol: fundLine(heldRaw(latest, TEST_FUND_MINTS.sol), heldRaw(first, TEST_FUND_MINTS.sol), need),
     usdc: fundLine(heldRaw(latest, TEST_FUND_MINTS.usdc), heldRaw(first, TEST_FUND_MINTS.usdc)),
   }
 }
@@ -106,6 +107,15 @@ export function fundingGuide(lines: Record<TestFund, FundLine>, current: boolean
   const usdc = lines.usdc.state !== 'none'
   const sol = lines.sol.state === 'available' || lines.sol.state === 'arrived'
   const done = current && sol && usdc
+  if (current && usdc && lines.sol.state === 'unknown-cost')
+    return {
+      done: false,
+      sol,
+      usdc,
+      next: 'sol' as const,
+      title: 'Check fees again',
+      help: 'Your tokens are here. We couldn’t check the latest account setup cost.',
+    }
   const next: TestFund = usdc ? 'sol' : 'usdc'
   const title = !current
     ? loading

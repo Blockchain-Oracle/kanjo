@@ -298,7 +298,7 @@ export class Chain {
     return String(pda)
   }
 
-  private async rentForTokenAccount(cluster: ClusterId): Promise<string> {
+  async rentForTokenAccount(cluster: ClusterId): Promise<string> {
     const answer = await this.cache.get(cacheKey('rent', cluster, String(TOKEN_ACCOUNT_BYTES)), {
       ttlMs: 60 * 60_000,
       source: SOURCE,

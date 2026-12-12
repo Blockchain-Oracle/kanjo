@@ -330,7 +330,9 @@ export function Button({
   label?: string
 }) {
   const p = useEmber()
-  const off = disabled
+  const off = disabled || busy
+  const items = Array.isArray(children) ? children : [children]
+  const plain = items.every((child) => typeof child === 'string' || typeof child === 'number')
   const raisedTonal = kind === 'tonal' && onInset && !off
   const bg = off ? p.inset : kind === 'primary' ? p.ember : raisedTonal ? p.raised : kind === 'tonal' ? p.inset : 'transparent'
   const fg = off ? p.fg3 : kind === 'primary' ? p.emberInk : p.fg
@@ -359,9 +361,9 @@ export function Button({
       ]}
     >
       {busy ? <Icon name="spinner-gap" spin color={fg} /> : glyph ? <Icon name={glyph} color={fg} /> : null}
-      {typeof children === 'string' ? (
-        <T role={small ? 'buttonSm' : 'button'} style={{ color: fg }} numberOfLines={1}>
-          {children}
+      {plain ? (
+        <T role={small ? 'buttonSm' : 'button'} style={{ color: fg, flexShrink: 1, textAlign: 'center' }} numberOfLines={2}>
+          {items.join('')}
         </T>
       ) : (
         children

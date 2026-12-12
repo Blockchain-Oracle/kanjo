@@ -1,4 +1,4 @@
-import { useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
+import { useRequestCosts, useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
 import {
   FIAT_CURRENCIES,
   lockedFiat,
@@ -13,6 +13,7 @@ import {
   timeOnly,
   blankDraft,
   type BillKind,
+  type ClusterId,
 } from '@kanjo/domain'
 import type { FlagCode } from '@kanjo/tokens'
 import { router, type Href } from 'expo-router'
@@ -193,7 +194,7 @@ export function BillEntry({ kind }: { kind: BillKind }) {
             </>
           ) : (
             <T role="bodySm">
-              1 USDC ≈ {b.rate ? money(Number(b.rate), currency, LOCALE) : '—'} {currency}
+              1 USDC ≈ {b.rate ? money(Number(b.rate), currency, LOCALE) : '—'}
             </T>
           )}
           <PriceCredit at={b.at} stale={!b.available} locale={LOCALE} />
@@ -225,7 +226,7 @@ export function BillEntry({ kind }: { kind: BillKind }) {
         {b.ready ? (
           <Panel>
             <T role="button">Receive USDC in this wallet</T>
-            <T role="mono" selectable>
+            <T role="monoSm" selectable style={{maxWidth:255}}>
               {b.address}
             </T>
             <TextButton onPress={setup}>Use another wallet</TextButton>
@@ -442,11 +443,52 @@ export function LiveBill({ id }: { id: string }) {
           ) : !address ? (
             <Button href={{ pathname: '/connect', params: { then: '/r/' + id } }}>Choose a paying wallet</Button>
           ) : (
-            <T role="bodySm">Payment approval is unavailable in this build. No money has been sent.</T>
+            <ReviewCosts id={id} payer={address} cluster={bill.cluster} />
           )
         ) : null}
         {live.error ? <T role="bodySm">{live.error}</T> : null}
       </View>
     </Screen>
+  )
+}
+
+function ReviewCosts({ id, payer, cluster }: { id: string; payer: string; cluster: ClusterId }) {
+  const costs = useRequestCosts(api, id, payer, cluster)
+  const then = '/r/' + id
+  const say = (amount: string) => formatUnits(BigInt(amount), 9) + ' SOL'
+  const quote = costs.data
+  const error = costs.isError ? sayProblem(costs.error, 'Unable to check the network fee.') : 'Checking costs…'
+  if (!quote || costs.isError)
+    return (
+      <Panel>
+        <T role="bodySm">{error}</T>
+        {costs.isError ? (
+          <Button kind="secondary" onPress={() => void costs.refetch()}>
+            Retry
+          </Button>
+        ) : null}
+      </Panel>
+    )
+  return (
+    <Panel>
+      <Line label="Network fee">
+        <T role="buttonSm">{say(quote.feeLamports)}</T>
+      </Line>
+      <Line label="Account setup">
+        <T role="buttonSm">{say(quote.rentLamports)}</T>
+      </Line>
+      <Line label="Total in SOL">
+        <T role="buttonSm">{say(quote.totalLamports)}</T>
+      </Line>
+      <T role="bodySm">
+        Checked on Solana {cluster === 'devnet' ? 'Devnet' : 'Mainnet'} at {timeOnly(quote.checkedAt, LOCALE)}. No payment has been sent.
+      </T>
+      {cluster === 'devnet' ? (
+        <Button kind="secondary" href={{ pathname: '/test-funds', params: { then } }}>
+          Get test funds
+        </Button>
+      ) : null}
+      <T role="bodySm">Payment signing is unavailable in this build.</T>
+    </Panel>
   )
 }

@@ -1,5 +1,5 @@
 import { Sheet } from './sheet'
-import { useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
+import { useRequestCosts, useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
 import {
   FIAT_CURRENCIES,
   lockedFiat,
@@ -12,6 +12,7 @@ import {
   timeOnly,
   blankDraft,
   type BillKind,
+  type ClusterId,
 } from '@kanjo/domain'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
@@ -147,7 +148,7 @@ export function BillEntry({ kind }: { kind: BillKind }) {
             </>
           ) : (
             <span>
-              1 USDC ≈ {b.rate ? money(Number(b.rate), currency, LOCALE) : '—'} {currency}
+              1 USDC ≈ {b.rate ? money(Number(b.rate), currency, LOCALE) : '—'}
             </span>
           )}
           <div className="credit">
@@ -372,7 +373,7 @@ export function LiveBill({ id }: { id: string }) {
               Choose a paying wallet
             </Link>
           ) : (
-            <p className="body-sm">Payment approval is unavailable in this build. No money has been sent.</p>
+            <ReviewCosts id={id} payer={address} cluster={bill.cluster} />
           )
         ) : null}
         {live.error ? <p role="alert">{live.error}</p> : null}
@@ -381,5 +382,49 @@ export function LiveBill({ id }: { id: string }) {
         </span>
       </div>
     </Screen>
+  )
+}
+
+function ReviewCosts({ id, payer, cluster }: { id: string; payer: string; cluster: ClusterId }) {
+  const costs = useRequestCosts(api, id, payer, cluster)
+  const then = '/r/' + id
+  const say = (amount: string) => formatUnits(BigInt(amount), 9) + ' SOL'
+  const quote = costs.data
+  const error = costs.isError ? sayProblem(costs.error, 'Unable to check the network fee.') : 'Checking costs…'
+  if (!quote || costs.isError)
+    return (
+      <div className="bill-card">
+        <p>{error}</p>
+        {costs.isError ? (
+          <button className="button secondary" onClick={() => void costs.refetch()}>
+            Retry
+          </button>
+        ) : null}
+      </div>
+    )
+  return (
+    <div className="bill-card">
+      <div className="spread">
+        <span>Network fee</span>
+        <strong>{say(quote.feeLamports)}</strong>
+      </div>
+      <div className="spread">
+        <span>Account setup</span>
+        <strong>{say(quote.rentLamports)}</strong>
+      </div>
+      <div className="spread">
+        <span>Total in SOL</span>
+        <strong>{say(quote.totalLamports)}</strong>
+      </div>
+      <p className="body-sm">
+        Checked on Solana {cluster === 'devnet' ? 'Devnet' : 'Mainnet'} at {timeOnly(quote.checkedAt, LOCALE)}. No payment has been sent.
+      </p>
+      {cluster === 'devnet' ? (
+        <Link className="button secondary" to="/test-funds" search={{ then }}>
+          Get test funds
+        </Link>
+      ) : null}
+      <p className="body-sm">Payment signing is unavailable in this build.</p>
+    </div>
   )
 }

@@ -257,3 +257,14 @@ export function useLiveBill(api: ApiClient, apiUrl: string, id: string, now: num
     open: bill?.status === 'open' && remaining > 0 && online && !query.isError,
   }
 }
+
+/** Nothing is signed during review. Actual approval requires a newly checked message. */
+export function useRequestCosts(api: ApiClient, id: string, payer: string, cluster: ClusterId) {
+  return useQuery({
+    queryKey: ['paymentCosts', id, cluster, payer],
+    queryFn: () => parseResponse(api.v1.requests[':id'].costs.$post({ param: { id }, json: { cluster, payer } })),
+    retry: false,
+    refetchInterval: 30_000,
+    staleTime: 15_000,
+  })
+}

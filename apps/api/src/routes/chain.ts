@@ -16,6 +16,11 @@ export function chainRoutes(s: Services) {
   const spend = (c: Context) => s.rpcMisses.take(clientIp(c))
 
   return new Hono()
+    .get('/devnet/funding', async (c) => {
+      spend(c)
+      const rentLamports = await s.chain.rentForTokenAccount('devnet')
+      return c.json({ cluster: 'devnet' as const, rentLamports })
+    })
     .get('/wallets/:owner/holdings', valid('param', z.object({ owner: AddressSchema })), valid('query', Cluster), async (c) => {
       spend(c)
       return c.json(await readHoldings(s.chain, s.market, c.req.valid('query').cluster, c.req.valid('param').owner))

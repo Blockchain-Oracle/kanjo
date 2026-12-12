@@ -10,6 +10,7 @@
  */
 import {
   FAUCETS,
+  estimatedPaymentCost,
   TEST_FUND_MINTS,
   formatUnits,
   fundingGuide,
@@ -92,12 +93,14 @@ function Funds({ address, then }: { address: string; then: string | undefined })
   const [copied, setCopied] = useState(false)
   // When each faucet was opened: a read after that which still finds nothing says "Not here yet".
   const [asked, setAsked] = useState<Partial<Record<TestFund, number>>>({})
+  const funding = useQuery(queries.devnetFunding())
+  const need = estimatedPaymentCost(funding.isError ? undefined : funding.data?.rentLamports)
   const holdings = useQuery({
     ...queries.holdings('devnet', address),
     // Checks every few seconds until the wallet can pay, and again on return from a faucet.
     refetchInterval: (query) => {
       const list = query.state.data?.value.holdings
-      const lines = testFundLines(list, list)
+      const lines = testFundLines(list, list, need)
       return !query.state.data?.stale && !query.state.error && fundsReady(lines.sol, lines.usdc) ? 30_000 : TEST_FUNDS_POLL_MS
     },
     refetchOnMount: 'always',
@@ -108,10 +111,11 @@ function Funds({ address, then }: { address: string; then: string | undefined })
   const latest = checked ? holdings.data?.value.holdings : undefined
   const [first, setFirst] = useState<typeof latest>()
   if (latest && !first) setFirst(latest)
-  const lines = testFundLines(latest, first ?? latest)
+  const lines = testFundLines(latest, first ?? latest, need)
   const checking = holdings.isFetching
   const guide = fundingGuide(lines, checked, checking)
   const { next, done } = guide
+  const canFund = (checked && lines.sol.state !== 'unknown-cost') || (checked && !guide.usdc)
   const rate = useQuery(queries.rates())
   const logo = (which: TestFund) =>
     latest?.find((item) => item.mint === TEST_FUND_MINTS[which])?.image ??
@@ -120,7 +124,7 @@ function Funds({ address, then }: { address: string; then: string | undefined })
     checked ? tokenAmount(formatUnits(lines[which].held, which === 'sol' ? 9 : 6), view.locale, { max: which === 'sol' ? 9 : 6 }) : '—'
   const sub = (which: TestFund) =>
     checked
-      ? fundSub(which, lines[which], view.locale, (asked[which] ?? Infinity) < holdings.dataUpdatedAt)
+      ? fundSub(which, lines[which], view.locale, (asked[which] ?? Infinity) < holdings.dataUpdatedAt, need)
       : checking
         ? 'Checking balance…'
         : 'Unavailable'
@@ -164,18 +168,26 @@ function Funds({ address, then }: { address: string; then: string | undefined })
             ) : (
               <Button href="/">Go to Home</Button>
             )
-          ) : checked ? (
+          ) : canFund ? (
             <Button glyph="arrow-square-out" onPress={() => void open(next)}>
               {actionText(next)}
             </Button>
           ) : null}
-          {checked && !guide.usdc && !guide.sol ? (
+          {canFund && !guide.usdc && !guide.sol && lines.sol.state !== 'unknown-cost' ? (
             <Button kind="secondary" onPress={() => void open('sol')}>
               Get SOL for fees
             </Button>
           ) : null}
           {!done ? (
-            <Button kind="secondary" busy={checking} disabled={checking || !online} onPress={() => void holdings.refetch()}>
+            <Button
+              kind="secondary"
+              busy={checking}
+              disabled={checking || !online}
+              onPress={() => {
+                void holdings.refetch()
+                void funding.refetch()
+              }}
+            >
               {checking ? 'Checking…' : 'Check again'}
             </Button>
           ) : null}
@@ -229,7 +241,7 @@ function Funds({ address, then }: { address: string; then: string | undefined })
         <Credits>
           <RpcCredit cluster="devnet" at={holdings.data?.fetchedAt} locale={view.locale} />
         </Credits>
-        {checked && !done ? (
+        {canFund && !done ? (
           <>
             <T role="title">{next === 'usdc' ? 'On Circle’s faucet' : 'On Solana’s faucet'}</T>
             <T role="bodySm">

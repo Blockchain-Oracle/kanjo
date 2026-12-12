@@ -1,6 +1,8 @@
+import { buildRequestMessage } from '../chain/request-message'
 import { createHash, createHmac, randomBytes } from 'node:crypto'
 import {
   AddressSchema,
+  isBase58Address,
   BaseUnitsSchema,
   ClusterSchema,
   FiatCurrencySchema,
@@ -200,6 +202,22 @@ export function requestRoutes(s: Services) {
       if (!result) throw notFound('This request could not be found. Check the link with the sender.')
       return c.json(publicBill(result.bill, result.receiptId))
     })
+    .post(
+      '/requests/:id/costs',
+      idParam,
+      valid('json', z.object({ cluster: ClusterSchema, payer: AddressSchema.refine(isBase58Address) })),
+      async (c) => {
+        s.rpcMisses.take(clientIp(c))
+        const { id } = c.req.valid('param')
+        const { payer, cluster } = c.req.valid('json')
+        const [bill] = await s.db.select().from(requests).where(eq(requests.id, id))
+        if (!bill) throw notFound('This request could not be found.')
+        c.header('Cache-Control', 'no-store')
+        const { costs } = await buildRequestMessage(s, bill, payer, cluster)
+        if (bill.expiresAt.getTime() <= Date.now()) throw new ApiError(409, 'request-expired', 'This request has expired.')
+        return c.json(costs)
+      },
+    )
     .get('/requests/:id/owner', signedIn, idParam, async (c) => {
       reads.take(clientIp(c))
       c.header('Cache-Control', 'private, no-store')
