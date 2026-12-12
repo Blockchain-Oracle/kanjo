@@ -1,24 +1,65 @@
 ---
 title: Market data and precision
-description: See where CoinGecko affects a payment, how an asset is valued and what a time stamp means.
+description: Reproduce the checkout amount, check the age of a price and trace a holding back to its mint.
 ---
 
 ## Calculate a request
 
-The server requests the full precision USDC rate in the selected currency. Fiat inputs use integer minor units and USDC uses six decimals. Divide the requested fiat amount by the rate, then round up once at the USDC base unit.
+The [recorded shop payment](/demo) started with **USD 0.01**. At 12:39:45 UTC on 12 December 2026, [CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral) quoted **0.9998728274032971 USD per USDC**.
 
-The [shop checkout](/demo) used **USD 0.01** and a rate of **0.9998728274032971 USD per USDC**. The result rounded up to **10,002** base units. The recorded source time was 12:39:45 UTC on 12 December 2026. The resulting 0.010002 USDC stayed fixed for the buyer, even as the SOL quote changed.
+After [installing the workspace](/docs/build/local#install-the-workspace), run this from the repository root. The calculation runs offline.
 
-[Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral) · [Simple price API](https://docs.coingecko.com/reference/simple-price)
+```sh
+npx tsx -e '
+  import { fiatMinorToUsdcBase, formatUnits, USDC_DECIMALS } from "@kanjo/domain"
+  const due = fiatMinorToUsdcBase(1n, "USD", "0.9998728274032971")
+  console.log(due, formatUnits(due, USDC_DECIMALS))
+'
+```
+
+The output is `10002n 0.010002`. The first number counts USDC base units. The second is the USDC amount for display.
+
+- **Input.** `1n` means one cent. Pass fiat minor units as integers and preserve the full rate as a decimal string.
+- **Conversion.** Divide the fiat amount by the rate, scale to six USDC decimals and round up once. Rounding the rate to USD 1 first would leave this payment two base units short.
+- **Lock.** The request keeps its USDC amount for 15 minutes. A new SOL quote can change the buyer's cost while the shop still receives the same USDC.
+
+For a direct Send, the user enters an exact USDC amount. The app rounds only the fiat equivalent. Both calculations live in `packages/domain/src/money.ts`.
+
+### Check a live rate
+
+With the local API running, inspect a price before creating a request.
+
+```sh
+curl -fsS http://localhost:8787/v1/rates
+```
+
+Read `value.usdc.USD` for the dollar rate or replace `USD` with the requested currency. Check `value.usdcUpdatedAt` for the source time and `stale` for the cache state.
+
+The API rejects stale data, including a source time more than five minutes old or more than one minute ahead. If creation returns `503 rate-unavailable`, keep the draft and retry when a fresh rate is available.
+
+After creation, use `fiatMinor`, `rate`, `rateSourceAt`, `usdcBase` and `expiresAt` from the request to reproduce its amount. A later market price can differ.
 
 ## Follow a market
 
-Kanjo uses CoinGecko for prices, asset history, asset discovery and stock token prices. On-chain pool data supports liquidity, trades and holder checks. The API caches results and shares active market updates. Check both the source timestamp and the market before comparing two values.
+Use the asset's identifier when comparing prices. Two tokens can share a ticker, and two pools for the same token can have different liquidity.
+
+| Question | Local API read |
+| --- | --- |
+| Which assets match a name? | `GET /v1/search?q=solana` |
+| What is the coin's market summary? | `GET /v1/coins/solana/summary` |
+| Which stock tokens are listed? | `GET /v1/stocks` |
+| Which Solana token am I viewing? | `GET /v1/tokens/:mint` |
+
+The API caches CoinGecko prices and history, then shares live updates through `/v1/ws`. Check the mint, pool and source time when comparing a trade with a chart.
+
+[Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral) · [Simple price API](https://docs.coingecko.com/reference/simple-price) · [GeckoTerminal](https://www.geckoterminal.com/?utm_source=kanjo&utm_medium=referral)
 
 ## Read a portfolio
 
-The wallet balance comes from the selected Solana network. Some Token-2022 mints use a multiplier for the amount shown. Kanjo applies the current scale to base units and checks it against the RPC reading. For interest-bearing mints it uses the RPC display amount.
+If a holding looks different from its value on the market screen, check three things.
 
-Partial price coverage can leave assets out of the valued total. A saved widget snapshot can be older than the open app. Open the wallet to inspect missing prices and the update time.
+1. **Wallet and network.** Read the owner's token accounts on the selected Solana network. Devnet and Mainnet use different USDC mints.
+2. **Display quantity.** Some Token-2022 mints scale the amount shown. Kanjo checks the current multiplier against the RPC reading. For interest-bearing mints it uses the RPC display amount. Applying a multiplier again would overstate or understate the holding.
+3. **Price coverage.** A holding can have a balance and no price. A partial total excludes unpriced assets. Check the update time in the wallet before comparing it with a saved widget snapshot.
 
-[Explore markets](/docs/markets) · [GeckoTerminal](https://www.geckoterminal.com/?utm_source=kanjo&utm_medium=referral)
+[Explore markets](/docs/markets) · [Alerts and widgets](/docs/markets/alerts)

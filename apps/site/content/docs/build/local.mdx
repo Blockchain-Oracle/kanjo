@@ -1,67 +1,106 @@
 ---
 title: Run locally
-description: Start the API and clients against your own development database.
+description: Preview the site without credentials or run the wallet, API and two-party Devnet checkout.
 ---
 
 ## Install the workspace
 
-Use Node 26, npm 11 and PostgreSQL 17. From the repository root, run this once in a new checkout.
+Use Node 26 and npm 11. In a fresh checkout, run the following from the repository root.
 
 ```sh
 npm ci
-cp apps/api/.env.example apps/api/.env
+npm run dev -w @kanjo/site
+```
+
+Open [the local guide](http://localhost:3000/docs) or [the recorded checkout](http://localhost:3000/demo). Both work without a database, provider keys or a wallet.
+
+The site's wallet links default to the deployed app. To open the local wallet instead, follow the steps below and restart the site with this command.
+
+```sh
+NEXT_PUBLIC_KANJO_APP_URL=http://localhost:5173 npm run dev -w @kanjo/site
 ```
 
 ## Configure the API
 
-Use an isolated database and set `NODE_ENV=development` in the local API environment file.
+Create an isolated PostgreSQL 17 database. Startup applies migrations, so check the database name before starting the server.
 
-| Setting | Purpose |
-|---|---|
-| `DATABASE_URL` | PostgreSQL database with permission to apply migrations |
-| `APP_ORIGIN` | Canonical wallet identity and web sharing origin |
-| `COINGECKO_PRO_API_KEY` and `JUPITER_API_KEY` | Server-side prices and routes |
-| `INTERNAL_STATUS_TOKEN` | Private access to internal operations, at least 32 characters |
-| `REQUEST_SIGNING_SECRET` | Stable private 32-byte hex value for issuing request references. Creation stays unavailable without it. |
-| `HELIUS_API_KEY` | Optional RPC provider in addition to public endpoints |
-| `PRIVY_APP_ID` | Provider availability for the matching client configuration |
+```sh
+test -f apps/api/.env || cp apps/api/.env.example apps/api/.env
+```
 
-Uncomment `REQUEST_SIGNING_SECRET` and set its private value before creating any test request. Leave Helius and Privy commented out if unused.
+Edit `apps/api/.env`. Change the template's `NODE_ENV` to `development` to allow local browser requests.
 
-Set up the optional network-specific Kora, card provider, push and Live Activity groups in the example only when connecting those services. Keep provider secrets outside browser and mobile environment files.
+| Setting | Local configuration |
+| --- | --- |
+| `DATABASE_URL` | Connection URL with permission to migrate the development database |
+| `APP_ORIGIN` | Canonical web origin used for wallet identity and share links |
+| `COINGECKO_PRO_API_KEY` | Server-side prices and market data |
+| `JUPITER_API_KEY` | Routing service key, required at startup even for a Devnet test |
+| `INTERNAL_STATUS_TOKEN` | Separate private value of at least 32 characters for internal operations |
+| `REQUEST_SIGNING_SECRET` | Uncomment before creating a request. Use a stable, private 64-character hexadecimal value. |
+
+Keep the request secret with the database across restarts. Keep all private values out of version control and client bundles.
+
+The optional `HELIUS_API_KEY` adds an RPC provider. A matching `PRIVY_APP_ID` enables sign-in provider discovery. Leave unused settings commented out. Configure the Kora, card, push and Live Activity groups in the example only for the services you are testing.
+
+### Start the API
+
+From the repository root in a separate terminal, compile the shared route types and start the server.
 
 ```sh
 npm run build -w @kanjo/api-client
 npm run dev -w @kanjo/api
 ```
 
-Startup applies migrations before serving. Check `http://localhost:8787/health`. Start the web client in a second terminal.
+### Connect the web wallet
+
+In another terminal, check the database connection before starting Vite.
 
 ```sh
-VITE_API_URL=http://localhost:8787 npm run dev -w @kanjo/web
+curl -fsS http://localhost:8787/health
+VITE_API_URL=http://localhost:8787 VITE_KANJO_SITE_URL=http://localhost:3000 npm run dev -w @kanjo/web
 ```
+
+A healthy response includes `"ok":true` and `"database":"up"`. Check [the USDC rate](/docs/build/data#check-a-live-rate) separately to verify market access. Open [the local wallet](http://localhost:5173) and select **Devnet**. Use Vite's actual port in all commands if it differs.
 
 ## Android and iOS
 
-Install Android Studio with SDK tooling and JDK 17 or Xcode with CocoaPods on macOS. Use a development build. A native wallet must support your test network.
+Use a development build and a wallet that supports Devnet. Start each platform's commands from the repository root.
+
+### Android
+
+Install Android Studio, the Android SDK and JDK 17. Connect a device or start an emulator. Forward the site, web and API ports so the app can reach the API and open payment links.
 
 ```sh
 cd apps/mobile
+adb reverse tcp:3000 tcp:3000
 adb reverse tcp:8787 tcp:8787
 adb reverse tcp:5173 tcp:5173
-EXPO_PUBLIC_SHARE_ORIGIN=http://localhost:5173 EXPO_PUBLIC_API_URL=http://localhost:8787 npx expo run:android
+EXPO_PUBLIC_KANJO_SITE_URL=http://localhost:3000 \
+EXPO_PUBLIC_SHARE_ORIGIN=http://localhost:5173 \
+EXPO_PUBLIC_API_URL=http://localhost:8787 \
+npx expo run:android
 ```
 
-For an iOS simulator, run this separately from the repository root.
+### iOS
+
+On macOS with Xcode and CocoaPods, start the simulator build.
 
 ```sh
 cd apps/mobile
-EXPO_PUBLIC_SHARE_ORIGIN=http://localhost:5173 EXPO_PUBLIC_API_URL=http://localhost:8787 npx expo run:ios
+EXPO_PUBLIC_KANJO_SITE_URL=http://localhost:3000 \
+EXPO_PUBLIC_SHARE_ORIGIN=http://localhost:5173 \
+EXPO_PUBLIC_API_URL=http://localhost:8787 \
+npx expo run:ios
 ```
 
-Use the port printed by Vite if it differs from 5173. The share origin lets the local app show a working link and QR. For a second physical device, use web and API origins reachable from both devices. Configure your own wallet identity, app links, provider callbacks and native signing before testing distribution. The Android release requires the matching private keystore. The iOS widget extension needs the app group provisioned for both targets.
+**Testing across phones?** A QR code pointing to `localhost` opens on the scanning device. Use web and API origins reachable from both phones. Set the share origin to the web wallet and the API URL to the backend.
+
+For distribution, configure wallet identity, app links, provider callbacks and native signing. Android releases require the matching private keystore. The iOS widget and app targets must share a provisioned app group.
 
 ## Verify changes
+
+From the repository root, run the workspace checks and export the site.
 
 ```sh
 npm test
@@ -70,4 +109,4 @@ npm run lint
 npm run build -w @kanjo/site
 ```
 
-For a payment check, choose Devnet on two separate wallets and [walk the checkout](/docs/payments). Verify the same receiving account, network and transaction on both sides.
+For an end-to-end check, use two [Devnet wallets](/docs/setup). Create a [request](/docs/payments) in one and pay it from the other. Reopen the payment in **Activity** on both sides. Compare the network, recipient, credited USDC and transaction signature with [the settlement checks](/docs/build#settlement-and-recovery).

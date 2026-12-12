@@ -1,28 +1,45 @@
 ---
 title: Wallet setup and test funds
-description: Browse first, choose the right wallet, then return to your task.
+description: Connect a wallet, recover an existing account or get test USDC and SOL on Devnet.
 ---
-
-<Capture screen="setup" caption="The web wallet picker on Devnet" />
 
 ## Start as a guest
 
-Open **Home** to search, view a watchlist or start a request. Change your display currency, network and appearance in **You**. To receive money, choose **Set up wallet** and confirm the address that will receive it.
+Search for tokens, stocks or funds on **Home**. You can check the watchlist and draft a [request](/docs/payments) before choosing a wallet. In **You**, choose your display currency, network and theme.
+
+<Capture screen="wallet" caption="Home before setup, with Devnet selected." />
 
 ## Choose a wallet
 
-- **Android** opens a compatible phone wallet. Certified Seeker devices can also offer Seed Vault.
-- **iOS** can open Phantom or Solflare. Backpack is available on Mainnet. If the wallet is missing, return to Kanjo for its install option.
-- **Web** offers compatible browser wallets and a phone option. Leave the page open until you finish or cancel.
-- **Sign-in** options depend on the provider. For an existing embedded wallet, use the same sign-in account and compare the restored address with the one you used before. If a method is unavailable, use another wallet you control or return later.
+Select **Set up wallet** on Home. If you started a request, you can also choose a wallet when Kanjo asks where the USDC should go.
 
-Connecting lets Kanjo read the public address. Your wallet can separately ask you to sign in. You approve each payment in its own review. If you cancel, reopen the task and check the wallet and network before continuing.
+- **Android** — Choose a compatible Solana wallet on your phone. Certified Seeker devices can also offer Seed Vault.
+- **iPhone** — Open Phantom or Solflare, or use Backpack on Mainnet. If the wallet app is missing, return to Kanjo for the install option.
+- **Web** — Choose **Browser wallet** or the phone option. Keep the tab open until you finish or cancel.
+
+<Capture screen="setup" caption="Choosing a wallet on the web with Devnet selected" />
+
+Connecting shares your public address. Your wallet may ask you to sign in. Each payment has its own review and approval.
+
+### How do I get back to the same wallet?
+
+Choose **Continue with Google** when available to create or recover a Kanjo wallet. On iPhone, **Continue with Apple** may also be available. For recovery, choose the same provider and account as before. If that option is unavailable, try again later.
+
+To switch wallets, open **You → Wallets**. Copy the active address from **You** and compare it with your previous address. If you cancelled setup, reopen your task and confirm the network. See [wallet access and recovery](/docs/privacy#wallet-access).
 
 ## Get Devnet test funds
 
-1. Choose **Test funds**. On Mainnet, choose **Switch to Devnet** to continue, or **Stay on Mainnet** to leave your network unchanged.
-2. For a checkout test, open Test funds on the **payer’s Devnet wallet** and copy that wallet’s address. Use the USDC option for a direct payment. Choose Solana Devnet at the faucet. Use the SOL option to cover fees or try an available SOL checkout.
-3. Return to Kanjo. **Available** includes funds you already had. **Arrived** means the balance increased after the earlier check. If the network is unavailable, check again before requesting more.
-4. Check the fee and any account setup. Even with enough USDC you may need more SOL. Continue to the task that brought you here.
+For a checkout, fund the **buyer’s wallet**. Keep the seller’s wallet separate.
 
-[Solana network guide](https://solana.com/docs/references/clusters) · [Make a request](/docs/payments) · [Wallet privacy and recovery](/docs/privacy)
+1. Open **Test funds** on Home. On Devnet, you can also use **Add money → Get test funds**. On Mainnet, choose **Switch to Devnet** to continue. **Stay on Mainnet** leaves the network unchanged.
+2. For USDC, choose **Copy address and open Circle**. Select **Solana Devnet** at the faucet and paste the buyer’s address.
+3. For SOL, choose **Copy address and open Solana** and request Devnet SOL for the same address. SOL can cover fees and account setup, or pay a bill where a SOL swap is offered.
+4. Return to Kanjo and choose **Check again**. Once the wallet has enough funds, continue to your original task.
+
+### Why does the balance say “Available”?
+
+**Available** includes funds already in the wallet. **Arrived** means the balance increased since the earlier check. If the balance is unavailable, wait for a fresh reading before requesting more.
+
+If you have enough USDC but can’t continue, check the SOL required for fees and account setup.
+
+[Solana network guide](https://solana.com/docs/references/clusters) · [Make a request](/docs/payments)

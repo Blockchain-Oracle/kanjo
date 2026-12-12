@@ -1,28 +1,55 @@
 ---
 title: How Kanjo works
-description: Trace a request from a local currency through wallet approval to the recipient’s finalized USDC credit.
+description: Follow a one-cent shop charge from the first API call to the USDC credit on Solana.
 ---
 
-<Diagram name="system" />
+To try the flow without signing anything, [open the recorded checkout](/demo). To create a new payment, [run Kanjo locally](/docs/build/local) with two Devnet wallets.
 
 ## Clients and services
 
-Android and iOS use Expo and React Native. The web client uses React and Vite. The clients share domain rules, money calculations and typed API operations. Each platform connects to wallets using its own supported methods.
+The apps ask the wallet for approval. The API records the attempt in PostgreSQL. A background worker reads the finalized transaction from Solana before issuing a receipt.
 
-The API gets market prices and transaction costs, prepares signable messages and persists attempts in PostgreSQL. Workers reconcile transactions, update orders, evaluate alert rules and queue notifications. Client and server select the same network for the entire payment.
+| Where to look | What it owns |
+| --- | --- |
+| `apps/mobile` and `apps/web` | Wallet connections and approval screens in React Native with Expo, and React with Vite |
+| `packages/api-client` | Typed API calls and shared queries for both apps |
+| `packages/domain` | Amounts, currencies, network settings and request states |
+| `apps/api` | Prices, signable transactions, payment records, order updates and alert delivery |
+| `packages/solana` | Recipient credit checks and token display calculations |
+
+The website and this guide live in `apps/site`. They run independently of the wallet.
+
+<Diagram name="system" />
 
 ## One recorded payment
 
+A shop requested **USD 0.01** on Devnet on 12 December 2026. The [locked rate](/docs/build/data#calculate-a-request) set the amount due at **0.010002 USDC**. The buyer chose SOL, so the app fetched a separate Raydium quote.
+
 <Diagram name="payment" />
 
-On 12 December 2026, a buyer paid a Devnet shop charge in SOL. A Raydium swap spent **453,098 lamports**. A separate network fee used 10,400 lamports, with two account deposits of 754,475 lamports each. The receiving wallet gained **10,002 base units of USDC**.
+The buyer's SOL balance fell by **1,972,448 lamports**. Here is how to reconcile that change with the receipt.
 
-[See the receipt and Devnet transaction](/demo) · [Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral)
+| Debit | Lamports |
+| --- | ---: |
+| SOL exchanged for USDC | 453,098 |
+| Network fee | 10,400 |
+| Two account deposits at 754,475 each | 1,508,950 |
+
+The recipient gained **10,002 USDC base units**. [Compare the receipt with the Devnet transaction](/demo).
 
 ## Settlement and recovery
 
-One request can have one unresolved payment attempt. The API checks the signed transaction against the approved message and reconciles the signature with Solana. The verifier checks the network, request reference, mint, receiving account and actual credit. A newly created token account starts with a zero balance for this calculation.
+Follow the request ID through the API. All paths below start with `/v1`.
 
-A repeated callback for the same signature is different from a second transfer. The latter needs review. If the network response is lost after signing, reopen the original attempt. The receipt must match the settled payment.
+1. **Create.** Send `POST /requests` from a session that has verified the receiving wallet. Keep the same `Idempotency-Key` and payload if the response is lost. Reusing the key with changed details for that wallet and network returns `409 different-request`.
+2. **Approve.** `POST /requests/:id/attempts` prepares a transaction. After the payer approves, `POST /attempts/:id/signed` submits the signed transaction for that attempt. Only one attempt can remain unresolved per request.
+3. **Recover.** If the app closes, read `GET /requests/:id`. Check `status`, `submitted` and `receiptId` before offering another payment. While verification is in progress, keep the original attempt open.
+4. **Show the receipt.** Use the returned `receiptId` with `GET /receipts/:id`. If the receipt is missing or inconsistent, show it as unavailable. Never substitute another transaction from Activity.
 
-[Run locally](/docs/build/local) · [Market data and precision](/docs/build/data) · [Activity and refunds](/docs/payments/activity)
+### What counts as paid?
+
+The API checks the signed message and request reference on the selected network. In `packages/solana/src/verify.ts`, `readCredit` compares the recipient's USDC balances before and after the transaction. A newly created account starts at zero.
+
+The payment worker in `apps/api/src/jobs/payments.ts` checks the actual credit against the amount due. Reprocessing the same signature cannot create another sale. A separate transfer against a paid request goes to review. The review worker also records short, excess and late payments.
+
+[Handle exceptions and refunds](/docs/payments/activity) · [Inspect the price calculation](/docs/build/data)

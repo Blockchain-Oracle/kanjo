@@ -1,28 +1,37 @@
 ---
 title: Shop counters and tap
-description: Keep one counter link and open a separate ticket for each customer.
+description: Print one QR code for your counter and match each paid ticket to the right customer.
 ---
 
 ## Set up a counter
 
-In **You → Counters → New counter**, choose **Fixed price** or let the customer enter the amount. Check the currency, network and receiving wallet. Use **Print QR** or share the counter link. Pause the counter when you stop accepting orders.
+1. Open **You → Counters → New counter**. Enter a name customers will recognise.
+2. Choose **Fixed price** for the same amount every time or **Customer** to let the buyer enter the amount.
+3. Check the currency, network and receiving wallet. Select **Create counter**, then **Print QR** or share the link.
+
+Choose **Pause counter** when you stop taking orders. Use **Resume counter** to accept orders at the same link.
 
 ## Take an order
 
-1. Use **Ring up an order** for a specific sale. Check that the order name will make sense to the buyer.
-2. Ask the customer to open the counter and select the right ticket in **Checkout**. A named open order takes priority over the usual counter price.
-3. Wait for Kanjo to verify the payment on the seller's device. Match the ticket and amount. Choose **Hand over → Confirm handover** when you give the order to the customer.
-4. Find the charge in counter history or [Activity](/docs/payments/activity). The counter remains reusable.
+1. Choose **Ring up an order**. Give the ticket a name the buyer will recognise. Other customers can see open orders.
+2. Ask the buyer to open the counter and select their ticket in **Checkout**. While orders are open, customers choose a ticket instead of paying the usual counter price.
+3. Wait for Kanjo to verify the payment on **your device**. Match the ticket and amount before handing over the order.
+4. Choose **Hand over → Confirm handover**. Find the receipt under **Recent charges** or in [Activity](/docs/payments/activity).
 
 ## Tap or scan
 
-| Action | What happens |
-|---|---|
-| **Tap** on a supported Android phone | Presents the current request to a nearby reader. |
-| **Read by tap** on supported Android or iOS devices | Opens the payment for review. The buyer still approves in the wallet. |
-| **Write NFC sticker** on Android | Writes the counter link and checks it by reading the tag back. |
-| **Lock sticker permanently** | Makes the tag read-only. Check the destination first. This cannot be undone. |
+### Present a payment by phone
 
-Use the link or QR if a phone cannot read a tag. Physical NFC testing is still open for this build.
+On a supported Android phone, enable **You → Tap to pay**. Open a live request and choose **Tap**. Keep the screen open and hold the backs of the phones together.
+
+On a supported Android phone or iPhone, the buyer chooses **Read by tap** to open the payment. They still review and approve it in their wallet.
+
+### Write a counter sticker
+
+On Android, choose **Write NFC sticker** and hold a blank NFC sticker near the phone until Kanjo reads the link back. Open the link and check the counter before placing it.
+
+**Lock sticker permanently** makes the sticker read-only. This cannot be undone.
+
+If tap is unavailable, share the link or display the QR code. Physical NFC testing is still open for this build.
 
 [See the shop receipt](/demo) · [Review a payment](/docs/payments)

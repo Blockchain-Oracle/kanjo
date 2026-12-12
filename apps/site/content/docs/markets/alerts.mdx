@@ -1,29 +1,44 @@
 ---
 title: Alerts and widgets
-description: Track a market change, a wallet balance or an unpaid request without losing the network and timestamp.
+description: Get a price alert, follow loan health or keep a wallet balance on your Home Screen.
 ---
 
 ## Set an alert
 
-1. Open **Alerts** from **You** or choose **Set alert** on a token. Check which wallet is active.
-2. Select a price, liquidity or the top ten holders’ share. Confirm the market and the direction of the change.
-3. Enter the threshold. Choose **Once** or **Repeat**. Review the rule and allow device notifications if you want them.
-4. Open the event to compare the reading with the threshold and its timestamp. Where available, **Review swap** opens a Mainnet sell ticket. Enter a valid amount to get a fresh quote. An alert never signs a trade.
+1. Open a token or stock and choose **Set alert**. You can also open **You → Alerts → New alert** and search by name, ticker or mint.
+2. Sign in with the wallet that should receive the alert. Check the market and latest reading. Alerts use Mainnet data.
+3. Choose the price, pool liquidity or the top ten holders’ share where available. Select **Rises above** or **Falls below** and enter the threshold in the unit shown.
+4. Choose **Once** or **Repeat**, then **Save alert**. Allow device notifications if you want push alerts.
 
-For loan health, start from a position in **Stock loans**. Choose a buffer above liquidation. Open **Check loan** on the resulting event to review the position.
+For a loan, open your position in **Stock loans** and choose **Set loan alert**. Select a buffer above liquidation. The threshold moves with the liquidation price.
 
-Pause, change or remove an existing rule in Alerts. A repeated rule needs a new crossing. Check event history in the app if delivery is delayed. Payment notifications and the weekly summary have separate preferences.
+### Why didn’t I get another alert?
+
+**Once** turns off after the first crossing. **Repeat** needs the value to return across the threshold before it can trigger again.
+
+Open **You → Alerts** with the same wallet. Under **Your rules**, you can edit, pause, resume or remove a rule. Check the event history if delivery is delayed. Payment notifications and the weekly summary have separate preferences.
+
+### What happens when I open an alert?
+
+Compare the reading and time of the crossing with the threshold on the chart. **Check loan** opens the position. When available, **Review swap** opens a Mainnet sell ticket. Enter an amount to get a fresh quote. An alert never signs a trade.
 
 ## Read a widget
 
-Choose the active wallet in **You → Wallets** and check the network. On Android, open **Home screen widget** to add it directly or use the launcher widget picker. On iOS, open **Widgets and Live Activity** to preview it, then use the system widget picker. Android offers small and wide layouts. iOS offers small, medium and Lock Screen layouts.
+Choose a wallet in **You → Wallets** and check the network.
 
-- **Portfolio** shows value and available performance. Check the saved time and any partial coverage notice. Tap to reopen Kanjo and refresh.
-- **Watch a price** keeps a token or stock visible. Choose **Pin price to widget** on the asset. Opening the widget returns to that asset.
-- **Hide balances** conceals the portfolio amount. Review your actual Home and Lock Screens before leaving a shared device unattended.
+- **Android** — Open **You → Home screen widget** and choose **Add small widget** or **Add wide widget**. You can also use the launcher’s widget picker.
+- **iPhone** — Preview the layouts in **You → Widgets and Live Activity**. Add a small, medium or Lock Screen widget from the system picker.
+
+**Portfolio** shows the wallet value and available performance. Check the saved time and any partial coverage notice. Tap to reopen Kanjo and refresh. Use **Hide balances** to conceal the amount, then check your Home and Lock Screens.
+
+**Watch a price** shows a token or stock. Open the asset and choose **Pin price to widget**. On Android, select **Add pinned price**. Tap the widget to return to that asset.
 
 ## Track a request
 
-On supported iPhones, **Track on Lock Screen** is an opt-in action on your own waiting request. Open the app for the current payment status and receipt. Physical push delivery and Live Activity updates still need device verification.
+On supported iPhones, open your own waiting request and choose **Track on Lock Screen**. Return to the app for the current payment status and [receipt](/docs/payments/activity).
 
-[Check Activity](/docs/payments/activity) · [Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral)
+If tracking is unavailable, check **Live Activities** in Kanjo’s widget settings and in iOS Settings. **Show amounts on Lock Screen** applies to widgets and Live Activities.
+
+Push delivery and Live Activity updates still need verification on physical devices.
+
+[Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral)

@@ -1,24 +1,43 @@
 ---
 title: Explore markets
-description: Compare a token’s broader market price with conditions in a specific Solana pool.
+description: Find a token, stock or fund, check its price and preview a swap.
 ---
-
-<Capture screen="research" caption="Seeker price history, alerts and trading actions" />
 
 ## Search and compare
 
-Use **Explore** or the search on Home. Start with a name or ticker. After two characters Kanjo can look up additional coins, pools and tokenized securities. Clear the search field in Explore to browse **Crypto**, **Stocks** or **Funds** separately. Compare the network and mint before choosing between similar names.
+Search on **Home** or in **Explore**. Enter a name or ticker. After two characters, Kanjo looks for additional coins, pools and tokenized securities. If two results look alike, compare the network and mint address.
+
+Clear the search to browse **Crypto**, **Stocks** or **Funds**. Open an asset to see its price, inspect the chart or [set an alert](/docs/markets/alerts).
+
+<Capture screen="research" caption="Seeker’s price chart, alert and trading controls" />
 
 ## Read the chart
 
-Select the time range and inspect a point for its price and time. A global coin price can differ from a pool's closing price. For stablecoins, inspect the decimals and the quoted currency. A displayed USD price can move away from one dollar.
+Choose a time range and inspect a point for its price and time. A coin’s global price can differ from the closing price in one liquidity pool.
 
-<Capture screen="verify" caption="USDC with its current market price and chart in the development build" />
+For stablecoins, check the currency and decimal places. Even a small difference from one dollar can change how much USDC you need.
+
+<Capture screen="verify" caption="USDC with its market price and chart in the development build" />
+
+## Preview a swap
+
+1. On a supported Solana asset, choose **Buy**, **Sell** or **Swap**. For a swap, choose the second asset. Tap either symbol to change it or use the arrow to reverse the pair.
+2. Enter a spend amount in **You pay**, or enter a target in **You receive**. The label changes to **Receive at least** and Kanjo calculates the amount you’d need to pay.
+3. Check the USD estimate under each amount. Open **Quote details** for the minimum received, slippage limit, price impact and route.
+4. Review the network fee and any account setup before approving. Choose **Refresh quote** if the price expires.
+
+You can preview an amount as a guest. Trading uses real funds on Mainnet. If you already approved, choose **Check status** before starting another trade. Mainnet trade testing so far used unsigned simulations.
+
+<Capture screen="swap" caption="USD estimates under both sides of a USDC to NVDAx quote." />
+
+### Why are the two USD values different?
+
+Each estimate uses that token’s own market price. The swap quote reflects the available route. If a recent price is missing, you may see **USD unavailable**. Only a current quote can be used to review the trade.
 
 ## Inspect the token
 
-For additional checks, open **Explore → Crypto → Token check** and choose the token. Check **Trades**, **Holders** and **News** where available. Compare concentration and holder changes alongside volume. Look for mint and freeze permissions in the token checks. Missing coverage means Kanjo could not establish the reading.
+For more detail, clear the search and open **Explore → Crypto → Token check**. Choose a token to see **Trades**, **Holders** and **News** where available. Check trading volume, changes in holder concentration and whether the issuer can mint more tokens or freeze accounts.
 
-Use **Set alert** to track a change. Choose **Buy**, **Sell** or **Swap** on a supported Solana asset. A guest can check an amount before connecting. Trading requires Mainnet. Check the actual route and the latest quote, including costs. If the quote expires, refresh it before deciding. Mainnet trade checks so far used unsigned simulations.
+A missing reading means Kanjo couldn’t verify it.
 
-[Compare stock tokens](/docs/markets/stocks) · [Set alerts](/docs/markets/alerts) · [Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral) · [GeckoTerminal](https://www.geckoterminal.com/?utm_source=kanjo&utm_medium=referral)
+[Trade stock tokens](/docs/markets/stocks) · [Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral) · [GeckoTerminal](https://www.geckoterminal.com/?utm_source=kanjo&utm_medium=referral)

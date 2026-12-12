@@ -1,22 +1,37 @@
 ---
 title: Send, receive and cash out
-description: Tell a direct wallet transfer apart from a card purchase, a checkout and a payout.
+description: Transfer USDC between wallets, top up by card or follow a payout.
 ---
 
 ## Send or receive USDC
 
-**Receive** shows a wallet address and QR for the selected network. Check the address in full before sharing. To specify an amount in a local currency, make a [request](/docs/payments).
+**To receive**, choose **Add money → Receive from a wallet or exchange**. Check the network and full address before sharing the address or QR code. To ask for a specific amount in your currency, [create a request](/docs/payments).
 
-For a transfer without a bill, use **Send**. Paste an address or check a saved recipient. Enter USDC and open **Review send**. Confirm the destination, network, network fee and any account setup. Direct sends require the sender to cover these costs.
+**To send** without a bill, open **Send**.
+
+1. Paste the address, choose **Scan QR** or select a saved or recent recipient. Check the full destination address.
+2. Enter the USDC amount and choose **Review send**.
+3. Confirm the network, recipient, amount, network fee and any account setup before approving. The sender covers these costs.
+
+Use **Save recipient** to keep a name and address on this device or browser.
 
 ## Add money by card
 
-In **Add money**, choose **Card** or the card option for your device. This opens **Card top-up**. During checkout use **Add money by card** when available. Check the provider, country, payment method, quoted amount and destination before continuing. MoonPay test funds and Coinbase Mainnet sessions serve different networks.
+Choose **Add money** and open the card option. During checkout, choose **Add money by card** where available.
 
-After returning, check that the funds reached your wallet. Reopen the bill and approve the payment separately. Completing a top-up alone leaves the shop unpaid.
+- **Mainnet** — Coinbase requires a Coinbase account. Check the country, payment method, quoted amount and destination wallet before continuing.
+- **Devnet** — MoonPay uses test cards for test SOL. These tokens have no cash value. For test USDC, use [Test funds](/docs/setup#get-devnet-test-funds).
+
+After returning, open **Card top-up → Recent top-ups** and check that the funds reached your wallet. If you started at checkout, reopen the bill and approve the payment separately. The shop is still waiting after a top-up.
 
 ## Cash out
 
-Use **Cash out** to check available countries, payout methods and estimates. On Mainnet, Coinbase can request a separate USDC deposit. Review the deposit address and amount before signing. The deposit uses a direct transfer with its own costs. A confirmed deposit and a provider's completed payout are separate events. If the payout is pending, check its existing status before opening a new one.
+1. Open **Cash out** and check the supported countries, payout methods and estimate.
+2. On Mainnet, Coinbase may ask for a USDC deposit. Confirm the deposit address, amount and transfer costs before signing.
+3. Open **Recent cash-outs** to check the provider’s payout status. A deposit can be confirmed while the payout is still pending. Follow the existing order before starting another.
 
-MoonPay test sales on Devnet do not pay out real money. The development build has exercised provider setup and quotes. Completed card purchases and bank payouts still need verification. The **Kanjo debit card** is a future feature and cannot be ordered.
+Devnet sales through MoonPay are tests with no real payout.
+
+### What’s available in this build?
+
+Provider setup and quotes have been tested. Completed card purchases and bank payouts still need verification. The **Kanjo debit card** is planned and cannot be ordered yet.

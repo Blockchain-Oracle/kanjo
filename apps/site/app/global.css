@@ -172,3 +172,70 @@ button:focus-visible {
     aspect-ratio: 390/844;
   }
 }
+html {
+  scroll-padding-top: 88px;
+}
+button,
+summary {
+  cursor: pointer;
+}
+summary:focus-visible {
+  outline: 2px solid var(--kj-accent);
+  outline-offset: 2px;
+}
+.kj-skip {
+  position: fixed;
+  z-index: 90;
+  inset: 8px auto auto 8px;
+  padding: 12px 20px;
+  border-radius: 12px;
+  background: var(--kj-fg);
+  color: var(--kj-page);
+  transform: translateY(-150%);
+}
+.kj-skip:focus {
+  transform: none;
+}
+.kj-menu {
+  display: none;
+}
+.kj-menu button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+}
+.kj-menu dialog {
+  margin: 0;
+  max-height: 100dvh;
+  max-width: 100%;
+  width: min(100%, 380px);
+  background: var(--kj-raised);
+  color: var(--kj-fg);
+  border-radius: 0 0 20px;
+  overscroll-behavior: contain;
+}
+.kj-menu dialog::backdrop {
+  background-color: #130b0266;
+}
+.kj-menu dialog > div {
+  padding: 10px 24px 28px;
+}
+.kj-menu dialog button {
+  margin-left: auto;
+}
+.kj-menu a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+html:has(.kj-menu dialog[open]) {
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}

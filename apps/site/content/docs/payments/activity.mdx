@@ -1,24 +1,40 @@
 ---
 title: Activity and refunds
-description: Find the correct receipt, review unexpected credits and export the selected wallet’s activity.
+description: Find a receipt, check a second transfer or return an extra payment.
 ---
-
-<Capture screen="receipt" phone caption="A verified Devnet charge with network fee and account setup shown separately" />
 
 ## Reopen a payment
 
-Check **You → Wallets** and **You → Network** first. Open **Activity** and verify the wallet if prompted. Search or filter the list and open the matching entry. Check the receiving address and transaction link. If the receipt is unavailable, check the same transaction again.
+1. Check **You → Wallets** and **You → Network**. A wallet can have the same address on Mainnet and Devnet, but each network has its own history.
+2. Open **Activity** and verify the wallet if prompted. Search or filter by the payment you remember.
+3. Open the entry and compare the receiving address, amount and transaction link. If the receipt is unavailable, retry that same entry.
 
-| What you see | What to do |
-|---|---|
-| Waiting for approval | Return to the wallet. Cancel if you no longer want to proceed. |
-| Checking a transfer | Reopen the payment after reconnecting. Wait for the signed attempt to resolve. |
-| A short credit | Compare the actual amount received with the remaining bill. Check any later credits before collecting the rest. |
-| An extra or duplicate credit | Review each signature. The receiving wallet can keep the credit or review a return. |
-| **Review refund** | Verify the original payer, amount and fees. Approve the separate return in the receiving wallet and check its final status. |
+<Capture screen="receipt" phone caption="A Devnet receipt shows the amount credited, network fee and account setup separately." />
+
+### Why is my payment still pending?
+
+- **Waiting for approval** — Return to your wallet to approve or cancel.
+- **Verifying the transfer** — Reconnect and reopen the payment in Activity. Let the signed attempt finish before sending again.
+
+## Check an unexpected amount
+
+In the receiving wallet, open the payment. Choose **Check for another transfer** or open its transfer history, then choose **Check now**. Compare each transaction signature with the requested amount.
+
+- **Too little arrived** — Check any later transfers before asking for the remaining amount. A partial payment leaves the bill unsettled.
+- **Too much arrived** — Check whether the payer sent more than requested or paid twice. The receiving wallet can keep the extra credit or review a return.
+
+### How do I return an extra payment?
+
+1. Choose **Review refund** for the matching transfer. If you already started, use **Resume refund**.
+2. Verify the original payer, refund amount and fees. Approve the separate return in the receiving wallet.
+3. Check the result with **View refund receipt** or **View refund in Explorer**.
 
 ## Export or share
 
-Check **Last 7 days** for a payment summary. Mainnet also has a **Swaps** view. Historical values are estimates from available price history. **You → Export activity** produces a CSV. Check the wallet, date range and network before sharing a receipt or file.
+For one payment, open the receipt and choose **Share receipt** or **Copy receipt link**. Check [what the link reveals](/docs/privacy) before sharing.
 
-[Privacy and sharing](/docs/privacy) · [Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral)
+For a summary, open **Last 7 days**. On Mainnet, use **Swaps** to find trades. Historical values are estimates and can be blank when price history is unavailable.
+
+For a file, choose **You → Export activity**. Confirm the wallet, network and date range, then export the CSV. It includes full addresses and transaction signatures.
+
+[Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral)

@@ -1,3 +1,4 @@
+import { Icon } from './icon';
 import Image from 'next/image';
 import { priceCredit } from '@/lib/shared';
 
@@ -17,19 +18,26 @@ export function Capture({ screen, caption, phone = false }: { screen: keyof type
   const width = phone ? 390 : 1920;
   const path = '/screens/' + screen + '-' + width + '.webp';
   return (
-    <figure className="kj-proof">
-      <div className={phone ? 'kj-phones' : ''}>
-        <a href={path} aria-label={'Enlarge ' + screens[screen]} className="kj-shot" target="_blank" rel="noreferrer">
-          <picture>
-            {!phone && <source media="(max-width: 620px)" srcSet={'/screens/' + screen + '-390.webp'} />}
-            <Image alt={screens[screen]} src={path} width={width} height={phone ? 844 : 1080} unoptimized />
-          </picture>
-        </a>
-      </div>
-      <figcaption>
-        {caption} · <a href={priceCredit}>Price data by CoinGecko</a>
-      </figcaption>
-    </figure>
+    <details className="guide-image">
+      <summary>
+        <Icon name="phone" />
+        View screen<span>{screens[screen]}</span>
+        <Icon name="down" size={16} />
+      </summary>
+      <figure className="kj-proof">
+        <div className={phone ? 'kj-phones' : ''}>
+          <a href={path} aria-label={'Enlarge ' + screens[screen]} className="kj-shot" target="_blank" rel="noreferrer">
+            <picture>
+              {!phone && <source media="(max-width: 620px)" srcSet={'/screens/' + screen + '-390.webp'} />}
+              <Image alt={screens[screen]} src={path} width={width} height={phone ? 844 : 1080} unoptimized />
+            </picture>
+          </a>
+        </div>
+        <figcaption>
+          {caption} · <a href={priceCredit}>Price data by CoinGecko</a>
+        </figcaption>
+      </figure>
+    </details>
   );
 }
 

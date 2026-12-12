@@ -6,6 +6,8 @@ Run `npm ci` at the repository root, then `npm run dev -w @kanjo/site`. Open [th
 
 Set `NEXT_PUBLIC_KANJO_APP_URL` at build time to point the landing page and guide at a matching wallet preview. For Docker previews, pass `--build-arg NEXT_PUBLIC_KANJO_APP_URL=http://127.0.0.1:49317`. The public build defaults to the deployed wallet and shows its QR code. A local preview omits the public QR code.
 
+The wallet help center lives at [/docs](content/docs/index.mdx). The developer reader opens at [/docs/build](content/docs/build/index.mdx). Both use the same static search index. **You → Data and help → Help center** in the wallet links back to the guide. Set `VITE_KANJO_SITE_URL` for the web client and `EXPO_PUBLIC_KANJO_SITE_URL` for mobile to your site origin during development. Use a phone-reachable address or Android USB port forwarding for device tests.
+
 ## Build and check
 
 ```sh
@@ -16,8 +18,8 @@ docker build -t kanjo-site:local -f apps/site/Dockerfile .
 docker run --rm -p 127.0.0.1:8080:8080 kanjo-site:local
 ```
 
-Nginx serves the exported `out/` directory. Check `/`, `/demo`, `/docs`, `/docs/payments/shop`, `/api/search`, `/llms.txt`, `/llms-full.txt` and `/llms.mdx/docs.md`. Search for “counters” and open the shop page. A missing path should serve the branded 404.
+Nginx serves the exported `out/` directory. Check `/`, `/demo`, `/docs`, `/docs/payments/shop`, `/api/search`, `/llms.txt`, `/llms-full.txt` and `/llms.mdx/docs.md`. Try the gallery with the arrow keys. Follow the feature links and verify keyboard dismissal of Get Kanjo. From Help, search for “counters”, “swap”, “borrow” and “alerts”. Enter should take you directly to the right heading. A missing path should serve the branded 404.
 
 ## Keeping the guide current
 
-Edit MDX in `content/docs` and order links in the matching `meta.json`. For product screens, include both the 390 and 1920 versions in `public/screens` and register accurate alt text in `components/guide.tsx`. The [diagram sources](../../.github/diagrams) serve both the guide and the root README. Check named actions against the app, including sign-in and network prerequisites. Only link a public artifact once it has been published and tested.
+Edit MDX in `content/docs` and order links in the matching `meta.json`. Update the groups in `lib/guide.ts` for new topics. The build checks all articles have navigation. For product screens, include both the 390 and 1920 versions in `public/screens` and register accurate alt text in `components/guide.tsx`. The [diagram sources](../../.github/diagrams) serve both the guide and the root README. Check named actions against the app, including sign-in and network prerequisites. Only link a public artifact once it has been published and tested.

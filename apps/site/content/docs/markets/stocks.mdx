@@ -1,36 +1,50 @@
 ---
 title: Stocks, baskets and loans
-description: Buy and sell stock tokens, choose basket weights and review the terms of a loan.
+description: Trade a stock token, combine up to five xStocks or check how much USDC you can borrow.
 ---
-
-<Capture screen="issuer" caption="Tesla on Solana with its chart, price alert and trading actions" />
 
 ## Trade a stock token
 
-Choose a company in **Explore → Stocks**. Each company has one result. Check the symbol and issuer under its name. To use a particular token, search for its exact ticker or Solana mint, or open it from your holdings. Check its price chart or tap **Set alert** to track a price change.
+1. Choose a company in **Explore → Stocks**. Check the token symbol and issuer under the company name.
+2. Choose **Buy**, **Sell** or **Swap**. Tap either symbol to change the asset. The arrow reverses the pair.
+3. Enter what you want to pay or the minimum you want to receive. Check both USD estimates, the minimum received, network fee and any account rent before approving on Mainnet.
 
-Select **Buy** or **Sell**. Enter how much you want to pay or the minimum you want to receive. The arrow reverses the pair and requests a new quote. **Max** uses the available balance for the trade. Mainnet uses real funds. Check the token, minimum received, network fee and any account rent before approving.
+<Capture screen="issuer" caption="Tesla’s stock token on Solana. Choose Set alert to track the price." />
 
-<Capture screen="swap" caption="A USDC to NVDAx quote with both USD estimates. This example was captured before signing." />
+### Which token am I buying?
 
-Choose **Swap** beside **Sell** and search for an asset. Tap either symbol on the trade screen to change the pair. The USD figures beneath the amounts use each token’s own market price. The quote shows the exchange rate and the minimum received. Each change to the amount or pair requires a fresh quote.
+Search groups tokens by company. The list can show an average across tokens. To open a particular issuer’s token, search for the exact ticker or Solana mint, or open it from your holdings.
 
-Tap the available balance to see its value in your preferred currency. Select **25%**, **50%**, **75%** or **Max** to fill the pay amount. For SOL, Kanjo sets aside an allowance for network fees and account rent. A market value on its own cannot be used to approve a trade.
+### How much USDC would I need?
+
+For example, select USDC under **You pay** and NVDAx under **You receive**. Type the number of NVDAx you want to receive. Kanjo calculates the USDC needed for that minimum. To set a spending limit instead, type your USDC amount in **You pay**.
+
+<Capture screen="swap" caption="A USDC to NVDAx quote before signing. Each amount has its own estimated USD value." />
+
+Tap the available balance to see its value in your preferred currency. **25%**, **50%**, **75%** and **Max** fill the pay amount. For SOL, Kanjo sets aside an allowance for fees and account rent.
+
+Each change to the pair or amount needs a [fresh swap quote](/docs/markets#preview-a-swap). A USD estimate alone can’t authorize a trade.
 
 ## Set basket weights
 
-<Capture screen="baskets" caption="Choosing individual xStocks for a basket" />
+1. Clear the search in **Explore → Stocks**. Choose **Build a basket** and select up to five different xStocks.
+2. Choose **Set weights** and enter whole percentages that total 100.
+3. Select **Preview basket** to check the hypothetical return. To save privately, connect a Mainnet wallet and choose **Save basket**.
 
-Clear the search field under **Explore → Stocks**. Choose **Build a basket** and select up to five different xStocks. Under **Set weights**, use whole percentages adding up to 100. Review the hypothetical return, then save privately or share a link. Anyone with the link can see the basket name, tokens and weights. Revoke it to stop later access through that link.
+<Capture screen="baskets" caption="Selecting the xStocks to include in a basket" />
 
-Use **Trade basket** to review a purchase, a sale or a rebalance. A sale can include eligible tokens bought elsewhere. Check units and the selected percentage. Some orders require several transactions. If execution stops, check which trades finalized before reviewing the remainder.
+**To share**, choose **Create link** under **Share basket**. Anyone with the link can see the name, stocks and weights. **Stop sharing** revokes the link.
+
+**To buy, sell or rebalance**, find **Trade basket**. Check the units and percentage. A sale can include eligible tokens bought elsewhere. If an order stops partway through, check which trades finished, then choose **Review unfilled stocks** when available.
 
 ## Read loan terms
 
-Clear the search field and open **Explore → Stocks → Borrow USDC**. Choose a supported stock token. **Borrow USDC** shows collateral, variable rates, minimum debt, the liquidation threshold and penalty. Review the resulting position before deciding whether to continue.
+Clear the search in **Explore → Stocks** and choose **Borrow USDC**. Select a supported stock token. You can read the terms on Devnet. Borrowing locks stock tokens on Mainnet and sends USDC to your wallet.
 
-An existing position can offer **Borrow more**, **Repay loan**, **Add collateral** or **Withdraw collateral**. Check how each action changes the displayed loan health. A loan alert can arrive after conditions change. The position remains open until its on-chain state changes.
+- **Before borrowing** — Check the collateral, variable rate, minimum debt, liquidation threshold and penalty. Review the resulting position.
+- **For an open loan** — Choose **Borrow more**, **Repay loan**, **Add collateral** or **Withdraw collateral** where available. Check how the action changes loan health.
+- **To track a position** — Choose [Set loan alert](/docs/markets/alerts#set-an-alert). Alerts can arrive after conditions change. Check the current position for the on-chain result.
 
-The current Mainnet checks for basket orders and loans used unsigned simulations. No funds moved during those checks.
+Mainnet basket and loan checks so far used unsigned simulations. No funds moved during those checks.
 
-[Alerts and widgets](/docs/markets/alerts) · [Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral)
+[Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral)

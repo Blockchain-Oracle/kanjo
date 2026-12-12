@@ -1,22 +1,27 @@
 ---
 title: Installation and access
-description: Choose a client and check which version and network you are using.
+description: Open Kanjo on a phone or computer and find the build you need for a test payment.
 ---
 
-<OpenWebApp />. Choose **Devnet** to practise with test funds. You can explore before connecting a wallet.
+<OpenWebApp />. You can browse prices and search for an asset before connecting a wallet.
 
 ## Which build has these screens?
 
-The guide describes the release in development. The public build currently covers wallet setup and Test funds. Later features in this guide need a matching [local API and client](/docs/build/local).
+The public web app covers wallet setup and Test funds. The payment and trading screens in these guides use the [development app and its matching API](/docs/build/local). If you’re missing a button, check which build you opened first.
 
-| Platform | Access |
-|---|---|
-| Android | Native app, package `xyz.kanjo.app`. The signed APK is undergoing release checks. There is no public download here yet. |
-| iOS | Native app in development. Use the web version while distribution is pending. |
-| Mobile and desktop web | Use a browser and open a wallet when you reach a step that needs approval. |
+- **Android** — Use the web app in your browser. The native app (`xyz.kanjo.app`) is undergoing release checks. A public APK download is still pending.
+- **iPhone** — Open Kanjo in Safari while native app distribution is pending.
+- **Desktop** — Open Kanjo in a browser. You can connect a compatible browser wallet or use your phone.
 
 ## Try the checkout
 
-Use two separate Devnet wallets. On the first, open **Request** or **Charge**. On the second, open the resulting link or scan its QR code. A single device can display a saved QR image through the photo picker. Verify the paying wallet is different from the receiving wallet.
+To see both sides without setting anything up, [follow a recorded Devnet checkout](/demo).
 
-[Set up a wallet and get test funds](/docs/setup) · [See a recorded checkout](/demo)
+To run your own, open the development build with two different wallets. Devnet tokens have no cash value.
+
+1. **Buyer** — Choose **You → Network → Solana Devnet** and [get test USDC and SOL](/docs/setup#get-devnet-test-funds).
+2. **Seller** — On Devnet, choose **Request** or **Charge**. Confirm the receiving wallet, then share the link or show the QR code.
+3. **Buyer** — Open the link or scan the QR code. On one device, save the QR image and select it from your photos after switching wallets. Check the two addresses are different before approving.
+4. **Both** — Reopen the payment in **Activity** and compare the amount and transaction link on your receipts.
+
+[Walk through a payment](/docs/payments)

@@ -1,31 +1,40 @@
 ---
 title: Request and pay
-description: Make a USDC bill, review the cost in the paying wallet and check the same receipt on both sides.
+description: Set a price in your currency, collect USDC and check the receipt from either wallet.
 ---
-
-<Capture screen="request" caption="Drafting a request before choosing a receiving wallet" />
 
 ## Request money
 
-Choose **Request** for a personal payment or **Charge** for a sale. Select USD, EUR, GBP, CAD, AUD, MYR, NGN or PHP. Enter an amount and a short note that you are comfortable sharing. Check **Receiving wallet** and the network before creating the bill.
+1. On **Home**, choose **Request** for a personal payment or **Charge** for a sale.
+2. Enter the amount in USD, EUR, GBP, CAD, AUD, MYR, NGN or PHP. Anyone with the link can read the note.
+3. Check the network and full address on **Receiving wallet**. Choose **Use another wallet** if the USDC should go elsewhere.
+4. Create the bill. Choose **Share link** or **Copy link**, or show the buyer the QR code.
 
-Kanjo uses the CoinGecko price of one USDC in that currency, rounds the amount up to the next whole millionth of a USDC when necessary and locks it for 15 minutes. Changing your display currency later leaves the bill unchanged.
+<Capture screen="request" caption="You can enter the amount and see a USDC estimate before selecting a wallet." />
 
-Use **Share link** or show the QR. Reuse a template for a future request. If the price lock expires, choose **New request at today’s rate** and share the new link. You can cancel an open request when there is no unresolved payment.
+### How long is the price fixed?
+
+The USDC amount stays fixed for **15 minutes** after you create the bill. Kanjo uses CoinGecko’s price for one USDC in the selected currency and rounds up to six decimal places when needed. Changing your display currency leaves the bill unchanged.
+
+- **Expired** — Choose **New request at today’s rate** or **New charge at today’s rate**. Check the new amount and share the new link.
+- **Wrong details** — Choose **Cancel request** or **Cancel charge**, then **Confirm cancellation**. If a payment is in progress, wait for its result first.
+- **Repeat customer** — Open **Recent requests** or **Recent charges** and choose **Use as template**. Check the note, current price and destination before creating a new bill.
 
 ## Pay a bill
 
-1. Open the link, or use **Scan** with a camera, a saved image or a pasted code. Check that the result is the bill you expected.
-2. Check the network, receiving address, USDC amount and time left. Choose direct USDC or an available route from another holding.
-3. Check the maximum spend, network fee and account deposits. Request a fresh quote if the route expires. The bill can still be valid even when the swap price has expired.
-4. Approve in your wallet. If Kanjo is still checking the payment, reopen it in Activity before considering another attempt.
+1. Open the link or choose **Scan**. Use your camera, select a saved QR image or paste the code.
+2. Check the recipient, network, amount and remaining time. Use a different wallet from the one receiving the payment.
+3. Pay with USDC or choose an available token to swap. Check the maximum spend, network fee and any account deposits.
+4. Approve in your wallet. Wait for Kanjo to verify what the recipient received. Both parties can reopen the receipt in **Activity**.
 
-<Capture screen="receipt" caption="The finalized shop payment on Devnet" />
+If the swap quote expires while the bill is still open, get a fresh quote. If you already approved, [check the payment in Activity](/docs/payments/activity) before trying again.
+
+<Capture screen="receipt" caption="The seller received the requested USDC after the buyer paid in SOL on Devnet." />
 
 ## Where the costs go
 
-On Devnet, an available SOL swap uses Raydium. Mainnet token routes use Jupiter when a quote and transaction check succeed. The shop receives the bill amount in USDC. The payer covers the review total unless the screen shows fee cover.
+A supported SOL payment on Devnet uses Raydium. Mainnet swaps use Jupiter when a route is available and the transaction passes its checks. The recipient gets USDC either way.
 
-Eligible direct USDC requests and shop charges may get network fees and account setup covered through Kora. Eligibility depends on the wallet's SOL, Seeker eligibility, network budget and daily usage. The per-wallet cap is 20 uses per network per UTC day. Check the current review before signing.
+The buyer covers the costs unless the review shows fee cover. Kora may cover network fees and account setup for direct USDC requests and shop charges. Eligibility depends on the wallet’s SOL balance, Seeker status, network budget and daily usage. Each wallet can use fee cover up to 20 times per network per UTC day.
 
-[Follow a real checkout](/demo) · [Resolve a partial or second payment](/docs/payments/activity) · [Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral)
+[Follow a real checkout](/demo) · [Set up a shop counter](/docs/payments/shop) · [Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral)

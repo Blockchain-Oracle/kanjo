@@ -1,5 +1,5 @@
 import { llms, loader } from 'fumadocs-core/source';
-import { docsRoute } from './shared';
+import { appUrl, docsRoute } from './shared';
 import { defineDocs } from 'fumadocs-mdx/macro';
 import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
 
@@ -20,10 +20,21 @@ export const source = loader({
   plugins: [],
 });
 
+// Export links and captions in place of JSX for readers of the plain Markdown files.
+function guideMarkdown(text: string) {
+  return text
+    .replaceAll('<OpenWebApp />', '[Open Kanjo on the web](' + appUrl + ')')
+    .replace(
+      /<Capture screen="([\w-]+)"( phone)? caption="([^"]+)" \/>/g,
+      (_, screen, phone, caption) => '[' + caption + '](/screens/' + screen + (phone ? '-390' : '-1920') + '.webp)',
+    )
+    .replace(/<Diagram name="(payment|system)" \/>/g, '[View the $1 diagram](/diagrams/$1-light.png)');
+}
+
 export const docsLlms = llms(source, {
   renderPage: async (page) => `# ${page.data.title} (${page.url})
 
-${await page.data.getText('processed')}`,
+${guideMarkdown(await page.data.getText('processed'))}`,
   // link to the files under `/llms.mdx`
   renderUrl: (item) => (/^\/.*\.(md|txt)$/.test(item.url) ? `/llms.mdx${item.url}` : item.url),
 });

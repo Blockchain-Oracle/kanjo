@@ -1,74 +1,92 @@
 'use client';
-import Image from 'next/image';
+
 import Link from 'next/link';
-import { useState } from 'react';
-import { priceCredit } from '@/lib/shared';
-const items = [
+import { useEffect, useRef, useState } from 'react';
+import { Icon } from './icon';
+import { WalletScreen } from './wallet-gallery';
+
+const stories = [
   {
-    label: 'Wallet',
-    image: 'wallet',
-    alt: 'Devnet guest wallet with search, test funds and a market watchlist',
-    title: 'Start with a look around',
-    body: 'Search for an asset or start a request before choosing a wallet. Switch to Devnet to practise with test funds.',
-    to: '/docs/setup',
+    label: 'Payments',
+    title: 'Ask in your currency. Get paid in USDC.',
+    body: 'Enter an amount and share a link or QR code. Your customer can pay with a supported token. You both get a receipt.',
+    action: 'See a Devnet checkout',
+    href: '/demo',
+    screen: 'receipt',
   },
   {
-    label: 'Checkout',
-    image: 'receipt',
-    alt: 'A finalized Devnet shop receipt with the SOL swapped and USDC received',
-    title: 'See what reached the shop',
-    body: 'Check the receiving wallet, the fee and any account setup before paying. Both parties can open the same verified receipt.',
-    to: '/demo',
-  },
-  {
-    label: 'Markets',
-    image: 'swap',
-    alt: 'USDC to NVDAx with both dollar values and the minimum received',
-    title: 'See both sides of a swap',
-    body: 'Enter what you want to spend or receive. Compare both dollar values and check the minimum you’ll receive before you sign.',
-    to: '/docs/markets',
+    label: 'Swaps',
+    title: 'Know what you’ll receive.',
+    body: 'Enter either amount to see the other side of the swap. Compare the dollar values and check the minimum you’ll receive before you approve.',
+    action: 'Preview a swap',
+    href: '/docs/markets#preview-a-swap',
+    screen: 'swap',
   },
   {
     label: 'Stocks',
-    image: 'issuer',
-    alt: 'Tesla token price chart, alerts and Buy, Sell and Swap',
-    title: 'Trade tokenized stocks',
-    body: 'Follow a price, buy one stock token, build a basket or borrow USDC against eligible holdings.',
-    to: '/docs/markets/stocks',
+    title: 'Build your own basket.',
+    body: 'Pick up to five tokenized stocks, set their weights and review each trade. You can also borrow USDC against eligible holdings.',
+    action: 'Explore stocks and loans',
+    href: '/docs/markets/stocks',
+    screen: 'stocks',
   },
-];
+] as const;
+
 export function Showcase() {
-  const [index, setIndex] = useState(0);
-  const item = items[index];
+  const tour = useRef<HTMLElement>(null);
+  const [current, select] = useState(0);
+
+  useEffect(() => {
+    const chapters = Array.from(tour.current!.querySelectorAll('article'));
+    const enabled = matchMedia('(min-width: 861px) and (min-height: 540px) and (prefers-reduced-motion: no-preference)');
+    let frame = 0;
+    function paint() {
+      frame = 0;
+      if (!enabled.matches) return;
+      const next = chapters.findIndex((chapter) => chapter.getBoundingClientRect().bottom > innerHeight / 2);
+      select(next < 0 ? chapters.length - 1 : next);
+    }
+    function refresh() {
+      if (!frame && enabled.matches) frame = requestAnimationFrame(paint);
+    }
+    refresh();
+    window.addEventListener('scroll', refresh, { passive: true });
+    window.addEventListener('resize', refresh);
+    enabled.addEventListener('change', refresh);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', refresh);
+      window.removeEventListener('resize', refresh);
+      enabled.removeEventListener('change', refresh);
+    };
+  }, []);
+
   return (
-    <section className="kj-feature kj-wrap" id="features" aria-label="Product tour">
-      <div className="kj-switch">
-        {items.map((v, i) => (
-          <button key={v.label} type="button" aria-pressed={i === index} aria-controls="kj-chapter" onClick={() => setIndex(i)}>
-            {v.label}
-          </button>
+    <section id="features" aria-label="Features" ref={tour} className="kj-tour kj-wrap">
+      <div className="kj-stage" aria-hidden="true">
+        {stories.map(({ screen }, index) => (
+          <div key={screen} data-current={current === index}>
+            <WalletScreen name={screen} />
+          </div>
         ))}
       </div>
-      <div className="kj-chapter" id="kj-chapter" aria-live="polite" key={item.label}>
-        <div>
-          <span className="kj-label">0{index + 1} / 04</span>
-          <h2>{item.title}</h2>
-          <p>{item.body}</p>
-          <Link className="kj-link" href={item.to}>
-            See how it works <span aria-hidden="true">→</span>
-          </Link>
-        </div>
-        <div>
-          <a className="kj-wide" href={'/screens/' + item.image + '-1920.webp'} target="_blank" rel="noreferrer">
-            <picture>
-              <source media="(max-width: 620px)" srcSet={'/screens/' + item.image + '-390.webp'} />
-              <Image alt={item.alt} width={1920} height={1080} unoptimized src={'/screens/' + item.image + '-1920.webp'} />
-            </picture>
-          </a>
-          <a className="kj-source" href={priceCredit}>
-            Price data by CoinGecko
-          </a>
-        </div>
+      <div>
+        {stories.map(({ label, title, body, action, href, screen }) => (
+          <article key={screen}>
+            <div>
+              <span className="kj-label">{label}</span>
+              <h2>{title}</h2>
+              <p>{body}</p>
+              <Link className="kj-link" href={href}>
+                {action}
+                <Icon name="next" />
+              </Link>
+            </div>
+            <div className="kj-mobile-shot">
+              <WalletScreen name={screen} />
+            </div>
+          </article>
+        ))}
       </div>
     </section>
   );
