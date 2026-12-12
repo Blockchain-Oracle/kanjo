@@ -112,6 +112,7 @@ export function useCredits(api: ApiClient, bill: Bill, address: string, locale: 
           pending: item.refund?.status === 'pending',
           sent: item.refund?.status === 'sent',
           confirmed: item.refund?.status === 'confirmed',
+          refundId: item.refund?.id ?? null,
           refundLink: item.refund?.receipt ? CLUSTERS[cluster].explorerTx(item.refund.receipt.signature) : null,
           refundFee: item.refund?.receipt ? formatUnits(BigInt(item.refund.receipt.feeLamports), 9) + ' SOL' : null,
           note: item.refund?.note ?? null,

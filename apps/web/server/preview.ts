@@ -47,7 +47,29 @@ function escape(value: string) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 }
 export async function requestPreview(indexHtml: string, id: string) {
-  const { title, description } = await details(id)
+  return page(indexHtml, await details(id), PublicIdSchema.safeParse(id).success ? '/r/' + id : undefined)
+}
+export async function refundPreview(indexHtml: string, id: string, refundId: string) {
+  const unavailable = () => page(indexHtml, { title: 'Kanjo · Refund receipt', description: 'Open Kanjo to check this refund.' })
+  if (!PublicIdSchema.safeParse(id).success || !z.uuid().safeParse(refundId).success) return unavailable()
+  try {
+    const response = await fetch(apiOrigin + '/v1/refunds/' + refundId, { redirect: 'error', signal: AbortSignal.timeout(1800) })
+    if (!response.ok) return unavailable()
+    const r = z
+      .object({ id: z.uuid(), requestId: PublicIdSchema, cluster: ClusterSchema, creditedBase: BaseUnitsSchema })
+      .parse(await response.json())
+    if (r.id !== refundId || r.requestId !== id) return unavailable()
+    const title = 'Refund · ' + usdcAmount(r.creditedBase) + ' · ' + CLUSTERS[r.cluster].label
+    return page(
+      indexHtml,
+      { title, description: 'Open the receipt to verify the refund and original transfer on Solana.' },
+      '/r/' + id + '/refund/' + refundId,
+    )
+  } catch {
+    return unavailable()
+  }
+}
+function page(indexHtml: string, { title, description }: typeof fallback, route?: string) {
   const meta: Record<string, string> = {
     'og:site_name': 'Kanjo',
     'og:type': 'website',
@@ -58,7 +80,7 @@ export async function requestPreview(indexHtml: string, id: string) {
     'og:image:height': '512',
     'og:image:alt': 'Kanjo',
   }
-  if (PublicIdSchema.safeParse(id).success) meta['og:url'] = webOrigin + '/r/' + id
+  if (route) meta['og:url'] = webOrigin + route
   const tags = Object.entries(meta).map(([name, value]) => '<meta property="' + name + '" content="' + escape(value) + '">')
   return indexHtml
     .replace('<title>Kanjo</title>', '<title>' + escape(title) + ' · Kanjo</title>')

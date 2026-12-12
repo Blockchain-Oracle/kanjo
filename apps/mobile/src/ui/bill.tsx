@@ -6,6 +6,8 @@ import {
   type Bill,
   type RefundPart,
   type SignPayment,
+  useRefundReceipt,
+  refundDetails,
   useRefund,
   useCredits,
   receiptDetails,
@@ -659,7 +661,6 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
 }
 
 function Receipt({ logo, address, bill, url }: { logo?: string | null; address?: string; bill: Bill; url: string }) {
-  const p = useEmber()
   const receipt = useReceipt(api, bill)
   const r = receipt.data
   if (!r)
@@ -669,7 +670,31 @@ function Receipt({ logo, address, bill, url }: { logo?: string | null; address?:
         {receipt.isError ? <Button onPress={() => void receipt.refetch()}>Retry</Button> : null}
       </Panel>
     )
-  const proof = receiptDetails(r, address, LOCALE)
+  return (
+    <ReceiptCard
+      logo={logo}
+      label={bill.label}
+      kind={r.kind === 'charge' ? 'charge' : 'request'}
+      proof={receiptDetails(r, address, LOCALE)}
+      url={API_URL.startsWith('http://localhost') && !process.env.EXPO_PUBLIC_SHARE_ORIGIN ? '' : url}
+    />
+  )
+}
+
+function ReceiptCard({
+  logo,
+  label,
+  kind,
+  proof,
+  url,
+}: {
+  logo?: string | null
+  label?: string | null
+  kind: BillKind | 'refund'
+  proof: ReturnType<typeof receiptDetails>
+  url: string
+}) {
+  const p = useEmber()
   return (
     <>
       <View style={{ alignItems: 'center', gap: 8, paddingVertical: 8 }}>
@@ -716,7 +741,7 @@ function Receipt({ logo, address, bill, url }: { logo?: string | null; address?:
         </View>
       </View>
       <Panel>
-        {bill.label ? <T role="rowTitle">{bill.label}</T> : null}
+        {label ? <T role="rowTitle">{label}</T> : null}
         {proof.rows.map((row) => (
           <Line key={row.label} label={row.label}>
             <T role={row.copy ? 'mono' : 'bodySm'} style={{ flexShrink: 1 }}>
@@ -745,12 +770,14 @@ function Receipt({ logo, address, bill, url }: { logo?: string | null; address?:
       <Button kind="secondary" onPress={() => void Linking.openURL(proof.explorer).catch(() => Alert.alert('Could not open Explorer'))}>
         View on Solana Explorer
       </Button>
-      <Button onPress={() => void Share.share({ message: url }).catch(() => Alert.alert('Could not share the receipt'))}>
-        Share receipt
-      </Button>
-      {proof.incoming && (
-        <Button kind="tonal" href={r.kind === 'charge' ? '/charge' : '/request'}>
-          {r.kind === 'charge' ? 'New charge' : 'New request'}
+      {!!url && (
+        <Button onPress={() => void Share.share({ message: url }).catch(() => Alert.alert('Could not share the receipt'))}>
+          Share receipt
+        </Button>
+      )}
+      {proof.incoming && kind !== 'refund' && (
+        <Button kind="tonal" href={kind === 'charge' ? '/charge' : '/request'}>
+          {kind === 'charge' ? 'New charge' : 'New request'}
         </Button>
       )}
     </>
@@ -884,7 +911,7 @@ function RefundAction({ bill, address, part, index }: { bill: Bill; address: str
     ['Available SOL', hidden ? '••••' : refund.sol],
   ] as const
   const p = useEmber()
-  if (part.confirmed && part.refundLink) {
+  if (part.confirmed && part.refundLink && part.refundId) {
     const url = part.refundLink
     return (
       <View style={{ gap: 8 }}>
@@ -895,6 +922,9 @@ function RefundAction({ bill, address, part, index }: { bill: Bill; address: str
         {part.note ? <T role="bodySm">Private note · {part.note}</T> : null}
         <Button kind="secondary" onPress={() => void Linking.openURL(url).catch(() => Alert.alert('Could not open Explorer'))}>
           View refund in Explorer ↗
+        </Button>
+        <Button href={{ pathname: '/r/[id]/refund/[refundId]', params: { id: bill.id, refundId: part.refundId } } as Href}>
+          View refund receipt
         </Button>
       </View>
     )
@@ -967,5 +997,45 @@ function RefundAction({ bill, address, part, index }: { bill: Bill; address: str
         </View>
       </Sheet>
     </>
+  )
+}
+
+export function RefundReceipt({ id, refundId }: { id: string; refundId: string }) {
+  const receipt = useRefundReceipt(api, id, refundId)
+  const r = receipt.data
+  const wallet = useActiveWallet()
+  const logo = useQuery(queries.rates()).data?.value.coins['usd-coin']?.image
+  const address = wallet?.cluster === r?.cluster ? wallet?.address : undefined
+  const route = '/r/' + id + '/refund/' + refundId
+  const message = receipt.isPending ? 'Loading your refund receipt…' : 'This refund receipt is unavailable.'
+
+  const url =
+    API_URL.startsWith('http://localhost') && !process.env.EXPO_PUBLIC_SHARE_ORIGIN
+      ? ''
+      : (process.env.EXPO_PUBLIC_SHARE_ORIGIN ?? APP_ORIGIN) + route
+  return (
+    <Screen kind="pushed" title="Refund receipt" actions={r ? <ClusterChip cluster={r.cluster} short /> : null}>
+      {r ? (
+        <View style={{ gap: 14 }}>
+          <ReceiptCard logo={logo} kind="refund" proof={refundDetails(r, address, LOCALE)} url={url} />
+          <Button
+            kind="secondary"
+            onPress={() =>
+              void Linking.openURL(CLUSTERS[r.cluster].explorerTx(r.originalSignature)).catch(() => Alert.alert('Could not open Explorer'))
+            }
+          >
+            View original transfer ↗
+          </Button>
+          <Button kind="tonal" href={{ pathname: '/r/[id]', params: { id } }}>
+            Open original request
+          </Button>
+        </View>
+      ) : (
+        <Panel>
+          <T role="bodySm">{message}</T>
+          {receipt.isError ? <Button onPress={() => void receipt.refetch()}>Retry</Button> : null}
+        </Panel>
+      )}
+    </Screen>
   )
 }

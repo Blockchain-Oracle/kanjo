@@ -1,7 +1,20 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { parseResponse } from 'hono/client'
-import { billKey, WalletProblem, checkDirectTransfer, fromBase64, toBase64, formatUnits, usdcAmount, CLUSTERS } from '@kanjo/domain'
+import {
+  billKey,
+  WalletProblem,
+  checkDirectTransfer,
+  PublicIdSchema,
+  shortAddress,
+  dateTime,
+  AddressSchema,
+  fromBase64,
+  toBase64,
+  formatUnits,
+  usdcAmount,
+  CLUSTERS,
+} from '@kanjo/domain'
 import type { ApiClient } from './index'
 import type { Bill } from './bills'
 import type { SignPayment } from './payments'
@@ -16,6 +29,7 @@ export interface RefundPart {
   pending: boolean
   sent: boolean
   confirmed: boolean
+  refundId: string | null
   refundLink: string | null
   refundFee: string | null
   note: string | null
@@ -131,5 +145,65 @@ export function useRefund(api: ApiClient, bill: Bill, address: string, part: Ref
     problem: mismatch
       ? 'This refund does not match the original payment.'
       : error || (quote.isError ? sayProblem(quote.error, 'Couldn’t check refund costs.') : q?.short),
+  }
+}
+
+// A refund link identifies both the request and a specific return transfer. A
+// bad pair must never render another receipt, including the original payment.
+export function useRefundReceipt(api: ApiClient, id: string, refundId: string) {
+  return useQuery({
+    queryKey: ['refund-proof', id, refundId],
+    retry: false,
+    queryFn: async () => {
+      const invalid = new WalletProblem('This refund receipt is unavailable.')
+      if (!PublicIdSchema.safeParse(id).success || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(refundId)) throw invalid
+      const r = await parseResponse(api.v1.refunds[':refundId'].$get({ param: { refundId } }))
+      const signature = /^[1-9A-HJ-NP-Za-km-z]{64,88}$/
+      if (
+        r.id !== refundId ||
+        r.requestId !== id ||
+        !signature.test(r.signature) ||
+        !signature.test(r.originalSignature) ||
+        r.signature === r.originalSignature ||
+        !CLUSTERS[r.cluster] ||
+        !AddressSchema.safeParse(r.payer).success ||
+        !AddressSchema.safeParse(r.recipient).success ||
+        r.payer === r.recipient ||
+        !/^[1-9]\d*$/.test(r.creditedBase) ||
+        !/^\d+$/.test(r.feeLamports) ||
+        !Number.isFinite(Date.parse(r.blockTime ?? r.finalizedAt))
+      )
+        throw invalid
+      return r
+    },
+  })
+}
+
+export function refundDetails(r: NonNullable<ReturnType<typeof useRefundReceipt>['data']>, address: string | undefined, locale: string) {
+  const incoming = address === r.recipient
+  const primary = incoming ? 'You received a refund' : address === r.payer ? 'You refunded' : 'Refund complete'
+  const party = incoming ? 'From' : 'To'
+  const self = incoming ? r.recipient : r.payer
+  const rows: { label: string; value: string; copy?: string }[] = [
+    { label: incoming ? 'Received by' : 'Sent from', value: shortAddress(self), copy: self },
+    { label: 'Date', value: dateTime(r.blockTime ?? r.finalizedAt, locale) },
+    { label: 'Network fee', value: sol(r.feeLamports) },
+    { label: 'Fee payer', value: r.payer === address ? 'You' : shortAddress(r.payer), copy: r.payer },
+  ]
+  return {
+    primary,
+    other: incoming ? r.payer : r.recipient,
+    party,
+    rows,
+    proof: [
+      { label: 'Original transfer', value: shortAddress(r.originalSignature), copy: r.originalSignature },
+      { label: 'Refund', value: shortAddress(r.signature), copy: r.signature },
+    ],
+    incoming,
+    amount: usdcAmount(r.creditedBase),
+    parts: [],
+    fiat: 'USDC returned to the original sender',
+    network: CLUSTERS[r.cluster].label,
+    explorer: CLUSTERS[r.cluster].explorerTx(r.signature),
   }
 }

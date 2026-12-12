@@ -5,6 +5,8 @@ import {
   type Bill,
   type RefundPart,
   type SignPayment,
+  useRefundReceipt,
+  refundDetails,
   useRefund,
   useCredits,
   receiptDetails,
@@ -596,7 +598,30 @@ function Receipt({ logo, address, bill, share }: { logo?: string | null; address
         ) : null}
       </div>
     )
-  const proof = receiptDetails(r, address, LOCALE)
+  return (
+    <ReceiptCard
+      logo={logo}
+      label={bill.label}
+      kind={r.kind === 'charge' ? 'charge' : 'request'}
+      proof={receiptDetails(r, address, LOCALE)}
+      share={share}
+    />
+  )
+}
+
+function ReceiptCard({
+  logo,
+  label,
+  kind,
+  proof,
+  share,
+}: {
+  logo?: string | null
+  label?: string | null
+  kind: BillKind | 'refund'
+  proof: ReturnType<typeof receiptDetails>
+  share: () => Promise<void>
+}) {
   return (
     <div className="receipt-layout">
       <div className="receipt-head">
@@ -614,7 +639,7 @@ function Receipt({ logo, address, bill, share }: { logo?: string | null; address
         </div>
       </div>
       <div className="bill-card receipt-info">
-        {bill.label ? <p className="row-title">{bill.label}</p> : null}
+        {label ? <p className="row-title">{label}</p> : null}
         {proof.rows.map((row) => (
           <div className="spread" key={row.label}>
             <span>{row.label}</span>
@@ -646,9 +671,9 @@ function Receipt({ logo, address, bill, share }: { logo?: string | null; address
         <button className="button" onClick={() => void share()}>
           {typeof navigator.share === 'function' ? 'Share receipt' : 'Copy receipt link'}
         </button>
-        {proof.incoming && (
-          <Link className="button tonal" to={r.kind === 'charge' ? '/charge' : '/request'}>
-            {r.kind === 'charge' ? 'New charge' : 'New request'}
+        {proof.incoming && kind !== 'refund' && (
+          <Link className="button tonal" to={kind === 'charge' ? '/charge' : '/request'}>
+            {kind === 'charge' ? 'New charge' : 'New request'}
           </Link>
         )}
       </div>
@@ -783,7 +808,7 @@ function RefundAction({ bill, address, part, index }: { bill: Bill; address: str
     ['Available USDC', hidden ? '••••' : refund.available],
     ['Available SOL', hidden ? '••••' : refund.sol],
   ] as const
-  if (part.confirmed && part.refundLink)
+  if (part.confirmed && part.refundLink && part.refundId)
     return (
       <div className="stack-sm">
         <strong>Refund finalized</strong>
@@ -794,6 +819,9 @@ function RefundAction({ bill, address, part, index }: { bill: Bill; address: str
         <a className="button secondary" href={part.refundLink} target="_blank" rel="noreferrer">
           View refund in Explorer ↗
         </a>
+        <Link className="button" to="/r/$id/refund/$refundId" params={{ id: bill.id, refundId: part.refundId }}>
+          View refund receipt
+        </Link>
       </div>
     )
   if (part.sent)
@@ -860,5 +888,60 @@ function RefundAction({ bill, address, part, index }: { bill: Bill; address: str
         </div>
       </Sheet>
     </>
+  )
+}
+
+export function RefundReceipt({ id, refundId }: { id: string; refundId: string }) {
+  const receipt = useRefundReceipt(api, id, refundId)
+  const r = receipt.data
+  const wallet = useActiveWallet()
+  const logo = useQuery(queries.rates()).data?.value.coins['usd-coin']?.image
+  const address = wallet?.cluster === r?.cluster ? wallet?.address : undefined
+  const route = '/r/' + id + '/refund/' + refundId
+  const message = receipt.isPending ? 'Loading your refund receipt…' : 'This refund receipt is unavailable.'
+
+  const [shareText, setShareText] = useState('')
+  const url = location.origin + route
+  async function share() {
+    try {
+      if (navigator.share) await navigator.share({ url })
+      else {
+        await navigator.clipboard.writeText(url)
+        setShareText('Refund link copied')
+      }
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setShareText(url)
+    }
+  }
+  return (
+    <Screen kind="pushed" title="Refund receipt" narrow actions={r ? <ClusterChip cluster={r.cluster} short /> : null}>
+      <div className="stack-sm desk-narrow bill">
+        {r ? (
+          <>
+            <ReceiptCard logo={logo} kind="refund" proof={refundDetails(r, address, LOCALE)} share={share} />
+            {shareText && (
+              <p role="status" className="bill-address">
+                {shareText}
+              </p>
+            )}
+            <a className="button secondary" href={CLUSTERS[r.cluster].explorerTx(r.originalSignature)} target="_blank" rel="noreferrer">
+              View original transfer ↗
+            </a>
+            <Link className="button tonal" to="/r/$id" params={{ id }}>
+              Open original request
+            </Link>
+          </>
+        ) : (
+          <div className="bill-card">
+            <p>{message}</p>
+            {receipt.isError && (
+              <button className="button" onClick={() => void receipt.refetch()}>
+                Retry
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </Screen>
   )
 }

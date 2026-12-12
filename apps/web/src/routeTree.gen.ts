@@ -30,6 +30,7 @@ import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as YouRouteImport } from './routes/you'
 import { Route as RIdRouteImport } from './routes/r.$id'
 import { Route as TokenRefRouteImport } from './routes/token.$ref'
+import { Route as RIdRefundRefundIdRouteImport } from './routes/r.$id_.refund.$refundId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -136,6 +137,11 @@ const TokenRefRoute = TokenRefRouteImport.update({
   path: '/token/$ref',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RIdRefundRefundIdRoute = RIdRefundRefundIdRouteImport.update({
+  id: '/r/$id_/refund/$refundId',
+  path: '/r/$id/refund/$refundId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -159,6 +165,7 @@ export interface FileRoutesByFullPath {
   '/you': typeof YouRoute
   '/r/$id': typeof RIdRoute
   '/token/$ref': typeof TokenRefRoute
+  '/r/$id/refund/$refundId': typeof RIdRefundRefundIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -182,6 +189,7 @@ export interface FileRoutesByTo {
   '/you': typeof YouRoute
   '/r/$id': typeof RIdRoute
   '/token/$ref': typeof TokenRefRoute
+  '/r/$id/refund/$refundId': typeof RIdRefundRefundIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -206,6 +214,7 @@ export interface FileRoutesById {
   '/you': typeof YouRoute
   '/r/$id': typeof RIdRoute
   '/token/$ref': typeof TokenRefRoute
+  '/r/$id_/refund/$refundId': typeof RIdRefundRefundIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -231,6 +240,7 @@ export interface FileRouteTypes {
     | '/you'
     | '/r/$id'
     | '/token/$ref'
+    | '/r/$id/refund/$refundId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -254,6 +264,7 @@ export interface FileRouteTypes {
     | '/you'
     | '/r/$id'
     | '/token/$ref'
+    | '/r/$id/refund/$refundId'
   id:
     | '__root__'
     | '/'
@@ -277,6 +288,7 @@ export interface FileRouteTypes {
     | '/you'
     | '/r/$id'
     | '/token/$ref'
+    | '/r/$id_/refund/$refundId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -301,6 +313,7 @@ export interface RootRouteChildren {
   YouRoute: typeof YouRoute
   RIdRoute: typeof RIdRoute
   TokenRefRoute: typeof TokenRefRoute
+  RIdRefundRefundIdRoute: typeof RIdRefundRefundIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -452,6 +465,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TokenRefRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/r/$id_/refund/$refundId': {
+      id: '/r/$id_/refund/$refundId'
+      path: '/r/$id/refund/$refundId'
+      fullPath: '/r/$id/refund/$refundId'
+      preLoaderRoute: typeof RIdRefundRefundIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -477,6 +497,7 @@ const rootRouteChildren: RootRouteChildren = {
   YouRoute: YouRoute,
   RIdRoute: RIdRoute,
   TokenRefRoute: TokenRefRoute,
+  RIdRefundRefundIdRoute: RIdRefundRefundIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
