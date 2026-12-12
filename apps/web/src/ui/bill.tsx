@@ -307,7 +307,7 @@ export function LiveBill({ id }: { id: string }) {
   const store = billStore(bill.cluster, kind)
   const last = store.get().last
   const qrLabel = 'Scan for ' + usdcAmount(bill.usdcBase) + ' on Solana ' + CLUSTERS[bill.cluster].label
-  const owner = live.owner || (!!address && last?.address === address && last.id === bill.id)
+  const owner = live.owner || (bill.kind !== 'send' && !!address && last?.address === address && last.id === bill.id)
   const checkingOwner = signed && live.ownership.isPending
   const checkout =
     !owner &&
@@ -319,6 +319,94 @@ export function LiveBill({ id }: { id: string }) {
     !query.isError &&
     (live.open || (bill.status === 'paying' && !bill.submitted))
   const settling = bill.status === 'checking' || (bill.status === 'paying' && bill.submitted)
+  if (bill.kind === 'send' && bill.status !== 'paid') {
+    const sending = bill.status === 'checking' || bill.submitted
+    const review = live.open || (bill.status === 'paying' && !bill.submitted)
+    const show =
+      review && !query.isError && !sending && owner && address && signed && device?.cluster === cluster && cluster === bill.cluster
+    return (
+      <Screen
+        kind="pushed"
+        title={review ? 'Review send' : 'Transfer'}
+        narrow={!show}
+        actions={<ClusterChip cluster={bill.cluster} short />}
+      >
+        <div className={show ? 'checkout-layout bill' : 'stack-sm desk-narrow bill'}>
+          <div className="stack-sm checkout-summary">
+            <h2 className="title">
+              {sending
+                ? 'Verifying the transfer'
+                : review
+                  ? 'You send'
+                  : bill.status === 'expired'
+                    ? 'Review expired'
+                    : bill.status === 'cancelled'
+                      ? 'Transfer cancelled'
+                      : 'Checking transfer…'}
+            </h2>
+            <div className="bill-transfer">
+              <Logo src={logo} symbol="USDC" />
+              <div className="bill-total">{usdcAmount(bill.usdcBase)}</div>
+            </div>
+            <p className="body-sm">
+              About {lockedFiat(bill.fiatMinor, bill.fiatCurrency, LOCALE)} · {CLUSTERS[bill.cluster].label}
+            </p>
+            <PriceCredit at={bill.rateSourceAt} locale={LOCALE} />
+            {show && <p>Check the full address before approving. Only the recipient can return a completed transfer.</p>}
+          </div>
+          <div className="stack-sm checkout-method">
+            {query.isError ? (
+              <button className="button secondary" onClick={() => void query.refetch()}>
+                Retry transfer check
+              </button>
+            ) : sending ? (
+              <>
+                <p>Check Activity for confirmation before starting another transfer.</p>
+                <Link className="button secondary" to="/activity">
+                  View activity
+                </Link>
+              </>
+            ) : review ? (
+              cluster !== bill.cluster ? (
+                <button className="button" onClick={() => setPrefs({ cluster: bill.cluster })}>
+                  Switch to {CLUSTERS[bill.cluster].label}
+                </button>
+              ) : checkingOwner ? (
+                <p>Checking wallet…</p>
+              ) : !show || !address ? (
+                <Link className="button" to="/connect" search={{ then: '/r/' + id }}>
+                  Choose the sending wallet
+                </Link>
+              ) : (
+                <>
+                  <ReviewCosts key={id + address + cluster} bill={bill} payer={address} />
+                  {live.open && (
+                    <button
+                      className="button secondary"
+                      disabled={live.busy}
+                      onClick={() => (confirm ? void live.cancel() : setConfirm(true))}
+                    >
+                      {confirm ? 'Confirm cancellation' : 'Cancel transfer'}
+                    </button>
+                  )}
+                  {confirm && live.open && (
+                    <button className="button tonal" onClick={() => setConfirm(false)}>
+                      Keep reviewing
+                    </button>
+                  )}
+                </>
+              )
+            ) : (
+              <Link className="button secondary" to="/send">
+                Return to Send
+              </Link>
+            )}
+            {live.error && <p role="alert">{live.error}</p>}
+          </div>
+        </div>
+      </Screen>
+    )
+  }
   const renew = () => {
     if (!isFiatCurrency(bill.fiatCurrency)) return
     store.set({ ...blankDraft(bill.fiatCurrency), amount: formatUnits(BigInt(bill.fiatMinor), 2), label: bill.label ?? '', last })
@@ -404,7 +492,7 @@ export function LiveBill({ id }: { id: string }) {
           <div className="credit">
             <PriceCredit at={bill.rateSourceAt} locale={LOCALE} />
           </div>
-          {owner && signed && live.open ? (
+          {bill.kind !== 'send' && owner && signed && live.open ? (
             <button className="button secondary" disabled={live.busy} onClick={() => (confirm ? void live.cancel() : setConfirm(true))}>
               {confirm ? 'Confirm cancellation' : 'Cancel ' + kind}
             </button>
@@ -465,7 +553,7 @@ export function LiveBill({ id }: { id: string }) {
               </Sheet>
             </>
           )}
-          {live.owner && address && signed && cluster === bill.cluster && (
+          {bill.kind !== 'send' && live.owner && address && signed && cluster === bill.cluster && (
             <PaymentReview key={id + address + cluster} bill={bill} address={address} />
           )}
           {live.error ? <p role="alert">{live.error}</p> : null}
@@ -508,7 +596,7 @@ function useTransferWallet(cluster: Bill['cluster'], payer: string) {
 function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
   const { id, cluster } = bill
   const { hidden } = usePrefs()
-  const label = bill.status === 'paying' ? 'Resume approval' : 'Pay ' + usdcAmount(bill.usdcBase)
+  const label = bill.status === 'paying' ? 'Resume approval' : (bill.kind === 'send' ? 'Send ' : 'Pay ') + usdcAmount(bill.usdcBase)
   const { checkWallet, signTransfer, device } = useTransferWallet(cluster, payer)
   const { costs, approve, busy, message, submitted, options, short, needsSol, cover, refresh } = usePayment(
     api,
@@ -554,7 +642,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
     )
   return (
     <div className="bill-card">
-      {!quote.activeRoute && (
+      {bill.kind !== 'send' && !quote.activeRoute && (
         <>
           <h3 className="row-title">Pay with</h3>
           <div className="payment-assets" role="radiogroup" aria-label="Payment asset">
@@ -595,6 +683,15 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
           )}
         </>
       )}
+      {bill.kind === 'send' && (
+        <>
+          <div className="spread">
+            <span>Available</span>
+            <strong>{hidden ? '••••' : usdcAmount(quote.directUnits)}</strong>
+          </div>
+          {quote.rentLamports !== '0' && <p className="body-sm">This send opens a USDC account for the recipient.</p>}
+        </>
+      )}
       <div className="spread">
         <span>Network fee</span>
         <strong>{say(quote.feeLamports)}</strong>
@@ -613,7 +710,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
       </p>
 
       <div className="spread">
-        <span>Pay from</span>
+        <span>{bill.kind === 'send' ? 'Send from' : 'Pay from'}</span>
         <strong>{shortAddress(payer)}</strong>
       </div>
       <p className="body-sm">Recipient · {quote.recipient}</p>
@@ -634,7 +731,11 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
           <button className="button secondary" onClick={refresh}>
             Check balance
           </button>
-          <Link className={cluster === 'devnet' ? 'button secondary' : 'button'} to="/connect" search={{ then }}>
+          <Link
+            className={cluster === 'devnet' ? 'button secondary' : 'button'}
+            to="/connect"
+            search={{ then: bill.kind === 'send' ? '/send' : then }}
+          >
             Choose another wallet
           </Link>
         </>
@@ -770,7 +871,7 @@ function Receipt({ logo, address, bill, share }: { logo?: string | null; address
     <ReceiptCard
       logo={logo}
       label={bill.label}
-      kind={r.kind === 'charge' ? 'charge' : 'request'}
+      kind={r.kind === 'send' ? 'send' : r.kind === 'charge' ? 'charge' : 'request'}
       proof={receiptDetails(r, address, LOCALE)}
       share={share}
     />
@@ -786,7 +887,7 @@ function ReceiptCard({
 }: {
   logo?: string | null
   label?: string | null
-  kind: BillKind | 'refund'
+  kind: BillKind | 'refund' | 'send'
   proof: ReturnType<typeof receiptDetails>
   share: () => Promise<void>
 }) {
@@ -839,7 +940,7 @@ function ReceiptCard({
         <button className="button" onClick={() => void share()}>
           {typeof navigator.share === 'function' ? 'Share receipt' : 'Copy receipt link'}
         </button>
-        {proof.incoming && kind !== 'refund' && (
+        {proof.incoming && kind !== 'send' && kind !== 'refund' && (
           <Link className="button tonal" to={kind === 'charge' ? '/charge' : '/request'}>
             {kind === 'charge' ? 'New charge' : 'New request'}
           </Link>

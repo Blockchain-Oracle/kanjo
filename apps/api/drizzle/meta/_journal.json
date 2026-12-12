@@ -64,6 +64,13 @@
       "when": 1797080850825,
       "tag": "0008_one_off_charges",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797082600123,
+      "tag": "0009_direct_sends",
+      "breakpoints": true
     }
   ]
 }

@@ -7,9 +7,9 @@ import { quoteDirect } from './cover'
 import { readHoldings, type Holding } from './holdings'
 import { SOL_MINT, TOKEN_PROGRAM, TOKEN_2022_PROGRAM } from './service'
 
-export async function paymentCosts(s: Services, id: string, payer: string, cluster: ClusterId) {
+export async function paymentCosts(s: Services, id: string, payer: string, cluster: ClusterId, authenticated = false) {
   const [bill] = await s.db.select().from(requests).where(eq(requests.id, id))
-  if (!bill) throw notFound('This request could not be found.')
+  if (!bill || (bill.kind === 'send' && (!authenticated || bill.ownerWallet !== payer))) throw notFound('This request could not be found.')
   if (bill.cluster !== cluster) throw new ApiError(409, 'wrong-cluster', 'Switch to the network shown on this request first.')
   let existing: typeof attempts.$inferSelect | undefined
   if (bill.status === 'paying') {
@@ -24,6 +24,7 @@ export async function paymentCosts(s: Services, id: string, payer: string, clust
   if (bill.expiresAt.getTime() <= Date.now()) throw new ApiError(409, 'request-expired', 'This request has expired.')
   return {
     ...costs,
+    directSend: bill.kind === 'send',
     source,
     activeRoute: existing?.route ?? null,
     activeMint: existing?.payMint ?? null,
@@ -37,7 +38,7 @@ export async function paymentCosts(s: Services, id: string, payer: string, clust
 
 type Method = 'direct' | 'raydium' | 'jupiter' | 'unsupported' | 'other-account' | 'unverified'
 export async function paymentOptions(s: Services, id: string, payer: string, cluster: ClusterId) {
-  const [costs, snapshot] = await Promise.all([paymentCosts(s, id, payer, cluster), readHoldings(s.chain, s.market, cluster, payer)])
+  const [costs, snapshot] = await Promise.all([paymentCosts(s, id, payer, cluster, true), readHoldings(s.chain, s.market, cluster, payer)])
   if (snapshot.stale || snapshot.value.owner !== payer || snapshot.value.cluster !== cluster)
     throw new ApiError(503, 'stale-balance', 'Couldn’t refresh this wallet. Check the balance again.')
   const rows = snapshot.value.holdings
@@ -89,7 +90,7 @@ export async function paymentOptions(s: Services, id: string, payer: string, clu
     requestId: id,
     directUnits,
     lamports: native.raw,
-    options: [available, item(native, cluster === 'devnet' ? 'raydium' : 'jupiter'), ...other],
+    options: costs.directSend ? [available] : [available, item(native, cluster === 'devnet' ? 'raydium' : 'jupiter'), ...other],
     balancesAt: snapshot.fetchedAt,
     pricesAt: snapshot.value.prices.fetchedAt,
   }

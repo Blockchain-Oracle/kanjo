@@ -16,7 +16,7 @@ type ApprovalWithNote = Approval & { key: string; note: string; recipient: strin
 const conflict = (message: string) => new ApiError(409, 'refund-conflict', message)
 export const inFlight = (credit: string) => and(eq(refunds.duplicateId, credit), inArray(refunds.status, ['pending', 'sent', 'confirmed']))
 export function matchOwner(bill: Bill, target: RefundTarget, wallets: readonly string[]) {
-  if (bill.cluster !== target.cluster || bill.ownerWallet !== target.address || !wallets.includes(target.address))
+  if (bill.kind === 'send' || bill.cluster !== target.cluster || bill.ownerWallet !== target.address || !wallets.includes(target.address))
     throw notFound('This transfer is unavailable for the current wallet and network.')
 }
 export function refundIntent(r: Refund, bill: Bill) {

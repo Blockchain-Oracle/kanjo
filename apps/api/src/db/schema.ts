@@ -152,9 +152,10 @@ export const requests = pgTable(
     index('requests_owner').on(t.ownerWallet, t.cluster, t.createdAt),
     index('requests_status_expires_at').on(t.status, t.expiresAt),
     check('requests_status', oneOf(t.status, REQUEST_STATUSES)),
-    check('requests_kind', oneOf(t.kind, ['request', 'charge'])),
+    check('requests_kind', oneOf(t.kind, ['request', 'charge', 'send'])),
     check('requests_fiat_currency', oneOf(t.fiatCurrency, FIAT_CURRENCIES)),
-    check('requests_amounts_positive', sql`${t.fiatMinor} > 0 and ${t.usdcBase} > 0`),
+    check('requests_amounts_positive', sql`(${t.fiatMinor} > 0 or (${t.kind} = 'send' and ${t.fiatMinor} = 0)) and ${t.usdcBase} > 0`),
+    check('requests_send_direct', sql`${t.kind} <> 'send' or (${t.ownerWallet} <> ${t.recipient} and ${t.rounding} = 'exact-usdc')`),
     check('requests_idempotency_pair', sql`(${t.idempotencyKey} is null) = (${t.payloadHash} is null)`),
   ],
 )

@@ -57,6 +57,8 @@ export function usePayment(api: ApiClient, bill: Bill, payer: string, hidden: bo
     data.payer === payer &&
     data.requestId === id &&
     data.due === usdcBase &&
+    data.directSend === (bill.kind === 'send') &&
+    (!data.directSend || (bill.transferTo === data.recipient && bill.sender === payer)) &&
     shortAddress(data.recipient) === bill.recipient
   const units = matches ? BigInt(data.directUnits) : null
   const lamports = matches ? BigInt(data.lamports) : null
@@ -65,7 +67,9 @@ export function usePayment(api: ApiClient, bill: Bill, payer: string, hidden: bo
     units === null || lamports === null || !costs.data
       ? 'Check this wallet and the requested amount again.'
       : units < BigInt(usdcBase)
-        ? 'Not enough USDC for this request.'
+        ? bill.kind === 'send'
+          ? 'Not enough USDC for this transfer.'
+          : 'Not enough USDC for this request.'
         : needsSol
           ? 'Not enough SOL to cover the total cost.'
           : ''
@@ -216,9 +220,9 @@ export function useReceipt(api: ApiClient, bill: Bill) {
 export function receiptDetails(r: NonNullable<ReturnType<typeof useReceipt>['data']>, address: string | undefined, locale: string) {
   const incoming = address === r.recipient
   const outgoing = address === r.payer
-  const primary = incoming ? 'You received' : outgoing ? 'You paid' : 'Payment complete'
+  const primary = incoming ? 'You received' : outgoing ? (r.kind === 'send' ? 'You sent' : 'You paid') : 'Payment complete'
   const other = incoming ? r.payer : r.recipient
-  const type = r.kind === 'charge' ? 'Shop charge' : 'Payment request'
+  const type = r.kind === 'send' ? 'Direct transfer' : r.kind === 'charge' ? 'Shop charge' : 'Payment request'
   const rows: { label: string; value: string; copy?: string }[] = [
     { label: 'Type', value: type },
     {
@@ -248,7 +252,7 @@ export function receiptDetails(r: NonNullable<ReturnType<typeof useReceipt>['dat
   if (r.acceptedByRecipient && r.creditedBase !== r.requestedBase)
     rows.splice(1, 0, { label: 'Requested', value: usdcAmount(r.requestedBase) }, { label: 'Accepted', value: usdcAmount(r.creditedBase) })
   const proof = [
-    { label: 'Request', value: shortAddress(r.reference), copy: r.reference },
+    { label: r.kind === 'send' ? 'Reference' : 'Request', value: shortAddress(r.reference), copy: r.reference },
     { label: (r.parts?.length ?? 0) > 1 ? 'Last transfer' : 'Transaction', value: shortAddress(r.signature), copy: r.signature },
   ]
   return {
@@ -264,7 +268,7 @@ export function receiptDetails(r: NonNullable<ReturnType<typeof useReceipt>['dat
       amount: usdcAmount(part.creditedBase),
       link: CLUSTERS[r.cluster].explorerTx(part.signature),
     })),
-    fiat: (r.acceptedByRecipient ? 'Requested · ' : '') + lockedFiat(r.fiatMinor, r.fiatCurrency, locale),
+    fiat: (r.kind === 'send' ? 'About ' : r.acceptedByRecipient ? 'Requested · ' : '') + lockedFiat(r.fiatMinor, r.fiatCurrency, locale),
     network: CLUSTERS[r.cluster].label,
     explorer: CLUSTERS[r.cluster].explorerTx(r.signature),
   }

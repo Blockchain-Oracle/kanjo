@@ -98,3 +98,16 @@ export function counterSheet(url: string, name: string, instruction: string, des
     '</small></article></body></html>'
   )
 }
+
+const SendDraftSchema = z.object({
+  to: z.string().max(128),
+  amount: z.string().max(24),
+  key: PublicIdSchema,
+  last: z.object({ id: PublicIdSchema, sender: AddressSchema }).nullable(),
+})
+const ContactList = z.array(z.object({ name: z.string().trim().min(1).max(32), address: AddressSchema }))
+export type SendDraft = z.infer<typeof SendDraftSchema>
+export type Contacts = z.infer<typeof ContactList>
+export const parseContacts = (raw: unknown) => ContactList.safeParse(raw).data ?? null
+export const parseSendDraft = (raw: unknown) => SendDraftSchema.safeParse(raw).data ?? null
+export const blankSend = (): SendDraft => ({ to: '', amount: '', key: billKey(), last: null })

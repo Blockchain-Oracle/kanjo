@@ -263,6 +263,11 @@ function Scan() {
                     {s.switchLabel}
                   </button>
                 )}
+                {s.sendTo && (
+                  <button className="button" onClick={() => void navigate({ to: '/send', search: { to: s.sendTo! }, replace: true })}>
+                    Send to this address
+                  </button>
+                )}
                 {s.counter && (
                   <button className="button" onClick={() => void navigate({ to: '/c/$id', params: { id: s.counter! }, replace: true })}>
                     Open counter

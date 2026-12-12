@@ -380,9 +380,84 @@ export function LiveBill({ id }: { id: string }) {
   const store = billStore(bill.cluster, kind)
   const last = store.get().last
   const qrLabel = 'Scan for ' + usdcAmount(bill.usdcBase) + ' on Solana ' + CLUSTERS[bill.cluster].label
-  const owner = live.owner || (!!address && last?.address === address && last.id === bill.id)
+  const owner = live.owner || (bill.kind !== 'send' && !!address && last?.address === address && last.id === bill.id)
   const checkingOwner = signed && live.ownership.isPending
   const settling = bill.status === 'checking' || (bill.status === 'paying' && bill.submitted)
+  if (bill.kind === 'send' && bill.status !== 'paid') {
+    const sending = bill.status === 'checking' || bill.submitted
+    const review = live.open || (bill.status === 'paying' && !bill.submitted)
+    return (
+      <Screen kind="pushed" title={review ? 'Review send' : 'Transfer'} actions={<ClusterChip cluster={bill.cluster} short />}>
+        <View style={{ gap: 16 }}>
+          <T role="rowTitle">
+            {sending
+              ? 'Verifying the transfer'
+              : review
+                ? 'You send'
+                : bill.status === 'expired'
+                  ? 'Review expired'
+                  : bill.status === 'cancelled'
+                    ? 'Transfer cancelled'
+                    : 'Checking transfer…'}
+          </T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Logo src={logo} symbol="USDC" size={36} />
+            <T role="titleLg" style={{ flexShrink: 1 }}>
+              {usdcAmount(bill.usdcBase)}
+            </T>
+          </View>
+          <T role="bodySm" tone="fg2">
+            About {lockedFiat(bill.fiatMinor, bill.fiatCurrency, LOCALE)} · {CLUSTERS[bill.cluster].label}
+          </T>
+          <PriceCredit at={bill.rateSourceAt} locale={LOCALE} />
+          {query.isError ? (
+            <Button kind="secondary" onPress={() => void query.refetch()}>
+              Retry transfer check
+            </Button>
+          ) : sending ? (
+            <>
+              <T>Check Activity for confirmation before starting another transfer.</T>
+              <Button kind="secondary" href="/activity">
+                View activity
+              </Button>
+            </>
+          ) : review ? (
+            cluster !== bill.cluster ? (
+              <Button onPress={() => setPrefs({ cluster: bill.cluster })}>Switch to {CLUSTERS[bill.cluster].label}</Button>
+            ) : checkingOwner ? (
+              <T>Checking wallet…</T>
+            ) : !owner || !address || !signed || device?.cluster !== cluster ? (
+              <Button href={{ pathname: '/connect', params: { then: '/r/' + id } }}>Choose the sending wallet</Button>
+            ) : (
+              <>
+                <T role="bodySm">Check the full address below. Only the recipient can return a completed transfer.</T>
+                <ReviewCosts key={id + address + cluster} bill={bill} payer={address} />
+                {live.open && (
+                  <Button
+                    kind="secondary"
+                    busy={live.busy}
+                    onPress={() =>
+                      Alert.alert('Cancel this transfer?', 'The current review will close.', [
+                        { text: 'Keep reviewing', style: 'cancel' },
+                        { text: 'Cancel transfer', style: 'destructive', onPress: () => void live.cancel() },
+                      ])
+                    }
+                  >
+                    Cancel transfer
+                  </Button>
+                )}
+              </>
+            )
+          ) : (
+            <Button href="/send" kind="secondary">
+              Return to Send
+            </Button>
+          )}
+          {live.error ? <T role="bodySm">{live.error}</T> : null}
+        </View>
+      </Screen>
+    )
+  }
   const renew = () => {
     if (!isFiatCurrency(bill.fiatCurrency)) return
     store.set({ ...blankDraft(bill.fiatCurrency), amount: formatUnits(BigInt(bill.fiatMinor), 2), label: bill.label ?? '', last })
@@ -470,7 +545,7 @@ export function LiveBill({ id }: { id: string }) {
           </>
         ) : null}
         <PriceCredit at={bill.rateSourceAt} locale={LOCALE} />
-        {owner && signed && live.open ? (
+        {bill.kind !== 'send' && owner && signed && live.open ? (
           <Button
             kind="secondary"
             busy={live.busy}
@@ -533,7 +608,7 @@ export function LiveBill({ id }: { id: string }) {
             </Sheet>
           </>
         )}
-        {live.owner && address && signed && cluster === bill.cluster && (
+        {bill.kind !== 'send' && live.owner && address && signed && cluster === bill.cluster && (
           <PaymentReview key={id + address + cluster} bill={bill} address={address} />
         )}
         {live.error ? <T role="bodySm">{live.error}</T> : null}
@@ -578,7 +653,7 @@ function useTransferWallet(cluster: Bill['cluster'], payer: string) {
 function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
   const { id, cluster } = bill
   const { hidden } = usePrefs()
-  const label = bill.status === 'paying' ? 'Resume approval' : 'Pay ' + usdcAmount(bill.usdcBase)
+  const label = bill.status === 'paying' ? 'Resume approval' : (bill.kind === 'send' ? 'Send ' : 'Pay ') + usdcAmount(bill.usdcBase)
   const { checkWallet, signTransfer } = useTransferWallet(cluster, payer)
   const { costs, approve, busy, message, submitted, options, short, needsSol, cover, refresh } = usePayment(
     api,
@@ -630,7 +705,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
     )
   return (
     <Panel>
-      {!quote.activeRoute && (
+      {bill.kind !== 'send' && !quote.activeRoute && (
         <>
           <T role="rowTitle">Pay with</T>
           <View accessibilityRole="radiogroup" accessibilityLabel="Payment asset" style={{ gap: 6 }}>
@@ -681,6 +756,14 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
           {quote.pricesAt && <PriceCredit at={quote.pricesAt} locale={LOCALE} />}
         </>
       )}
+      {bill.kind === 'send' && (
+        <>
+          <Line label="Available">
+            <T role="buttonSm">{hidden ? '••••' : usdcAmount(quote.directUnits)}</T>
+          </Line>
+          {quote.rentLamports !== '0' && <T role="bodySm">This send opens a USDC account for the recipient.</T>}
+        </>
+      )}
       <Line label="Network fee">
         <T role="buttonSm">{say(quote.feeLamports)}</T>
       </Line>
@@ -695,7 +778,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
         Checked on Solana {cluster === 'devnet' ? 'Devnet' : 'Mainnet'} at {timeOnly(quote.checkedAt, LOCALE)}.
       </T>
 
-      <Line label="Pay from">
+      <Line label={bill.kind === 'send' ? 'Send from' : 'Pay from'}>
         <T role="mono">{shortAddress(payer)}</T>
       </Line>
       <T role="rowSub" selectable>
@@ -718,7 +801,10 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
           <Button kind="secondary" onPress={refresh}>
             Check balance
           </Button>
-          <Button kind={cluster === 'devnet' ? 'secondary' : 'primary'} href={{ pathname: '/connect', params: { then } }}>
+          <Button
+            kind={cluster === 'devnet' ? 'secondary' : 'primary'}
+            href={{ pathname: '/connect', params: { then: bill.kind === 'send' ? '/send' : then } }}
+          >
             Choose another wallet
           </Button>
         </>
@@ -840,7 +926,7 @@ function Receipt({ logo, address, bill, url }: { logo?: string | null; address?:
     <ReceiptCard
       logo={logo}
       label={bill.label}
-      kind={r.kind === 'charge' ? 'charge' : 'request'}
+      kind={r.kind === 'send' ? 'send' : r.kind === 'charge' ? 'charge' : 'request'}
       proof={receiptDetails(r, address, LOCALE)}
       url={API_URL.startsWith('http://localhost') && !process.env.EXPO_PUBLIC_SHARE_ORIGIN ? '' : url}
     />
@@ -856,7 +942,7 @@ function ReceiptCard({
 }: {
   logo?: string | null
   label?: string | null
-  kind: BillKind | 'refund'
+  kind: BillKind | 'refund' | 'send'
   proof: ReturnType<typeof receiptDetails>
   url: string
 }) {
@@ -941,7 +1027,7 @@ function ReceiptCard({
           Share receipt
         </Button>
       )}
-      {proof.incoming && kind !== 'refund' && (
+      {proof.incoming && kind !== 'send' && kind !== 'refund' && (
         <Button kind="tonal" href={kind === 'charge' ? '/charge' : '/request'}>
           {kind === 'charge' ? 'New charge' : 'New request'}
         </Button>

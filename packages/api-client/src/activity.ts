@@ -18,35 +18,56 @@ function describe(item: Entry, locale: string, hidden: boolean) {
   const { receipt, incoming } = item
   const paid = !!receipt
   const charge = item.kind === 'charge'
-  const name = item.needsReview
-    ? paid
-      ? 'Extra payment'
-      : item.status === 'underpaid'
-        ? 'Partial payment'
-        : 'Transfer to review'
-    : paid
-      ? incoming
-        ? charge
-          ? 'Sale received'
-          : 'Payment received'
-        : charge
-          ? 'Purchase'
-          : 'Payment sent'
-      : item.status === 'open'
-        ? charge
-          ? 'Charge open'
-          : 'Request open'
-        : item.status === 'expired'
-          ? charge
-            ? 'Charge expired'
-            : 'Request expired'
+  const name =
+    item.kind === 'send'
+      ? paid
+        ? incoming
+          ? 'Transfer received'
+          : 'Sent USDC'
+        : item.status === 'open'
+          ? 'Review send'
           : item.status === 'cancelled'
+            ? 'Transfer cancelled'
+            : item.status === 'expired'
+              ? 'Review expired'
+              : statusText[item.status]
+      : item.needsReview
+        ? paid
+          ? 'Extra payment'
+          : item.status === 'underpaid'
+            ? 'Partial payment'
+            : 'Transfer to review'
+        : paid
+          ? incoming
             ? charge
-              ? 'Charge cancelled'
-              : 'Request cancelled'
-            : statusText[item.status]
+              ? 'Sale received'
+              : 'Payment received'
+            : charge
+              ? 'Purchase'
+              : 'Payment sent'
+          : item.status === 'open'
+            ? charge
+              ? 'Charge open'
+              : 'Request open'
+            : item.status === 'expired'
+              ? charge
+                ? 'Charge expired'
+                : 'Request expired'
+              : item.status === 'cancelled'
+                ? charge
+                  ? 'Charge cancelled'
+                  : 'Request cancelled'
+                : statusText[item.status]
   const other = receipt ? (incoming ? receipt.payer : receipt.recipient) : null
-  const detail = item.label || (other ? (incoming ? 'From ' : 'To ') + shortAddress(other) : charge ? 'Shop charge' : 'Payment request')
+  const detail =
+    item.label ||
+    (other
+      ? (incoming ? 'From ' : 'To ') + shortAddress(other)
+      : item.kind === 'send'
+        ? 'To ' + item.recipient
+        : charge
+          ? 'Shop charge'
+          : 'Payment request')
   const paidSol = !incoming && receipt?.paidSol
   const input = incoming ? null : receipt?.jupiter
   const amount = input

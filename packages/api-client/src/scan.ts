@@ -128,6 +128,7 @@ export function useScanner(api: ApiClient, cluster: ClusterId, locale: string, o
     input,
     setInput,
     code,
+    sendTo: info?.kind === 'wallet' && !switchTo && code?.kind === 'key' ? address : null,
     counter: code?.kind === 'counter' ? code.id : null,
     bill,
     amount,

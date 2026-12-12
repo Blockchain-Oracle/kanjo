@@ -47,10 +47,10 @@ export function paymentRoutes(s: Services) {
   // account field is a proposed fee payer, never proof of identity or of payment.
   async function payable(id: string) {
     const [row] = await s.db
-      .select({ cluster: requests.cluster, status: requests.status, expiresAt: requests.expiresAt })
+      .select({ kind: requests.kind, cluster: requests.cluster, status: requests.status, expiresAt: requests.expiresAt })
       .from(requests)
       .where(eq(requests.id, id))
-    if (!row) throw notFound('This request could not be found.')
+    if (!row || row.kind === 'send') throw notFound('This request could not be found.')
     if (row.status === 'paid') throw new ApiError(409, 'already-paid', 'This request has already been paid.')
     if (!['open', 'paying'].includes(row.status) || row.expiresAt.getTime() <= Date.now())
       throw new ApiError(409, 'request-closed', 'This request is no longer open.')

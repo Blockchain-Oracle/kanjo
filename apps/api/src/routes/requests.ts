@@ -10,6 +10,7 @@ import {
   RATE_LOCK_MS,
   UNRESOLVED_ATTEMPT_STATUSES,
   fiatMinorToUsdcBase,
+  sendFiatMinor,
   rateProblem,
   shortAddress,
   type ClusterId,
@@ -23,7 +24,7 @@ import { ApiError, badRequest, notFound } from '../lib/errors'
 import { MissLimiter, clientIp } from '../lib/limits'
 import { valid } from '../lib/validate'
 import type { Services } from '../services'
-import { requireSession } from './auth'
+import { requireSession, currentSession } from './auth'
 
 const createInput = z
   .object({
@@ -48,12 +49,13 @@ export async function referenceSigner(s: Services, cluster: ClusterId, id: strin
     .digest()
   return createKeyPairSignerFromPrivateKeyBytes(seed)
 }
-export function publicBill(row: Bill, receiptId: string | null = null, submitted = false) {
+export function publicBill(row: Bill, receiptId: string | null = null, submitted = false, privateTransfer = false) {
   return {
     id: row.id,
     cluster: row.cluster,
     kind: row.kind,
     recipient: shortAddress(row.recipient),
+    ...(privateTransfer && row.kind === 'send' ? { transferTo: row.recipient, sender: row.ownerWallet } : {}),
     label: row.label,
     fiatMinor: row.fiatMinor.toString(),
     fiatCurrency: row.fiatCurrency,
@@ -106,7 +108,12 @@ export async function expireRequests(s: Services) {
 
 // Price before the write lock. Recheck the rate in the transaction that owns
 // the ticket number. Issuing and publishing either both commit or both roll back.
-export async function priceRequest(s: Services, cluster: ClusterId, fiatCurrency: z.infer<typeof FiatCurrencySchema>, fiatMinor: string) {
+export async function priceRequest(
+  s: Services,
+  cluster: ClusterId,
+  fiatCurrency: z.infer<typeof FiatCurrencySchema>,
+  fiatMinor: string | { exactBase: bigint; sender: string },
+) {
   const unavailable = () => new ApiError(503, 'rate-unavailable', 'A fresh USDC rate is unavailable. Try again shortly.')
   const rates = await s.market.rates().catch(() => {
     throw unavailable()
@@ -114,8 +121,10 @@ export async function priceRequest(s: Services, cluster: ClusterId, fiatCurrency
   const rate = rates.value.usdc[fiatCurrency]
   const at = rates.value.usdcUpdatedAt
   if (!rate || !at || rates.stale || rateProblem({ value: rate, sourceAt: at })) throw unavailable()
-  const minor = BigInt(fiatMinor)
-  const due = fiatMinorToUsdcBase(minor, fiatCurrency, rate)
+  const direct = typeof fiatMinor === 'string' ? null : fiatMinor
+  const minor = typeof fiatMinor === 'string' ? BigInt(fiatMinor) : sendFiatMinor(fiatMinor.exactBase, fiatCurrency, rate)
+  const due = direct?.exactBase ?? fiatMinorToUsdcBase(minor, fiatCurrency, rate)
+  if (minor > 9223372036854775807n) throw badRequest('Amount outside the supported range.')
   if (due > 18446744073709551615n) throw badRequest('This amount is too large for a USDC payment.')
   const id = randomBytes(18).toString('base64url')
   const reference = (await referenceSigner(s, cluster, id)).address
@@ -128,8 +137,9 @@ export async function priceRequest(s: Services, cluster: ClusterId, fiatCurrency
       label,
       idempotencyKey,
       payloadHash,
-    }: { kind: 'request' | 'charge'; recipient: string; label?: string; idempotencyKey: string; payloadHash: string },
+    }: { kind: 'request' | 'charge' | 'send'; recipient: string; label?: string; idempotencyKey: string; payloadHash: string },
   ) => {
+    if ((kind === 'send') !== !!direct) throw badRequest('Check the payment type.')
     const now = new Date()
     if (rateProblem({ value: rate, sourceAt: at }, now.getTime())) throw unavailable()
     const [created] = await tx
@@ -140,7 +150,8 @@ export async function priceRequest(s: Services, cluster: ClusterId, fiatCurrency
         cluster,
         reference,
         recipient,
-        ownerWallet: recipient,
+        ownerWallet: direct?.sender ?? recipient,
+        rounding: direct ? 'exact-usdc' : 'up-to-base-unit',
         label: label || null,
         fiatCurrency,
         fiatMinor: minor,
@@ -188,6 +199,53 @@ export function requestRoutes(s: Services) {
         return c.json({ items: recent.map((r) => publicBill(r.bill, r.receiptId, !!r.submitted)) })
       },
     )
+    .post(
+      '/sends',
+      signedIn,
+      valid(
+        'json',
+        z
+          .object({
+            sender: AddressSchema.refine(isBase58Address),
+            recipient: AddressSchema.refine(isBase58Address),
+            cluster: ClusterSchema,
+            usdcBase: BaseUnitsSchema,
+            fiatCurrency: FiatCurrencySchema,
+          })
+          .strict(),
+      ),
+      async (c) => {
+        c.header('Cache-Control', 'private, no-store')
+        const data = c.req.valid('json')
+        const { sender, recipient, cluster, fiatCurrency, usdcBase } = data
+        if (!c.var.session.wallets.includes(sender)) throw new ApiError(403, 'wallet-required', 'Choose the sending wallet again.')
+        if (sender === recipient) throw badRequest('Choose a different wallet to receive USDC.')
+        writes.take(sender)
+        const parsed = PublicIdSchema.safeParse(c.req.header('Idempotency-Key'))
+        if (!parsed.success) throw badRequest('A transfer identifier is required.')
+        const idempotencyKey = createHash('sha256')
+          .update('send:' + parsed.data)
+          .digest('hex')
+        const payloadHash = createHash('sha256').update(JSON.stringify(data)).digest('hex')
+        const unique = and(eq(requests.ownerWallet, sender), eq(requests.cluster, cluster), eq(requests.idempotencyKey, idempotencyKey))
+        const result = (row: Bill | undefined) => {
+          if (!row || row.kind !== 'send' || row.payloadHash !== payloadHash)
+            throw new ApiError(409, 'different-send', 'The transfer details changed. Review the address and amount.')
+          return { ...publicBill(row), sender, transferTo: row.recipient }
+        }
+        const [prior] = await s.db.select().from(requests).where(unique)
+        if (prior) return c.json(result(prior))
+        s.rpcMisses.take(clientIp(c))
+        const check = await s.chain.sendCheck(cluster, recipient)
+        if (check.stale || !check.value.destinationIsWallet) throw badRequest('Check the recipient’s Solana wallet address.')
+        const issue = await priceRequest(s, cluster, fiatCurrency, { sender, exactBase: BigInt(usdcBase) })
+        const created = await s.db.transaction(async (tx) => {
+          const row = await issue(tx, { kind: 'send', recipient, idempotencyKey, payloadHash })
+          return result(row ?? (await tx.select().from(requests).where(unique))[0])
+        })
+        return c.json(created)
+      },
+    )
     .post('/requests', signedIn, valid('json', createInput), async (c) => {
       const input = c.req.valid('json')
       const { recipient, cluster, kind, fiatCurrency, fiatMinor } = input
@@ -225,8 +283,12 @@ export function requestRoutes(s: Services) {
         .leftJoin(receipts, eq(requests.id, receipts.requestId))
         .leftJoin(attempts, and(eq(attempts.requestId, requests.id), inArray(attempts.status, ['signed', 'submitted', 'confirmed'])))
         .where(eq(requests.id, id))
+      if (result?.bill.kind === 'send' && result.bill.status !== 'paid') {
+        const session = await currentSession(s, c.req.header('authorization'))
+        if (!session?.wallets.includes(result.bill.ownerWallet)) throw notFound('This transfer is private to the sending wallet.')
+      }
       if (!result) throw notFound('This request could not be found. Check the link with the sender.')
-      return c.json(publicBill(result.bill, result.receiptId, !!result.submitted))
+      return c.json(publicBill(result.bill, result.receiptId, !!result.submitted, result.bill.status !== 'paid'))
     })
     .post(
       '/requests/:id/costs',

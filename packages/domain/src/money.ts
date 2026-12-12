@@ -115,3 +115,18 @@ export function rateProblem(
   if (now - at > RATE_MAX_AGE_MS) return 'stale'
   return null
 }
+
+/** A direct transfer is exact in USDC. Only its secondary display is rounded, to the nearest fiat minor unit. */
+export function sendFiatMinor(base: bigint, currency: FiatCurrency, price: string | number) {
+  const rate = parseDecimal(price)
+  if (base <= 0n || rate.digits <= 0n) throw new RangeError('Invalid transfer or rate')
+  const denominator = 10n ** BigInt(USDC_DECIMALS + rate.scale)
+  return (base * rate.digits * 10n ** BigInt(FIAT_MINOR_DIGITS[currency]) + denominator / 2n) / denominator
+}
+export const transferEntry = /^\d{0,14}(?:[.,]\d{0,6})?$/
+export function transferBase(text: string) {
+  if (!transferEntry.test(text)) return 0n
+  const [units = '', fraction = ''] = text.split(/[.,]/)
+  const raw = BigInt(units || '0') * 1000000n + BigInt(fraction.padEnd(6, '0'))
+  return raw <= 18446744073709551615n ? raw : 0n
+}

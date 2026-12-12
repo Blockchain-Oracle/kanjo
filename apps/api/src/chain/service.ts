@@ -9,7 +9,7 @@
 import { CACHE_TTL_MS, CLUSTERS, usdcNetwork, type ClusterId, type Fresh } from '@kanjo/domain'
 import { effectiveMultiplier, multiplierChangesAt, type ScaledUiAmountConfig } from '@kanjo/solana'
 import { getSeekerGenesisTokens } from '@solana-mobile/skr-genesis-token'
-import { address, getAddressEncoder, getProgramDerivedAddress, type Address } from '@solana/kit'
+import { address, isOffCurveAddress, getAddressEncoder, getProgramDerivedAddress, type Address } from '@solana/kit'
 
 import { cacheKey } from '../lib/keys'
 import type { SnapshotCache } from '../market/cache'
@@ -237,7 +237,8 @@ export class Chain {
             cluster,
             mint,
             destinationKind: destination.value.kind,
-            destinationIsWallet: destination.value.kind === 'wallet' && !usdcNetwork(to),
+            destinationIsWallet: destination.value.kind === 'wallet' && !usdcNetwork(to) && to !== SYSTEM_PROGRAM && !isOffCurveAddress(address(to)),
+            exists: destination.value.exists,
             tokenAccount,
             hasTokenAccount: ata.value != null,
             rentLamports: ata.value != null ? '0' : rent,

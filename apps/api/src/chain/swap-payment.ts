@@ -12,7 +12,8 @@ const stale = () => new ApiError(409, 'quote-expired', 'This swap quote changed 
 const conflict = () => new ApiError(409, 'busy', 'A payment is in progress. Check its status before paying again.')
 export async function swapQuote(s: Services, id: string, payer: string, cluster: ClusterId = 'devnet', mint: string = SOL_MINT) {
   const [bill] = await s.db.select().from(requests).where(eq(requests.id, id))
-  if (!bill || bill.cluster !== cluster || bill.recipient === payer) throw notFound('No checkout for this wallet and network.')
+  if (!bill || bill.kind === 'send' || bill.cluster !== cluster || bill.recipient === payer)
+    throw notFound('No checkout for this wallet and network.')
   if (bill.expiresAt.getTime() <= Date.now() || !['open', 'paying'].includes(bill.status)) throw stale()
   const [active] = await s.db.select().from(attempts).where(live(id))
   if (active) {
@@ -44,7 +45,8 @@ export async function approveSwap(
   return s.db.transaction(async (tx) => {
     const bill = await lockBill(tx, id)
     await checkCounter(tx, bill)
-    if (bill.cluster !== cluster || bill.recipient === payer || bill.expiresAt.getTime() <= Date.now()) throw stale()
+    if (bill.kind === 'send' || bill.cluster !== cluster || bill.recipient === payer || bill.expiresAt.getTime() <= Date.now())
+      throw stale()
     const [active] = await tx.select().from(attempts).where(live(id))
     if (active && (active.status !== 'open' || active.payer !== payer || active.swap?.quoteId !== quoteId || bill.status !== 'paying'))
       throw conflict()

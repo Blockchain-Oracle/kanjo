@@ -15,10 +15,13 @@ export type SessionEnv = { Variables: { session: SessionInfo } }
 const bearer = (header: string | undefined) => (header?.startsWith('Bearer ') ? header.slice(7).trim() : null)
 
 /** Requires `Authorization: Bearer <token>` for a live session; sets `c.var.session`. */
+export async function currentSession(s: Services, header: string | undefined) {
+  const token = bearer(header)
+  return token ? s.auth.session(token) : null
+}
 export function requireSession(s: Services) {
   return createMiddleware<SessionEnv>(async (c, next) => {
-    const token = bearer(c.req.header('authorization'))
-    const session = token ? await s.auth.session(token) : null
+    const session = await currentSession(s, c.req.header('authorization'))
     if (!session) throw unauthorized()
     c.set('session', session)
     await next()

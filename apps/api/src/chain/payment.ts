@@ -89,6 +89,13 @@ export type Approval = { sponsor?: string | null; feeLamports: string; rentLampo
 export async function prepare(s: Services, id: string, payer: string, cluster: ClusterId, approval: Approval | 'solana-pay') {
   return s.db.transaction(async (tx) => {
     const bill = await lockBill(tx, id)
+    if (bill.kind === 'send') {
+      if (approval === 'solana-pay' || payer !== bill.ownerWallet)
+        throw conflict('Only the selected sending wallet can approve this transfer.')
+      const destination = await s.chain.sendCheck(cluster, bill.recipient)
+      if (bill.cluster !== cluster || destination.stale || !destination.value.destinationIsWallet)
+        throw conflict('Check the recipient wallet and network again.')
+    }
     await checkCounter(tx, bill)
     if (bill.cluster !== cluster || !['open', 'paying'].includes(bill.status) || bill.expiresAt.getTime() <= Date.now())
       throw conflict('Check the network and request status before paying.')

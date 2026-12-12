@@ -31,7 +31,13 @@ const decision = owner.extend({
   choice: z.enum(['accept', 'keep']),
 })
 function verifyOwner(bill: Bill | undefined, scope: z.infer<typeof owner>, wallets: readonly string[]): asserts bill is Bill {
-  if (!bill || bill.cluster !== scope.cluster || bill.ownerWallet !== scope.address || !wallets.includes(scope.address))
+  if (
+    !bill ||
+    bill.kind === 'send' ||
+    bill.cluster !== scope.cluster ||
+    bill.ownerWallet !== scope.address ||
+    !wallets.includes(scope.address)
+  )
     throw notFound('This request is unavailable for the selected wallet and network.')
 }
 const conflict = () => new ApiError(409, 'check-transfers', 'The payment changed. Review the transfers again.')

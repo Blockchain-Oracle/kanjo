@@ -41,7 +41,8 @@ export function activityRoutes(s: Services) {
             and(eq(attempts.requestId, requests.id), eq(attempts.payer, address), inArray(attempts.status, UNRESOLVED_ATTEMPT_STATUSES)),
           ),
       )
-      const visible = or(owner, and(paid, sender), active)
+      const directRecipient = and(eq(requests.kind, 'send'), eq(requests.recipient, address), paid)
+      const visible = or(owner, and(paid, sender), active, directRecipient)
       const needsReview = and(
         owner,
         exists(
@@ -53,8 +54,8 @@ export function activityRoutes(s: Services) {
       )
       const filtering = {
         All: undefined,
-        Requests: owner,
-        Received: and(owner, paid),
+        Requests: and(owner, inArray(requests.kind, ['charge', 'request'])),
+        Received: and(eq(requests.recipient, address), paid),
         Sent: and(sender, paid),
         Pending: or(needsReview, inArray(requests.status, ['open', 'paying', 'checking', 'underpaid'])),
         Shop: and(owner, eq(requests.kind, 'charge')),
@@ -96,7 +97,7 @@ export function activityRoutes(s: Services) {
         return {
           ...publicBill(bill, receipt?.id ?? null),
           at: new Date(Math.max(bill.updatedAt.getTime(), bill.createdAt.getTime())).toISOString(),
-          incoming: bill.ownerWallet === address,
+          incoming: bill.recipient === address,
           needsReview,
           reviewBase,
           receipt: body ?? null,
