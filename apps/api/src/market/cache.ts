@@ -37,7 +37,7 @@ export interface GetOptions<T> {
   gate?: () => void
   /** Refresh even if fresh (the hot set keeping a key warm ahead of its viewers). */
   force?: boolean
-  /** How long a caller holding a stale copy waits for the refresh before taking the copy. */
+  /** Explicit waits also apply on a cold read. A stale rate cannot lock a payment. */
   waitMs?: number
 }
 
@@ -93,7 +93,7 @@ export class SnapshotCache {
     refresh.catch(() => {}) // a caller that already took the stale copy must not leave it unhandled
     if (!entry) return this.answer<T>(await refresh, false)
     // Just after a restart: answer at once from the snapshot, with its real times, and refresh behind it.
-    if (cold) return this.served<T>(entry)
+    if (cold && options.waitMs == null) return this.served<T>(entry)
 
     try {
       const waited = await Promise.race([refresh, sleep(options.waitMs ?? DEFAULT_WAIT_MS).then(() => null)])

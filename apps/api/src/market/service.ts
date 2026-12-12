@@ -221,6 +221,7 @@ export class Market {
     const pricesP = this.read<Answer>(cacheKey('cg', 'rates', 'full', ids, vs), {
       ttlMs: CACHE_TTL_MS.prices,
       hot: true,
+      waitMs: 4000, // A cold snapshot cannot price a request. Await the shared refresh first.
       stretch: false, // request pricing never waits on a stretched TTL; the rate guard needs it young
       load: async () => {
         const answer = await this.call<Answer>(
