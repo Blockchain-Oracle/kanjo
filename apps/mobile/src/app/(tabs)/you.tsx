@@ -141,6 +141,10 @@ export default function You() {
           />
         </Group>
 
+        <Group title="Cards">
+          <Row glyph="credit-card" title="Kanjo debit card" sub="Coming soon · Not yet available to order" />
+        </Group>
+
         <Group title="Notifications">
           <Row glyph="bell" title="Price alerts" sub="None yet" href="/alerts" />
           <Row

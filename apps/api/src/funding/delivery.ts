@@ -1,3 +1,4 @@
+import { syncSale } from './sell'
 import { CLUSTERS } from '@kanjo/domain'
 import { signature, isSignature } from '@solana/kit'
 import { and, eq, lte, asc, sql } from 'drizzle-orm'
@@ -222,7 +223,7 @@ export function cardSweep(s: Services) {
             .where(eq(cardOrders.id, row.id))
         return rows
       })
-      await Promise.allSettled(due.map((r) => reconcile(s, r)))
+      await Promise.allSettled(due.map((r) => (r.side === 'sell' ? syncSale(s, r) : reconcile(s, r))))
     } finally {
       running = false
     }

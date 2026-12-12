@@ -68,3 +68,4 @@ export {
 } from './counters'
 export { useSend } from './send'
 export { useFunding } from './funding'
+export { useCashOut } from './cash-out'

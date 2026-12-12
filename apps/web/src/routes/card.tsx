@@ -161,7 +161,8 @@ function Card() {
             <p className="body-sm">{f.warning}</p>
             <div className="spread">
               <label htmlFor="card-country">Country</label>
-              <label className="bill-select">
+              <label className="bill-select funding-country">
+                <span aria-hidden="true">{terms?.countryName ?? 'Choose country'} ▾</span>
                 <select
                   id="card-country"
                   value={terms?.country ?? d.country ?? ''}

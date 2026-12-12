@@ -7,7 +7,7 @@ import { shortAddress } from '@kanjo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
 
 import { useActiveWallet, usePrefs } from '@/lib/prefs'
-import { ClusterChip, KeepCase, Label, WayLink } from '@/ui/parts'
+import { ClusterChip, KeepCase, Label, WayLink, Row } from '@/ui/parts'
 import { Screen } from '@/ui/screen'
 
 export const Route = createFileRoute('/add')({
@@ -36,12 +36,7 @@ function AddMoney() {
               facts={['No cash value']}
             />
           )}
-          <WayLink
-            link={{ to: '/receive' }}
-            glyph="qr-code"
-            title="Receive from a wallet or exchange"
-            sub="Share your address and QR"
-          />
+          <WayLink link={{ to: '/receive' }} glyph="qr-code" title="Receive from a wallet or exchange" sub="Share your address and QR" />
           {mainnet ? (
             // Coinbase on Mainnet. Which country's cards it takes is read with the card flow (S06).
             <WayLink
@@ -62,6 +57,7 @@ function AddMoney() {
             />
           )}
         </div>
+        <Row glyph="credit-card" title="Kanjo debit card" sub="Coming soon · Not yet available to order" />
         {mainnet ? null : (
           <p className="body-sm">
             Devnet is for trying Kanjo with test funds.{' '}

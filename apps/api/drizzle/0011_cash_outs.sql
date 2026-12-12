@@ -1,0 +1,2 @@
+ALTER TABLE "card_orders" ADD COLUMN "side" text DEFAULT 'buy' NOT NULL;--> statement-breakpoint
+ALTER TABLE "card_orders" ADD CONSTRAINT "card_orders_side" CHECK ("card_orders"."side" in ('buy', 'sell'));

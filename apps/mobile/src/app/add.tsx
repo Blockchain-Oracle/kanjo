@@ -8,7 +8,7 @@ import { router } from 'expo-router'
 import { Platform, View } from 'react-native'
 
 import { useActiveWallet, usePrefs } from '@/lib/prefs'
-import { ClusterChip, KeepCase, Label, Option } from '@/ui/parts'
+import { ClusterChip, KeepCase, Label, Option, Row } from '@/ui/parts'
 import { Screen } from '@/ui/screen'
 import { T } from '@/ui/text'
 
@@ -30,7 +30,7 @@ export default function AddMoney() {
               glyph="drop"
               tone="ember"
               title="Get test funds"
-              sub={"Free Devnet SOL and test\u00a0USDC"}
+              sub={'Free Devnet SOL and test\u00a0USDC'}
               facts={['No cash value']}
               chevron
               onSelect={() => router.push('/test-funds')}
@@ -65,10 +65,16 @@ export default function AddMoney() {
             />
           )}
         </View>
+        <Row glyph="credit-card" title="Kanjo debit card" sub="Coming soon · Not yet available to order" subLines={2} />
         {mainnet ? null : (
           <T role="bodySm">
             Devnet is for trying Kanjo with test funds.{' '}
-            <T role="bodySm" accessibilityRole="link" style={{ textDecorationLine: 'underline' }} onPress={() => router.navigate({ pathname: '/you', params: { sheet: 'network' } })}>
+            <T
+              role="bodySm"
+              accessibilityRole="link"
+              style={{ textDecorationLine: 'underline' }}
+              onPress={() => router.navigate({ pathname: '/you', params: { sheet: 'network' } })}
+            >
               Switch to Mainnet
             </T>{' '}
             to add real money.

@@ -1,3 +1,4 @@
+import { guardDeposit } from '../funding/sell'
 import { createHash } from 'node:crypto'
 import { CLUSTERS, type ClusterId, UNRESOLVED_ATTEMPT_STATUSES } from '@kanjo/domain'
 import {
@@ -92,6 +93,7 @@ export async function prepare(s: Services, id: string, payer: string, cluster: C
     if (bill.kind === 'send') {
       if (approval === 'solana-pay' || payer !== bill.ownerWallet)
         throw conflict('Only the selected sending wallet can approve this transfer.')
+      await guardDeposit(s, tx, bill)
       const destination = await s.chain.sendCheck(cluster, bill.recipient)
       if (bill.cluster !== cluster || destination.stale || !destination.value.destinationIsWallet)
         throw conflict('Check the recipient wallet and network again.')
@@ -214,6 +216,7 @@ export async function submit(s: Services, id: string, cluster: ClusterId, reques
     if (!a || !wallets.includes(a.payer)) throw notFound('This payment is unavailable for the current wallet.')
     const { signature, wire } = await checkedTransaction(s, bill, a, encoded)
     if (a.signedTransaction === wire) return { id, signature, status: a.status }
+    await guardDeposit(s, tx, bill)
     if (a.status !== 'open' || bill.status !== 'paying') throw conflict('Check the payment status before trying again.')
     const height = await s.chain.rpc(cluster).getBlockHeight({ commitment: 'confirmed' }).send()
     if (!a.lastValidBlockHeight || height > a.lastValidBlockHeight)

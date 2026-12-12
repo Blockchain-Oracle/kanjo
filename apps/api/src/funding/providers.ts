@@ -20,7 +20,7 @@ type Method = z.infer<typeof method>
 export type FundingInput = { cluster: ClusterId; country?: string; currency: FiatCurrency; method: Method; minor?: string }
 const methods = { card: 'credit_debit_card', apple: 'apple_pay', google: 'google_pay' } as const
 const place = z.object({ alpha2: z.string().optional(), ipAddress: z.string(), isBuyAllowed: z.boolean(), isSellAllowed: z.boolean() })
-const countries = z.array(z.object({ alpha2: z.string(), name: z.string(), isBuyAllowed: z.boolean(), isSellAllowed: z.boolean() }))
+export const countries = z.array(z.object({ alpha2: z.string(), name: z.string(), isBuyAllowed: z.boolean(), isSellAllowed: z.boolean() }))
 const currencies = z.array(
   z.object({
     code: z.string(),
@@ -30,7 +30,7 @@ const currencies = z.array(
     supportsTestMode: z.boolean().optional(),
   }),
 )
-const countryMethods = z.object({
+export const countryMethods = z.object({
   countries: z.array(z.object({ id: z.string(), payment_methods: z.array(z.object({ id: z.string() })) })),
 })
 const currenciesByCountry = z.object({
@@ -111,7 +111,7 @@ type Price = { total: string; fee: string; network: string; extra: string; quote
 export class Funding {
   private readonly cache = new LRUCache<string, Promise<unknown>>({ max: 550, ttl: 900000 })
   constructor(private readonly cfg: Config) {}
-  private read<T>(key: string, fn: () => Promise<T>) {
+  read<T>(key: string, fn: () => Promise<T>) {
     const hit = this.cache.get(key)
     if (hit) return hit as Promise<T>
     const pending = fn().catch((e) => {

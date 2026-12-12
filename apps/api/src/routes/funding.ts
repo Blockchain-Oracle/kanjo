@@ -71,7 +71,14 @@ export function fundingRoutes(s: Services) {
       const rows = await s.db
         .select()
         .from(cardOrders)
-        .where(and(eq(cardOrders.cluster, cluster), eq(cardOrders.wallet, wallet), id ? eq(cardOrders.id, id) : undefined))
+        .where(
+          and(
+            eq(cardOrders.cluster, cluster),
+            eq(cardOrders.side, 'buy'),
+            eq(cardOrders.wallet, wallet),
+            id ? eq(cardOrders.id, id) : undefined,
+          ),
+        )
         .orderBy(desc(cardOrders.createdAt))
         .limit(20)
       if (id && !rows.length) throw notFound('No matching top-up for this wallet and network.')
@@ -85,7 +92,12 @@ export function fundingRoutes(s: Services) {
       if (!key.success) throw badRequest('A top-up reference is required.')
       writes.take(wallet)
       const ip = sourceIp(c, s.config)
-      const existing = and(eq(cardOrders.wallet, wallet), eq(cardOrders.cluster, cluster), eq(cardOrders.intentKey, key.data))
+      const existing = and(
+        eq(cardOrders.side, 'buy'),
+        eq(cardOrders.wallet, wallet),
+        eq(cardOrders.cluster, cluster),
+        eq(cardOrders.intentKey, key.data),
+      )
       const prior = async () => {
         const [row] = await s.db.select().from(cardOrders).where(existing)
         if (!row) return null
@@ -170,7 +182,7 @@ export function fundingRoutes(s: Services) {
       const [row] = await s.db
         .select()
         .from(cardOrders)
-        .where(and(eq(cardOrders.id, id), eq(cardOrders.cluster, cluster), eq(cardOrders.wallet, wallet)))
+        .where(and(eq(cardOrders.id, id), eq(cardOrders.cluster, cluster), eq(cardOrders.side, 'buy'), eq(cardOrders.wallet, wallet)))
       if (!row) throw notFound('No matching top-up for this wallet and network.')
       return c.json(describe(await reconcile(s, row)))
     })

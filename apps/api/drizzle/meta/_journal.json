@@ -78,6 +78,13 @@
       "when": 1797083647124,
       "tag": "0010_card_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797084512273,
+      "tag": "0011_cash_outs",
+      "breakpoints": true
     }
   ]
 }

@@ -544,3 +544,21 @@
   font-size: clamp(24px, 6vw, 36px);
   font-variant-numeric: tabular-nums;
 }
+.funding .funding-country {
+  position: relative;
+  min-height: 48px;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+.funding-country:focus-within {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+.funding .funding-country select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}

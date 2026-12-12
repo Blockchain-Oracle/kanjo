@@ -4,6 +4,7 @@ import {
   cardMethods,
   cardStatus,
   formatUnits,
+  quotedFiat,
   requestMinor,
   shortAddress,
   lockedFiat,
@@ -185,9 +186,9 @@ export function useFunding({ api, cluster, wallet, store, request, returned, pla
   }
   const rows = quote
     ? [
-        ['Provider fee', quote.fee + ' ' + currency],
-        ['Network fee', quote.network + ' ' + currency],
-        ...(Number(quote.extra) ? [['Other fees', quote.extra + ' ' + currency]] : []),
+        ['Provider fee', quotedFiat(quote.fee) + ' ' + currency],
+        ['Network fee', quotedFiat(quote.network) + ' ' + currency],
+        ...(Number(quote.extra) ? [['Other fees', quotedFiat(quote.extra) + ' ' + currency]] : []),
         ...(test ? [['Full quote', formatUnits(BigInt(quote.quotedBase), 9) + ' SOL']] : []),
         ['Estimated delivery', formatUnits(BigInt(quote.deliveryBase), test ? 9 : 6) + ' ' + asset],
       ]

@@ -490,6 +490,7 @@ export const cardOrders = pgTable(
     cluster: cluster('cluster').notNull(),
     wallet: text('wallet').notNull(),
     provider: text('provider').notNull(),
+    side: text('side').notNull().default('buy'),
     providerOrderId: text('provider_order_id'),
     intentKey: text('intent_key'),
     deliverySignature: text('delivery_signature'),
@@ -507,6 +508,7 @@ export const cardOrders = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
+    check('card_orders_side', oneOf(t.side, ['buy', 'sell'])),
     unique('card_orders_intent').on(t.cluster, t.wallet, t.intentKey),
     unique('card_orders_delivery').on(t.cluster, t.deliverySignature),
     index('card_orders_check').on(t.nextCheckAt),
