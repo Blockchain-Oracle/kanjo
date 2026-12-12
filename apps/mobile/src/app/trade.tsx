@@ -1,16 +1,18 @@
-import { CLUSTERS, AddressSchema, shortAddress, dateTime, usdcNetwork } from '@kanjo/domain'
+import { CLUSTERS, AddressSchema, shortAddress, dateTime, usdcNetwork, ago, COINGECKO_CREDIT_URL } from '@kanjo/domain'
 import type { Side } from '@kanjo/api-client'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { SwapAssets } from '@/ui/swap-assets'
 import { Pair } from '@/ui/trade-pair'
-import { View, Linking } from 'react-native'
+import { View, Linking, Image, Pressable } from 'react-native'
 import { useTradeTicket, useTrader } from '@/lib/trade'
 import { setPrefs, usePrefs, LOCALE } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
 import { Screen } from '@/ui/screen'
-import { Button, CopyButton, TextButton, Logo, PriceCredit, ClusterChip } from '@/ui/parts'
+import { Button, CopyButton, TextButton, Logo, ClusterChip } from '@/ui/parts'
 import { T } from '@/ui/text'
+import { Icon } from '@/ui/marks'
+import { useView } from '@/lib/view'
 
 export default function Trade() {
   const {
@@ -41,7 +43,8 @@ export default function Trade() {
         <View style={{ gap: 20 }}>
           <T role="title">This market trades on Mainnet</T>
           <T role="bodySm">
-            Devnet test funds can’t buy this asset. Mainnet uses real money. Switching networks leaves both balances unchanged.
+            Devnet test funds can’t buy this asset. Mainnet uses real money. Switching networks leaves both balances
+            unchanged.
           </T>
           <T role="monoSm" selectable>
             {mint}
@@ -86,11 +89,17 @@ function Ticket({
   const [picking, pick] = useState<'pay' | 'receive' | null>(null)
   const [expanded, expand] = useState(false)
   const [showDetails, toggleDetails] = useState(false)
+  const [recent, showRecent] = useState(false)
+  const { hidden } = useView()
   const pending = t.open
   const switchOrder = () => {
     if (!pending) return
     if (pending.mint === mint && pending.review.counter === counter) t.reopen(pending)
-    else router.push({ pathname: '/trade', params: { mint: pending.mint, counter: pending.review.counter, side: pending.review.side } })
+    else
+      router.push({
+        pathname: '/trade',
+        params: { mint: pending.mint, counter: pending.review.counter, side: pending.review.side },
+      })
   }
   const cta = t.orderMissing ? (
     <Button onPress={t.refresh}>Check status</Button>
@@ -124,21 +133,32 @@ function Ticket({
     </Button>
   )
   return (
-    <Screen kind="pushed" title="Trade" parent="Market" back="/explore" actions={<ClusterChip cluster="mainnet" short />} dock={cta}>
+    <Screen
+      kind="pushed"
+      title={counter && !order ? 'Swap' : 'Trade'}
+      parent="Market"
+      back="/explore"
+      actions={<ClusterChip cluster="mainnet" short />}
+      dock={cta}
+    >
       <View style={{ gap: 18 }}>
         {t.origin ? <T role="bodySm">{t.origin}</T> : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Logo symbol={t.symbol} src={t.token?.image} size={44} />
-          <View style={{ flex: 1 }}>
-            <T role="rowTitle">{counter ? t.pay + ' → ' + t.receive : (t.token?.name ?? t.symbol)}</T>
-            <T role="rowSub">
-              {counter
-                ? shortAddress(d.side === 'buy' ? counter : mint) + ' → ' + shortAddress(d.side === 'buy' ? mint : counter)
-                : 'Solana Mainnet · ' + shortAddress(mint)}
-            </T>
+        {order ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Logo symbol={t.symbol} src={t.token?.image} size={44} />
+            <View style={{ flex: 1 }}>
+              <T role="rowTitle">{counter ? t.pay + ' → ' + t.receive : (t.token?.name ?? t.symbol)}</T>
+              <T role="rowSub">
+                {counter
+                  ? shortAddress(d.side === 'buy' ? counter : mint) +
+                    ' → ' +
+                    shortAddress(d.side === 'buy' ? mint : counter)
+                  : 'Solana Mainnet · ' + shortAddress(mint)}
+              </T>
+            </View>
+            {!counter ? <CopyButton text={mint} label="Copy mint" /> : null}
           </View>
-          {!counter ? <CopyButton text={mint} label="Copy mint" /> : null}
-        </View>
+        ) : null}
         {order && summary ? (
           <View style={{ gap: 12 }}>
             <T role="title">{summary.title}</T>
@@ -152,7 +172,9 @@ function Ticket({
               <T role="rowSub">{dateTime(summary.at, LOCALE)}</T>
             )}
             <Figures rows={summary.rows} />
-            <TextButton onPress={() => toggleDetails(!showDetails)}>{showDetails ? 'Hide details' : 'Trade details'}</TextButton>
+            <TextButton onPress={() => toggleDetails(!showDetails)}>
+              {showDetails ? 'Hide details' : 'Trade details'}
+            </TextButton>
             {showDetails ? (
               <>
                 <Figures rows={summary.details} />
@@ -171,7 +193,10 @@ function Ticket({
               </>
             ) : null}
             {summary.signature ? (
-              <Button kind="secondary" onPress={() => void Linking.openURL(CLUSTERS.mainnet.explorerTx(summary.signature!))}>
+              <Button
+                kind="secondary"
+                onPress={() => void Linking.openURL(CLUSTERS.mainnet.explorerTx(summary.signature!))}
+              >
                 Open Solana Explorer
               </Button>
             ) : null}
@@ -185,7 +210,7 @@ function Ticket({
               <SwapAssets
                 picking={picking}
                 source={picking === 'pay' ? t.receiveMint : t.payMint}
-                exclude={picking === 'pay' ? t.payMint : t.receiveMint}
+                currentMint={picking === 'pay' ? t.payMint : t.receiveMint}
                 symbol={picking === 'pay' ? t.receive : t.pay}
                 amount={null}
                 close={() => pick(null)}
@@ -199,39 +224,80 @@ function Ticket({
             <Pair
               t={t}
               pick={pick}
-              flip={() => t.flip((next) => router.replace({ pathname: '/trade', params: { mint, counter, side: next, alert } }))}
+              flip={() =>
+                t.flip((next) => router.replace({ pathname: '/trade', params: { mint, counter, side: next, alert } }))
+              }
             />
             {t.noRoute ? (
               <T role="bodySm" accessibilityLiveRegion="polite">
                 No route for {t.pay} to {t.receive} at this amount. Change the amount or choose another market.
               </T>
             ) : null}
-            {q && t.seconds ? (
-              <>
-                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <T role="rowTitle" tnum>
-                      {d.target ? 'Est. ' + q.receive : 'Min. ' + q.minimum} {t.receive}
-                    </T>
-                    <T role="rowSub">{t.unitRate}</T>
-                    <T role="rowSub">Jupiter · {t.seconds}s</T>
-                  </View>
-                  <TextButton onPress={() => expand(!expanded)}>{expanded ? 'Hide details' : 'Quote details'}</TextButton>
+            <View style={{ marginTop: -10 }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={expanded ? 'Hide details' : 'Quote details'}
+                accessibilityState={{ expanded }}
+                onPress={() => expand(!expanded)}
+                style={{ flexDirection: 'row', minHeight: 48, gap: 8, paddingHorizontal: 8, alignItems: 'center' }}
+              >
+                <T role="rowTitle" tnum style={{ flex: 1 }}>
+                  {t.unitRate ?? 'Swap details'}
+                </T>
+                <View style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }}>
+                  <Icon name="caret-down" size={17} />
                 </View>
-                {expanded ? <Figures rows={t.estimateRows} /> : null}
-              </>
+              </Pressable>
+              {expanded ? (
+                <View style={{ gap: 8 }}>
+                  {q ? <Figures rows={t.estimateRows} /> : null}
+                  {!hidden && Number(t.available) > 0 && t.reserve ? (
+                    <T role="rowSub">{t.reserve} SOL set aside for fees and rent</T>
+                  ) : null}
+                  {[
+                    { label: t.pay, key: t.payMint },
+                    { label: t.receive, key: t.receiveMint },
+                  ].map(({ label, key }) => (
+                    <View key={key} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                      <T role="bodySm" style={{ flex: 1 }}>
+                        {label} · {shortAddress(key)}
+                      </T>
+                      <CopyButton text={key} label={'Copy ' + label + ' mint'} />
+                    </View>
+                  ))}
+                  {address ? <T role="rowSub">From {shortAddress(address)}</T> : null}
+                  {t.at ? <T role="rowSub">USD prices updated {ago(t.at, LOCALE)}</T> : null}
+                </View>
+              ) : null}
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel="Price data provided by CoinGecko"
+                onPress={() => void Linking.openURL(COINGECKO_CREDIT_URL)}
+                style={{ minHeight: 48, flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 5 }}
+              >
+                <T role="rowSub">Price data provided by</T>
+                <Image
+                  source={require('@kanjo/tokens/coingecko.png')}
+                  style={{ width: 18, height: 18 }}
+                  resizeMode="contain"
+                />
+                <T role="rowSub">CoinGecko</T>
+              </Pressable>
+            </View>
+            {pending ? <T role="bodySm">Check your open trade first.</T> : null}
+            {t.history.length ? (
+              <TextButton onPress={() => showRecent(!recent)}>
+                {recent ? 'Hide recent trades' : 'Recent trades'}
+              </TextButton>
             ) : null}
-            {pending ? (
-              <T role="bodySm">Check your open trade first.</T>
-            ) : address ? (
-              <T role="rowSub">From {shortAddress(address)}</T>
-            ) : null}
-            {t.history.length ? <T role="title">Recent trades</T> : null}
-            {t.history.slice(0, 5).map((r) => (
-              <Button kind="secondary" key={r.id} onPress={() => t.reopen(r)}>
-                {r.review.counter ? 'Swap' : r.review.side === 'buy' ? 'Buy' : 'Sell'} · {r.status} · {dateTime(r.createdAt, LOCALE)}
-              </Button>
-            ))}
+            {recent
+              ? t.history.slice(0, 5).map((r) => (
+                  <Button kind="secondary" key={r.id} onPress={() => t.reopen(r)}>
+                    {r.review.counter ? 'Swap' : r.review.side === 'buy' ? 'Buy' : 'Sell'} · {r.status} ·{' '}
+                    {dateTime(r.createdAt, LOCALE)}
+                  </Button>
+                ))
+              : null}
             {t.historyFailed ? <T role="rowSub">Trade history is unavailable.</T> : null}
           </>
         )}
@@ -240,7 +306,6 @@ function Ticket({
             {t.error}
           </T>
         ) : null}
-        <PriceCredit locale={LOCALE} at={t.at} />
       </View>
     </Screen>
   )
@@ -252,7 +317,14 @@ function Figures({ rows }: { rows: [string, string][] }) {
       {rows.map(([label, value]) => (
         <View
           key={label}
-          style={{ flexDirection: 'row', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderColor: p.line, alignItems: 'center' }}
+          style={{
+            flexDirection: 'row',
+            gap: 12,
+            paddingVertical: 12,
+            borderBottomWidth: 1,
+            borderColor: p.line,
+            alignItems: 'center',
+          }}
         >
           <T role="rowSub" style={{ flex: 1 }}>
             {label}

@@ -5,6 +5,8 @@ import {
   MAINNET_COINS,
   rawToShown,
   summarizeWallet,
+  swapAssets,
+  type SwapAsset,
   type ClusterId,
   CoinIdSchema,
   discoverAssets,
@@ -106,17 +108,27 @@ export function useDiscovery(queries: Queries, initial: Category = 'Crypto') {
   }
 }
 
+/** The picker and Max must agree about which wallet snapshot may be shown. */
+function useWalletSnapshot(queries: Queries, cluster: ClusterId, owner: string, enabled: boolean) {
+  const q = useQuery({ ...queries.holdings(cluster, owner), enabled })
+  const snapshot =
+    enabled && !q.isError && !q.data?.stale && q.data?.value.owner === owner && q.data.value.cluster === cluster ? q.data.value : undefined
+  return {
+    snapshot,
+    loading: enabled && q.isLoading,
+    unavailable: enabled && (q.isError || (!!q.data && !snapshot)),
+    retry: () => void q.refetch(),
+  }
+}
+
 /** Match balances by network and mint, including scaled token units. Never turn an incomplete read into zero. */
 export function useAssetBalance(queries: Queries, cluster: ClusterId, owner: string, mint: string, output?: string) {
-  const enabled = !!owner && !!mint
-  const q = useQuery({ ...queries.holdings(cluster, owner), enabled })
-  const current = enabled && !q.isError && q.data && !q.data.stale
-  const lines = current ? summarizeWallet(q.data!.value.holdings, 1, [mint]).lines : []
+  const { snapshot, unavailable, retry } = useWalletSnapshot(queries, cluster, owner, !!owner && !!mint)
+  const lines = snapshot ? summarizeWallet(snapshot.holdings, 1, [mint]).lines : []
   const find = (key: string) => {
     const line = lines.find((item) => item.mint === key)
     return line && !line.rpcDisagrees ? line.shown : null
   }
-  const snapshot = current ? q.data?.value : undefined
   const source = snapshot?.holdings.find(
     (h) => h.mint === mint && h.tradeSource && h.matchesRpc !== false && h.multiplier && h.shown !== null,
   )
@@ -138,8 +150,8 @@ export function useAssetBalance(queries: Queries, cluster: ClusterId, owner: str
     portion,
     reserve: reserve && reserve !== '0' ? rawToShown(BigInt(reserve), 9) : null,
     find,
-    unavailable: enabled && (q.isError || !!q.data?.stale),
-    retry: () => void q.refetch(),
+    unavailable,
+    retry,
   }
 }
 /** Resolve the pair by its Solana mints. Two issuers may use the same ticker. */
@@ -148,13 +160,15 @@ export function useSwapAssets(
   source: string,
   select: (mint: string, side: 'buy' | 'sell', counter?: string) => void,
   choosingPay = false,
-  exclude?: string,
+  currentMint?: string,
+  owner = '',
+  locale = 'en-US',
 ) {
   const cash = CLUSTERS.mainnet.usdcMint
   const buy = source === cash
   const client = useQueryClient()
   const anchor = useQuery(queries.token(MAINNET_COINS[source] ? '' : source))
-  const current = useQuery(queries.token(exclude && !MAINNET_COINS[exclude] ? exclude : ''))
+  const current = useQuery(queries.token(currentMint && !MAINNET_COINS[currentMint] ? currentMint : ''))
   const [text, filter] = useState('')
   const [count, show] = useState(12)
   const [busy, pending] = useState(false)
@@ -162,45 +176,35 @@ export function useSwapAssets(
   const rates = useQuery(queries.rates())
   const markets = useQuery(queries.markets())
   const stocks = useQuery(queries.stocks())
-  type Item = { issuer?: string; id: string; mint?: string; symbol: string; name: string; image?: string | null }
-  const assets: Item[] = []
-  const catalog = (stocks.data?.value ?? []).flatMap((s) => ('solana' in s && s.solana ? [s] : []))
-  const issued = new Set(catalog.flatMap((s) => s.solana.map((t) => t.id)))
-  const push = (option: Item, matched = false) => {
-    if (
-      !issued.has(option.id) &&
-      option.mint !== source &&
-      (!exclude || (option.mint !== exclude && option.id !== current.data?.value.coingeckoId && option.id !== MAINNET_COINS[exclude])) &&
-      option.id !== anchor.data?.value.coingeckoId &&
-      option.id !== MAINNET_COINS[source] &&
-      !assets.some((t) => t.id === option.id) &&
-      (matched || [option.name, option.symbol, option.mint].some((s) => s?.toLowerCase().includes(text.trim().toLowerCase())))
-    )
-      assets.push(option)
-  }
-  if (!buy) push({ id: 'usd-coin', symbol: 'USDC', mint: cash, name: 'USD Coin', image: rates.data?.value.coins['usd-coin']?.image })
+  const wallet = useWalletSnapshot(queries, 'mainnet', owner, !!owner)
+  const coins: SwapAsset[] = [
+    { id: 'usd-coin', symbol: 'USDC', mint: cash, name: 'USD Coin', image: rates.data?.value.coins['usd-coin']?.image },
+  ]
   for (const coin of Object.values(rates.data?.value.coins ?? {})) {
     if (coin.id !== 'usd-coin' && coin.symbol && coin.name)
-      push({ ...coin, mint: Object.keys(MAINNET_COINS).find((m) => MAINNET_COINS[m] === coin.id), symbol: coin.symbol, name: coin.name })
+      coins.push({ id: coin.id, symbol: coin.symbol, name: coin.name, image: coin.image })
   }
-  for (const stock of catalog) {
-    const { company, explicit } = stockMatch(stock, text)
-    if (!explicit && stock.solana.some((t) => t.mint === source)) continue
-    const token = explicit ?? primaryStockToken(stock.solana)
-    if (!token?.symbol || !isBase58Address(token.mint)) continue
-    push(
-      { id: token.mint, mint: token.mint, name: stock.name, symbol: token.symbol, image: stock.image, issuer: token.issuer ?? undefined },
-      company || !!explicit,
-    )
-  }
-  for (const coin of markets.data?.value ?? []) if (coin.id !== 'usd-coin') push(coin)
-  const choose = async (item: Item) => {
+  const assets = swapAssets({
+    source,
+    currentMint,
+    currentId: current.data?.value.coingeckoId,
+    sourceId: anchor.data?.value.coingeckoId,
+    coins,
+    query: text,
+    locale,
+    paying: choosingPay,
+    markets: markets.data?.value ?? [],
+    stocks: (stocks.data?.value ?? []).flatMap((s) => ('solana' in s && s.solana ? [s] : [])),
+    holdings: wallet.snapshot?.holdings,
+    pricesStale: wallet.snapshot?.prices.stale ?? true,
+  })
+  const choose = async (item: SwapAsset) => {
     if (busy) return
     pending(true)
     say('')
     try {
       const mint = item.mint ?? (await client.fetchQuery(queries.coin(item.id))).value.mint
-      if (!mint || !isBase58Address(mint) || mint === source || mint === exclude) {
+      if (!mint || !isBase58Address(mint) || mint === source || mint === currentMint) {
         say('This asset has no matching Solana market.')
         return
       }
@@ -225,7 +229,9 @@ export function useSwapAssets(
     choose,
     busy,
     error,
-    loading: markets.isLoading || stocks.isLoading,
+    balanceError: wallet.unavailable,
+    retryBalances: wallet.retry,
+    loading: markets.isLoading || stocks.isLoading || wallet.loading,
     partial: markets.isError || stocks.isError,
   }
 }

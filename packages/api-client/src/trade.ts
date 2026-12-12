@@ -12,6 +12,7 @@ import {
   percent,
   PublicIdSchema,
   shortAddress,
+  swapAmount,
   toBase64,
   WalletProblem,
 } from '@kanjo/domain'
@@ -173,8 +174,12 @@ export function useTrade(
     },
     staleTime: 12000,
     gcTime: 0,
-    retry: (attempt, error) => attempt < 1 && apiProblem(error).status === 429,
-    retryDelay: 5500,
+    // Only this read-only estimate may retry. Never replay a trade or wallet approval.
+    retry: (attempt, error) => {
+      const { status, code } = apiProblem(error)
+      return attempt < 1 && (status === 429 || (status === 502 && code === 'provider-unavailable'))
+    },
+    retryDelay: (_, error) => (apiProblem(error).status === 429 ? 5500 : 900),
     refetchOnWindowFocus: false,
   })
   const activeId = d.last
@@ -267,7 +272,7 @@ export function useTrade(
       ? '1 ' +
         pay +
         ' ≈ ' +
-        (Number(quoted.receive) / Number(quoted.amount)).toLocaleString(locale, { maximumSignificantDigits: 6 }) +
+        (Number(quoted.receive) / Number(quoted.amount)).toLocaleString(locale, { maximumSignificantDigits: 4 }) +
         ' ' +
         receive
       : null
@@ -355,12 +360,15 @@ export function useTrade(
     }
   }
   const historyItems = (history.data ?? []).filter((o) => o.mint === mint && o.review.counter === counter && o.status !== 'expired')
-  const estimateRows: [string, string][] = estimate
+  const estimateRows: [string, string][] = quoted
     ? [
-        ['Minimum received', estimate.minimum + ' ' + receive],
-        ['Slippage limit', percent(estimate.slippageBps / 100, locale)],
-        ['Price impact', estimate.priceImpactPct == null ? 'Unavailable' : percent(estimate.priceImpactPct * 100, locale, { digits: 4 })],
-        ['Route', estimate.venues.join(' → ')],
+        ['You pay', quoted.amount + ' ' + pay],
+        ['Estimated receive', quoted.receive + ' ' + receive],
+        ['Minimum received', quoted.minimum + ' ' + receive],
+        ['Quote', 'Jupiter · ' + seconds + 's'],
+        ['Slippage limit', percent(quoted.slippageBps / 100, locale)],
+        ['Price impact', quoted.priceImpactPct == null ? 'Unavailable' : percent(quoted.priceImpactPct * 100, locale, { digits: 4 })],
+        ['Route', quoted.venues.join(' → ')],
       ]
     : []
   const error =
@@ -380,6 +388,10 @@ export function useTrade(
     refreshNeeded,
     payUsd,
     receiveUsd,
+    compactPay: swapAmount(payValue),
+    compactReceive: swapAmount(receiveValue),
+    compactBalance: available != null ? swapAmount(available) : null,
+    presets: Number(available) > 0 && !amount,
     payMint,
     receiveMint,
     unitRate,

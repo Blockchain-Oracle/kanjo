@@ -1,14 +1,15 @@
 import { lazy, Suspense, useState } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { CLUSTERS, AddressSchema, shortAddress, dateTime, usdcNetwork } from '@kanjo/domain'
+import gecko from '@kanjo/tokens/coingecko.png'
+import { CLUSTERS, AddressSchema, shortAddress, dateTime, usdcNetwork, ago, COINGECKO_CREDIT_URL } from '@kanjo/domain'
 import type { Side } from '@kanjo/api-client'
 import { useTradeTicket, useTrader } from '@/lib/trade'
 import { useView } from '@/lib/view'
 import { setPrefs, usePrefs, LOCALE } from '@/lib/prefs'
 import { SwapAssets } from '@/ui/swap-assets'
 import { DockSlot, Screen } from '@/ui/screen'
-import { CopyButton, PriceCredit, ClusterChip } from '@/ui/parts'
+import { CopyButton, ClusterChip } from '@/ui/parts'
 import { Icon, Logo } from '@/ui/marks'
 import '@/styles/trade.css'
 
@@ -48,7 +49,8 @@ function Trade() {
         <div className="stack desk-narrow">
           <h2 className="title">This market trades on Mainnet</h2>
           <p className="body-sm">
-            Devnet test funds can’t buy this asset. Mainnet uses real money. Switching networks leaves both balances unchanged.
+            Devnet test funds can’t buy this asset. Mainnet uses real money. Switching networks leaves both balances
+            unchanged.
           </p>
           <p className="mono address-full">{mint}</p>
           <button className="button" onClick={() => setPrefs({ cluster: 'mainnet' })}>
@@ -92,26 +94,51 @@ function Ticket({
     { hidden } = view
   const [picking, pick] = useState<'pay' | 'receive' | null>(null)
   const [fiat, toggle] = useState(false)
+  const [focused, focus] = useState<string | null>(null)
   const navigate = Route.useNavigate()
   const t = useTradeTicket(mint, side, address, resume, alert, counter)
   const { estimate: q, order, summary, d, open } = t
   const [expanded, expand] = useState(false)
   const [showDetails, toggleDetails] = useState(false)
   const local = t.balanceValue(view.fxRate, view.currency)
+  const balance = hidden || t.available == null ? null : fiat && local ? '≈ ' + local : t.compactBalance
+  const hasFunds = !!balance && Number(t.available) > 0
+  const portion = (n: number) => (
+    <button
+      key={n}
+      className="pair-portion"
+      disabled={t.busy}
+      onClick={() => t.usePortion(n)}
+      title={'Use ' + n + '% of available ' + t.pay}
+    >
+      <span>{n === 100 ? 'Max' : n + '%'}</span>
+    </button>
+  )
   const field = (out: boolean) => {
     const symbol = out ? t.receive : t.pay
     const id = out ? 'receive-size' : 'trade-size'
-    const value = out ? t.receiveValue : t.payValue
+    const exact = out ? t.receiveValue : t.payValue
+    const value = focused === id ? exact : out ? t.compactReceive : t.compactPay
     return (
       <div className="trade-box">
         <div className="spread">
           <label className="body-sm" htmlFor={id}>
             {out ? (d.target ? 'Receive at least' : 'You receive') : 'You pay'}
           </label>
-          {!out && !hidden && t.available != null ? (
-            <button className="text-button" disabled={!local} onClick={() => toggle(!fiat)}>
-              {fiat && local ? '≈ ' + local : t.available + ' ' + t.pay} available
-            </button>
+          {!out && balance ? (
+            <div className="pair-funds">
+              <button
+                className="pair-balance tnum"
+                disabled={!local}
+                onClick={() => toggle(!fiat)}
+                aria-label={(fiat && local ? local : t.available + ' ' + t.pay) + ' available'}
+                title={local ? 'Show balance in ' + (fiat ? t.pay : view.currency) : undefined}
+              >
+                <Icon name="wallet" size="sm" />
+                <span>{balance}</span>
+              </button>
+              {hasFunds ? portion(100) : null}
+            </div>
           ) : null}
           {out && t.checking ? (
             <span role="status" className="row-sub">
@@ -129,10 +156,18 @@ function Ticket({
               autoComplete="off"
               aria-label={out ? 'Receive in ' + symbol : 'Amount in ' + symbol}
               value={value}
+              title={exact && exact !== value ? exact + ' ' + symbol : undefined}
+              onBlur={() => focus(null)}
               style={{ fontSize: 'clamp(14px,' + Math.floor(150 / Math.max(value.length, 1)) + 'cqi,38px)' }}
               placeholder={!!d.target !== out && t.checking ? '…' : '0'}
               onFocus={(e) => {
-                if (!!d.target !== out) e.currentTarget.select()
+                focus(id)
+                if (exact && (!!d.target !== out || exact !== value)) {
+                  const input = e.currentTarget
+                  requestAnimationFrame(() => {
+                    if (input === document.activeElement && input.value === exact) input.select()
+                  })
+                }
               }}
               onChange={(e) => t.edit(e.target.value, out)}
             />
@@ -148,9 +183,17 @@ function Ticket({
             <Icon name="caret-down" size="sm" />
           </button>
         </div>
-        <p className="pair-usd tnum" aria-live="polite">
-          {out ? t.receiveUsd : t.payUsd}
-        </p>
+        <div className="pair-values">
+          {!out && hasFunds && t.presets ? (
+            <div className="pair-portions" aria-label="Use available balance" role="group">
+              {[25, 50, 75].map(portion)}
+            </div>
+          ) : (
+            <p className="pair-usd tnum" aria-live="polite">
+              {out ? t.receiveUsd : t.payUsd}
+            </p>
+          )}
+        </div>
       </div>
     )
   }
@@ -170,7 +213,13 @@ function Ticket({
       action('Refresh quote', () => void t.review())
     ) : t.device?.via === 'privy' ? (
       <Suspense fallback={<p>Opening wallet…</p>}>
-        <PrivyPayment payer={address} cluster="mainnet" label={t.approveLabel} busy={t.busy || !!t.error} approve={t.approve} />
+        <PrivyPayment
+          payer={address}
+          cluster="mainnet"
+          label={t.approveLabel}
+          busy={t.busy || !!t.error}
+          approve={t.approve}
+        />
       </Suspense>
     ) : (
       action(t.approveLabel, () => void t.approve(t.signTransfer), !!t.error)
@@ -179,7 +228,11 @@ function Ticket({
     open.mint === mint && open.review.counter === counter ? (
       action('Check open trade', () => t.reopen(open))
     ) : (
-      <Link className="button" to="/trade" search={{ mint: open.mint, counter: open.review.counter, side: open.review.side }}>
+      <Link
+        className="button"
+        to="/trade"
+        search={{ mint: open.mint, counter: open.review.counter, side: open.review.side }}
+      >
         Check open trade
       </Link>
     )
@@ -194,24 +247,40 @@ function Ticket({
       Set up wallet to trade
     </Link>
   ) : (
-    action(counter ? 'Review swap' : d.side === 'buy' ? 'Review buy' : 'Review sale', () => void t.review(), !t.canReview)
+    action(
+      counter ? 'Review swap' : d.side === 'buy' ? 'Review buy' : 'Review sale',
+      () => void t.review(),
+      !t.canReview,
+    )
   )
   return (
-    <Screen kind="pushed" title="Trade" back="/explore" narrow actions={<ClusterChip cluster="mainnet" short />} dock={cta} slotted>
+    <Screen
+      kind="pushed"
+      title={counter && !order ? 'Swap' : 'Trade'}
+      back="/explore"
+      narrow
+      actions={<ClusterChip cluster="mainnet" short />}
+      dock={cta}
+      slotted
+    >
       <div className="stack desk-narrow trade-ticket">
         {t.origin ? <p className="body-sm">{t.origin}</p> : null}
-        <div className="cluster">
-          <Logo symbol={t.symbol} src={t.token?.image} size="lg" />
-          <div className="row-main">
-            <h2 className="row-title">{counter ? t.pay + ' → ' + t.receive : (t.token?.name ?? t.symbol)}</h2>
-            <p className="row-sub">
-              {counter
-                ? shortAddress(d.side === 'buy' ? counter : mint) + ' → ' + shortAddress(d.side === 'buy' ? mint : counter)
-                : 'Solana Mainnet · ' + shortAddress(mint)}
-            </p>
+        {order ? (
+          <div className="cluster">
+            <Logo symbol={t.symbol} src={t.token?.image} size="lg" />
+            <div className="row-main">
+              <h2 className="row-title">{counter ? t.pay + ' → ' + t.receive : (t.token?.name ?? t.symbol)}</h2>
+              <p className="row-sub">
+                {counter
+                  ? shortAddress(d.side === 'buy' ? counter : mint) +
+                    ' → ' +
+                    shortAddress(d.side === 'buy' ? mint : counter)
+                  : 'Solana Mainnet · ' + shortAddress(mint)}
+              </p>
+            </div>
+            {!counter ? <CopyButton text={mint} label="Copy mint" /> : null}
           </div>
-          {!counter ? <CopyButton text={mint} label="Copy mint" /> : null}
-        </div>
+        ) : null}
         {order && summary ? (
           <section className="stack-sm">
             <h2 className="title">{summary.title}</h2>
@@ -225,7 +294,12 @@ function Ticket({
               <p className="body-sm">{dateTime(summary.at, LOCALE)}</p>
             )}
             <Figures rows={summary.rows} />
-            <button type="button" className="text-button" aria-expanded={showDetails} onClick={() => toggleDetails(!showDetails)}>
+            <button
+              type="button"
+              className="text-button"
+              aria-expanded={showDetails}
+              onClick={() => toggleDetails(!showDetails)}
+            >
               {showDetails ? 'Hide details' : 'Trade details'}
             </button>
             {showDetails ? (
@@ -263,7 +337,7 @@ function Ticket({
               <SwapAssets
                 picking={picking}
                 source={picking === 'pay' ? t.receiveMint : t.payMint}
-                exclude={picking === 'pay' ? t.payMint : t.receiveMint}
+                currentMint={picking === 'pay' ? t.payMint : t.receiveMint}
                 symbol={picking === 'pay' ? t.receive : t.pay}
                 amount={null}
                 close={() => pick(null)}
@@ -280,57 +354,68 @@ function Ticket({
                 className="pair-flip"
                 aria-label={counter ? 'Reverse swap' : d.side === 'buy' ? 'Sell instead' : 'Buy instead'}
                 disabled={t.busy}
-                onClick={() => t.flip((next) => void navigate({ search: { mint, counter, side: next, alert }, replace: true }))}
+                onClick={() =>
+                  t.flip((next) => void navigate({ search: { mint, counter, side: next, alert }, replace: true }))
+                }
               >
                 <Icon name="arrows-down-up" />
               </button>
               {field(true)}
             </div>
-            {!hidden && Number(t.available) > 0 ? (
-              <>
-                <div className="market-tabs" aria-label="Use available balance" role="group">
-                  {[25, 50, 75, 100].map((n) => (
-                    <button key={n} disabled={t.busy} onClick={() => t.usePortion(n)}>
-                      {n === 100 ? 'Max' : n + '%'}
-                    </button>
-                  ))}
-                </div>
-                {t.reserve ? <p className="row-sub">{t.reserve} SOL set aside for fees and rent</p> : null}
-              </>
-            ) : null}
             {t.noRoute ? (
               <p role="status">
                 No route for {t.pay} to {t.receive} at this amount. Change the amount or choose another market.
               </p>
             ) : null}
-            {q && t.seconds ? (
-              <div className="stack-sm">
-                <div className="spread">
-                  <div>
-                    <strong className="row-title tnum">
-                      {d.target ? 'Est. ' + q.receive : 'Min. ' + q.minimum} {t.receive}
-                    </strong>
-                    <p className="row-sub">{t.unitRate}</p>
-                    <p className="row-sub">Jupiter · {t.seconds}s</p>
-                  </div>
-                  <button type="button" className="text-button" aria-expanded={expanded} onClick={() => expand(!expanded)}>
-                    {expanded ? 'Hide details' : 'Quote details'}
-                  </button>
-                </div>
-                {expanded ? <Figures rows={t.estimateRows} /> : null}
-              </div>
-            ) : null}
-            {open ? (
-              <p className="body-sm">Check your open trade first.</p>
-            ) : address ? (
-              <p className="row-sub">From {shortAddress(address)}</p>
-            ) : null}
-            {t.history.length ? <h2 className="title">Recent trades</h2> : null}
-            {t.history.slice(0, 5).map((r) => (
-              <button className="button secondary" key={r.id} onClick={() => t.reopen(r)}>
-                {r.review.counter ? 'Swap' : r.review.side === 'buy' ? 'Buy' : 'Sell'} · {r.status} · {dateTime(r.createdAt, LOCALE)}
+            <div className="pair-info">
+              <button
+                type="button"
+                className="pair-summary"
+                aria-label={expanded ? 'Hide details' : 'Quote details'}
+                aria-expanded={expanded}
+                onClick={() => expand(!expanded)}
+              >
+                <span className="tnum">{t.unitRate ?? 'Swap details'}</span>
+                <Icon name="caret-down" size="sm" />
               </button>
-            ))}
+              {expanded ? (
+                <div className="stack-sm">
+                  {q ? <Figures rows={t.estimateRows} /> : null}
+                  {hasFunds && t.reserve ? (
+                    <p className="row-sub">{t.reserve} SOL set aside for fees and rent</p>
+                  ) : null}
+                  {[
+                    { label: t.pay, key: t.payMint },
+                    { label: t.receive, key: t.receiveMint },
+                  ].map(({ label, key }) => (
+                    <div className="spread" key={key}>
+                      <span className="body-sm">
+                        {label} · {shortAddress(key)}
+                      </span>
+                      <CopyButton text={key} label={'Copy ' + label + ' mint'} />
+                    </div>
+                  ))}
+                  {address ? <p className="row-sub">From {shortAddress(address)}</p> : null}
+                  {t.at ? <p className="row-sub">USD prices updated {ago(t.at, LOCALE)}</p> : null}
+                </div>
+              ) : null}
+              <a className="pair-source" href={COINGECKO_CREDIT_URL} target="_blank" rel="noopener">
+                Price data provided by <img src={gecko} alt="" />
+                CoinGecko
+              </a>
+            </div>
+            {open ? <p className="body-sm">Check your open trade first.</p> : null}
+            {t.history.length ? (
+              <details className="pair-history">
+                <summary>Recent trades</summary>
+                {t.history.slice(0, 5).map((r) => (
+                  <button className="button secondary" key={r.id} onClick={() => t.reopen(r)}>
+                    {r.review.counter ? 'Swap' : r.review.side === 'buy' ? 'Buy' : 'Sell'} · {r.status} ·{' '}
+                    {dateTime(r.createdAt, LOCALE)}
+                  </button>
+                ))}
+              </details>
+            ) : null}
             {t.historyFailed ? <p className="body-sm">Trade history is unavailable.</p> : null}
           </>
         )}
@@ -340,7 +425,6 @@ function Ticket({
           </p>
         ) : null}
         <DockSlot />
-        <PriceCredit locale={LOCALE} at={t.at} />
       </div>
     </Screen>
   )

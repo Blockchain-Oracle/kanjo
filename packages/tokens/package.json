@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Ember, generated from context/design/DESIGN.md: theme colours, glow, type roles, radii, motion, icons and flags for the web and native apps.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./coingecko.png": "./vendor/coingecko-symbol.png"
   },
   "scripts": {
     "tokens": "node scripts/build.mjs",

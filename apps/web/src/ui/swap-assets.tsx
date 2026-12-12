@@ -1,22 +1,28 @@
-import { setPrefs } from '@/lib/prefs'
+import { Fragment } from 'react'
+import '@/styles/trade.css'
+import { setPrefs, useActiveWallet } from '@/lib/prefs'
 import { useSwapAssets } from '@kanjo/api-client'
 import { queries } from '@/lib/api'
 import { useView } from '@/lib/view'
 import { Sheet } from './sheet'
-import { Logo, Icon } from './marks'
+import { Icon, Logo } from './marks'
 import { PriceCredit } from './parts'
 type Props = {
   picking?: 'pay' | 'receive'
-  exclude?: string
+  currentMint?: string
   source: string
   symbol: string
   amount: string | null
   select: (mint: string, side: 'buy' | 'sell', counter?: string) => void
   close: () => void
 }
-export function SwapAssets({ source, symbol, amount, select, close, picking, exclude }: Props) {
-  const a = useSwapAssets(queries, source, select, picking === 'pay', exclude)
+export function SwapAssets({ source, symbol, amount, select, close, picking, currentMint }: Props) {
   const view = useView()
+  const wallet = useActiveWallet()
+  const owner = view.cluster === 'mainnet' && !view.hidden && wallet?.cluster === 'mainnet' ? wallet.address : ''
+  const a = useSwapAssets(queries, source, select, picking === 'pay', currentMint, owner, view.locale)
+  const balance = owner ? amount : null
+  const grouped = a.assets[0]?.balance != null
   const status =
     a.error ||
     (a.busy
@@ -30,7 +36,12 @@ export function SwapAssets({ source, symbol, amount, select, close, picking, exc
             : '')
 
   return (
-    <Sheet title={picking ? (picking === 'pay' ? 'You pay' : 'You receive') : 'Swap ' + symbol} open onClose={close} locked={a.busy}>
+    <Sheet
+      title={picking ? (picking === 'pay' ? 'You pay' : 'You receive') : 'Swap ' + symbol}
+      open
+      onClose={close}
+      locked={a.busy}
+    >
       {view.cluster === 'devnet' ? (
         <div className="stack">
           <p>Swaps use real funds on Mainnet. Your Devnet balance stays separate.</p>
@@ -42,10 +53,10 @@ export function SwapAssets({ source, symbol, amount, select, close, picking, exc
           </button>
         </div>
       ) : (
-        <div className="stack-sm">
-          {amount != null ? (
+        <div className="stack-sm swap-picker">
+          {balance != null ? (
             <p className="body-sm">
-              Mainnet · Balance {amount} {symbol}
+              Mainnet · Balance {balance} {symbol}
             </p>
           ) : null}
           <input
@@ -56,24 +67,51 @@ export function SwapAssets({ source, symbol, amount, select, close, picking, exc
             placeholder="Search tokens, stocks or funds"
             onChange={(e) => a.setText(e.target.value)}
           />
-          <strong>
+          <span className={grouped ? 'row-sub' : 'row-title'}>
             {picking
               ? 'Mainnet · ' + (picking === 'pay' ? 'Receive ' : 'Pay ') + symbol
-              : amount == null
+              : balance == null
                 ? 'You receive · Mainnet'
                 : 'You receive'}
-          </strong>
+          </span>
           {status ? <p role="status">{status}</p> : null}
-          {a.assets.map((item) => (
-            <button className="row" disabled={a.busy} key={item.id} onClick={() => void a.choose(item)}>
-              <Logo src={item.image} symbol={item.symbol} />
-              <span className="row-main">
-                <span className="row-title">{item.name}</span>
-                <span className="row-sub">{[item.symbol, item.issuer].filter(Boolean).join(' · ')}</span>
-              </span>
-              <Icon name="caret-right" />
+          {a.balanceError ? (
+            <button className="text-button" onClick={a.retryBalances}>
+              Retry balances
             </button>
-          ))}
+          ) : null}
+          {a.assets.map((item, index) => {
+            const selected = !!currentMint && item.mint === currentMint
+            return (
+              <Fragment key={item.id}>
+                {grouped && index === 0 ? <h3 className="row-title">Your assets</h3> : null}
+                {item.balance == null && a.assets[index - 1]?.balance != null ? (
+                  <h3 className="row-title">More assets</h3>
+                ) : null}
+                <button
+                  className="row"
+                  aria-current={selected}
+                  disabled={a.busy}
+                  onClick={selected ? close : () => void a.choose(item)}
+                >
+                  <Logo src={item.image} symbol={item.symbol} />
+                  <span className="row-main">
+                    <span className="row-title">
+                      {item.name}
+                      {selected ? <Icon name="check" size="sm" /> : null}
+                    </span>
+                    <span className="row-sub">{[item.symbol, item.issuer].filter(Boolean).join(' · ')}</span>
+                  </span>
+                  {item.balance != null ? (
+                    <span className="row-end tnum">
+                      <span className="row-title">{item.balance}</span>
+                      {item.usd ? <span className="row-sub">{item.usd}</span> : null}
+                    </span>
+                  ) : null}
+                </button>
+              </Fragment>
+            )
+          })}
           {a.more ? (
             <button className="text-button" onClick={a.more}>
               Show more

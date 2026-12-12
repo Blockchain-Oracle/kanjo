@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Icon } from './marks'
 import { Pressable, TextInput, View } from 'react-native'
-import { useEmber } from '@/lib/theme'
+import { mix, useEmber } from '@/lib/theme'
 import { useView } from '@/lib/view'
 import type { useTradeTicket } from '@/lib/trade'
 import { T, FACE } from './text'
@@ -12,11 +12,48 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
   const p = useEmber(),
     view = useView()
   const [fiat, toggle] = useState(false)
+  const [focused, focus] = useState<boolean | null>(null)
   const [widths, measure] = useState([155, 155])
   const local = t.balanceValue(view.fxRate, view.currency)
+  const balance = view.hidden || t.available == null ? null : fiat && local ? '≈ ' + local : t.compactBalance
+  const hasFunds = !!balance && Number(t.available) > 0
+
+  function portion(percent: number) {
+    const max = percent === 100
+    return (
+      <Pressable
+        key={percent}
+        accessibilityRole="button"
+        accessibilityHint={`Use ${percent}% of your available ${t.pay} balance`}
+        disabled={t.busy}
+        onPress={() => t.usePortion(percent)}
+        style={({ pressed }) => ({
+          minWidth: 48,
+          minHeight: 48,
+          justifyContent: 'center',
+          opacity: pressed || t.busy ? 0.6 : 1,
+        })}
+      >
+        <View
+          style={{
+            backgroundColor: max ? mix(p.ember, 14) : p.raised,
+            borderRadius: 18,
+            paddingVertical: 5,
+            paddingHorizontal: 8,
+          }}
+        >
+          <T role="rowSub" tone="fg" style={{ textAlign: 'center' }}>
+            {max ? 'Max' : percent + '%'}
+          </T>
+        </View>
+      </Pressable>
+    )
+  }
+
   function panel(out: boolean) {
     const active = !!t.d.target === out
-    const amount = out ? t.receiveValue : t.payValue
+    const exact = out ? t.receiveValue : t.payValue
+    const amount = focused === out ? exact : out ? t.compactReceive : t.compactPay
     const symbol = out ? t.receive : t.pay
     const image = out ? t.receiveImage : t.payImage
     const label = out ? (t.d.target ? 'Receive at least' : 'You receive') : 'You pay'
@@ -26,24 +63,39 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
           backgroundColor: p.inset,
           borderRadius: 24,
           paddingHorizontal: 18,
-          paddingTop: out ? 22 : 4,
-          paddingBottom: out ? 14 : 22,
+          paddingTop: out ? 12 : 4,
+          paddingBottom: out ? 12 : 18,
         }}
       >
-        <View style={{ flexDirection: 'row', minHeight: 48, gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            minHeight: 48,
+            columnGap: 8,
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
           <T role="rowSub">{label}</T>
-          {!out && !view.hidden && t.available != null ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Available balance"
-              disabled={!local}
-              style={{ minHeight: 48, maxWidth: '70%', justifyContent: 'center' }}
-              onPress={() => toggle(!fiat)}
-            >
-              <T role="rowSub" numberOfLines={1} adjustsFontSizeToFit>
-                {fiat && local ? '≈ ' + local : t.available + ' ' + t.pay} available
-              </T>
-            </Pressable>
+          {!out && balance ? (
+            <View style={{ flexDirection: 'row', flexShrink: 1, marginLeft: 'auto', alignItems: 'center', gap: 6 }}>
+              <Pressable
+                accessibilityRole={local ? 'button' : 'text'}
+                accessibilityLabel="Available balance"
+                accessibilityValue={{ text: fiat && local ? local : t.available + ' ' + t.pay }}
+                accessibilityHint={local ? 'Show balance in ' + (fiat ? t.pay : view.currency) : undefined}
+                disabled={!local}
+                style={{ minHeight: 48, flexDirection: 'row', flexShrink: 1, gap: 4, alignItems: 'center' }}
+                onPress={() => toggle(!fiat)}
+              >
+                <Icon name="wallet" size={16} color={p.fg2} />
+                <T role="rowSub" tnum style={{ flexShrink: 1 }}>
+                  {balance}
+                </T>
+              </Pressable>
+              {hasFunds ? portion(100) : null}
+            </View>
           ) : null}
           {out && t.checking ? (
             <T role="rowSub" accessibilityLiveRegion="polite">
@@ -55,7 +107,11 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
           <TextInput
             onLayout={({ nativeEvent: { layout } }) =>
               measure((values) =>
-                values[Number(out)] === layout.width ? values : out ? [values[0]!, layout.width] : [layout.width, values[1]!],
+                values[Number(out)] === layout.width
+                  ? values
+                  : out
+                    ? [values[0]!, layout.width]
+                    : [layout.width, values[1]!],
               )
             }
             style={{
@@ -63,7 +119,10 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
               minHeight: 52,
               fontFamily: FACE[500],
               color: p.fg,
-              fontSize: Math.max(14, Math.min(37, Math.floor(((widths[Number(out)]! - 4) * 1.5) / Math.max(amount.length, 1)))),
+              fontSize: Math.max(
+                14,
+                Math.min(37, Math.floor(((widths[Number(out)]! - 4) * 1.5) / Math.max(amount.length, 1))),
+              ),
               padding: 0,
             }}
             editable={!t.busy}
@@ -71,7 +130,9 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
             returnKeyType="done"
             accessibilityLabel={out ? 'Receive in ' + symbol : 'Amount in ' + symbol}
             value={amount}
-            selectTextOnFocus={!active}
+            onFocus={() => focus(out)}
+            onBlur={() => focus((side) => (side === out ? null : side))}
+            selectTextOnFocus={!active || amount !== exact}
             placeholder={!active && t.checking ? '…' : '0'}
             placeholderTextColor={p.fg2}
             onChangeText={(v) => t.edit(v, out)}
@@ -99,57 +160,36 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
             <Icon name="caret-down" size={14} color={p.fg2} />
           </Pressable>
         </View>
-        <T role="bodySm" tnum accessibilityLiveRegion="polite" style={{ color: p.fg2 }}>
-          {out ? t.receiveUsd : t.payUsd}
-        </T>
+        <View style={{ minHeight: 48, justifyContent: 'center' }}>
+          {!out && hasFunds && t.presets ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>{[25, 50, 75].map(portion)}</View>
+          ) : (
+            <T role="bodySm" tnum accessibilityLiveRegion="polite" style={{ color: p.fg2 }}>
+              {out ? t.receiveUsd : t.payUsd}
+            </T>
+          )}
+        </View>
       </View>
     )
   }
   return (
-    <View style={{ gap: 6 }}>
-      <View>
-        {panel(false)}
-        <IconButton
-          glyph="arrows-down-up"
-          label={t.counter ? 'Reverse swap' : t.d.side === 'buy' ? 'Sell instead' : 'Buy instead'}
-          style={{
-            alignSelf: 'center',
-            zIndex: 1,
-            marginVertical: -21,
-            backgroundColor: p.raised,
-            borderRadius: 26,
-            borderWidth: 3,
-            borderColor: p.surface,
-          }}
-          onPress={flip}
-        />
-        {panel(true)}
-      </View>
-      {!view.hidden && Number(t.available) > 0 ? (
-        <>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {[25, 50, 75, 100].map((n) => (
-              <Pressable
-                key={n}
-                accessibilityRole="button"
-                disabled={t.busy}
-                onPress={() => t.usePortion(n)}
-                style={{
-                  flex: 1,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: p.inset,
-                  borderRadius: 24,
-                  minHeight: 48,
-                }}
-              >
-                <T role="buttonSm">{n === 100 ? 'Max' : n + '%'}</T>
-              </Pressable>
-            ))}
-          </View>
-          {t.reserve ? <T role="rowSub">{t.reserve} SOL set aside for fees and rent</T> : null}
-        </>
-      ) : null}
+    <View>
+      {panel(false)}
+      <IconButton
+        glyph="arrows-down-up"
+        label={t.counter ? 'Reverse swap' : t.d.side === 'buy' ? 'Sell instead' : 'Buy instead'}
+        style={{
+          alignSelf: 'center',
+          zIndex: 1,
+          marginVertical: -21,
+          backgroundColor: p.raised,
+          borderRadius: 17,
+          borderWidth: 4,
+          borderColor: p.surface,
+        }}
+        onPress={flip}
+      />
+      {panel(true)}
     </View>
   )
 }
