@@ -13,7 +13,7 @@ import {
   type ClusterId,
 } from '@kanjo/domain'
 import { createKeyPairSignerFromPrivateKeyBytes } from '@solana/kit'
-import { and, eq, inArray, lte } from 'drizzle-orm'
+import { and, desc, eq, inArray, lte } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { attempts, receipts, requests } from '../db/schema'
@@ -106,6 +106,26 @@ export function requestRoutes(s: Services) {
   const writes = new MissLimiter(30, 1200)
   const signedIn = requireSession(s)
   return new Hono()
+    .get(
+      '/requests',
+      signedIn,
+      valid('query', z.object({ address: AddressSchema, cluster: ClusterSchema, kind: z.enum(['request', 'charge']) })),
+      async (c) => {
+        const { address, cluster, kind } = c.req.valid('query')
+        if (!c.var.session.wallets.includes(address))
+          throw new ApiError(403, 'wallet-required', 'Sign in with this wallet to see its requests.')
+        reads.take(clientIp(c))
+        c.header('Cache-Control', 'private, no-store')
+        const recent = await s.db
+          .select({ bill: requests, receiptId: receipts.id })
+          .from(requests)
+          .leftJoin(receipts, eq(receipts.requestId, requests.id))
+          .where(and(eq(requests.cluster, cluster), eq(requests.ownerWallet, address), eq(requests.kind, kind)))
+          .orderBy(desc(requests.createdAt), desc(requests.id))
+          .limit(20)
+        return c.json({ items: recent.map((r) => publicBill(r.bill, r.receiptId)) })
+      },
+    )
     .post('/requests', signedIn, valid('json', createInput), async (c) => {
       const input = c.req.valid('json')
       const { recipient, cluster, kind, fiatCurrency, fiatMinor } = input

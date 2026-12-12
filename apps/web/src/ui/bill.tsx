@@ -1,3 +1,4 @@
+import { Sheet } from './sheet'
 import { useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
 import {
   FIAT_CURRENCIES,
@@ -191,12 +192,55 @@ export function BillEntry({ kind }: { kind: BillKind }) {
           </>
         )}
         {b.problem ? <p role="alert">{b.problem}</p> : null}
+        {b.verified ? (
+          <button className="button secondary" disabled={b.busy} onClick={() => b.setShowRecent(true)}>
+            Recent {kind}s
+          </button>
+        ) : null}
         {b.previous ? (
           <Link className="text-button" to="/r/$id" params={{ id: b.previous }}>
             View last {kind}
           </Link>
         ) : null}
       </div>
+      <Sheet open={b.showRecent} onClose={() => b.setShowRecent(false)} title={charge ? 'Recent charges' : 'Recent requests'}>
+        <div className="stack-sm">
+          <p className="body-sm">Reuse the amount and note at a fresh rate. You’ll confirm the receiving wallet again.</p>
+          {b.recent.isError ? (
+            <button type="button" className="button secondary" onClick={() => void b.recent.refetch()}>
+              Retry recent {kind}s
+            </button>
+          ) : b.recent.isPending ? (
+            <p>Loading…</p>
+          ) : !b.recent.data.items.length ? (
+            <p>No {kind}s yet on this network.</p>
+          ) : (
+            b.recent.data.items.map((item) => (
+              <div className="bill-card" key={item.id}>
+                <strong>{lockedFiat(item.fiatMinor, item.fiatCurrency, LOCALE)}</strong>
+                {item.label ? <p className="bill-address">{item.label}</p> : null}
+                <p className="body-sm">
+                  {statusText[item.status]} · {new Date(item.createdAt).toLocaleString(LOCALE)}
+                </p>
+                <div className="spread wrap">
+                  <button
+                    className="button secondary small"
+                    onClick={() => {
+                      b.setShowRecent(false)
+                      open(item.id)
+                    }}
+                  >
+                    View
+                  </button>
+                  <button className="button small" onClick={() => b.reuse(item)}>
+                    Use as template
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </Sheet>
     </Screen>
   )
 }

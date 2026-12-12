@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import {
   amountEntry,
+  isFiatCurrency,
   requestMinor,
   rateProblem,
   fiatMinorToUsdcBase,
@@ -43,6 +44,20 @@ export function useBillEntry({
   now: number
 }) {
   const draft = store.use()
+  const [showRecent, setShowRecent] = useState(false)
+  const recent = useQuery({
+    queryKey: ['recentBills', cluster, kind, address],
+    enabled: showRecent && !!address && verified && online,
+    queryFn: () => parseResponse(api.v1.requests.$get({ query: { address: address ?? '', cluster, kind } })),
+    retry: false,
+    gcTime: 0,
+    refetchOnMount: 'always',
+  })
+  function reuse(item: Bill) {
+    if (!isFiatCurrency(item.fiatCurrency) || item.cluster !== cluster || item.kind !== kind) return
+    edit({ currency: item.fiatCurrency, amount: formatUnits(BigInt(item.fiatMinor), 2), label: item.label ?? '' })
+    setShowRecent(false)
+  }
   const [confirmed, setConfirmed] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
@@ -117,6 +132,11 @@ export function useBillEntry({
   }
   return {
     draft,
+    reuse,
+    showRecent: showRecent && verified,
+    setShowRecent,
+    recent,
+    verified,
     edit,
     digit,
     submit,

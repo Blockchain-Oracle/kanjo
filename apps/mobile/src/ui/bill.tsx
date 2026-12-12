@@ -263,6 +263,11 @@ export function BillEntry({ kind }: { kind: BillKind }) {
             {b.problem}
           </T>
         ) : null}
+        {b.verified ? (
+          <Button kind="secondary" disabled={b.busy} onPress={() => b.setShowRecent(true)}>
+            Recent {kind}s
+          </Button>
+        ) : null}
         {b.previous ? <TextButton onPress={() => open(b.previous!)}>View last {kind}</TextButton> : null}
       </View>
       <Sheet open={show} title="Request currency" onClose={() => setShow(false)}>
@@ -279,6 +284,40 @@ export function BillEntry({ kind }: { kind: BillKind }) {
             }}
           />
         ))}
+      </Sheet>
+      <Sheet open={b.showRecent} onClose={() => b.setShowRecent(false)} title={charge ? 'Recent charges' : 'Recent requests'}>
+        <View style={{ gap: 12 }}>
+          <T role="bodySm">Reuse the amount and note at a fresh rate. You’ll confirm the receiving wallet again.</T>
+          {b.recent.isError ? (
+            <Button kind="secondary" onPress={() => void b.recent.refetch()}>
+              Retry recent {kind}s
+            </Button>
+          ) : b.recent.isPending ? (
+            <T>Loading…</T>
+          ) : !b.recent.data.items.length ? (
+            <T>No {kind}s yet on this network.</T>
+          ) : (
+            b.recent.data.items.map((item) => (
+              <Panel key={item.id}>
+                <T role="title">{lockedFiat(item.fiatMinor, item.fiatCurrency, LOCALE)}</T>
+                {item.label ? <T role="body">{item.label}</T> : null}
+                <T role="rowSub">
+                  {statusText[item.status]} · {new Date(item.createdAt).toLocaleString(LOCALE)}
+                </T>
+                <Button
+                  kind="secondary"
+                  onPress={() => {
+                    b.setShowRecent(false)
+                    open(item.id)
+                  }}
+                >
+                  View
+                </Button>
+                <Button onPress={() => b.reuse(item)}>Use as template</Button>
+              </Panel>
+            ))
+          )}
+        </View>
       </Sheet>
     </Screen>
   )
