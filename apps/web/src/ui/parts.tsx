@@ -92,15 +92,7 @@ function fit(width: number, whole: number, symbol: string, decimals: string) {
 
 // ---------- chips, avatars, heads ----------
 
-export function ClusterChip({
-  cluster,
-  short = false,
-  className = '',
-}: {
-  cluster: ClusterId
-  short?: boolean
-  className?: string
-}) {
+export function ClusterChip({ cluster, short = false, className = '' }: { cluster: ClusterId; short?: boolean; className?: string }) {
   return (
     <span className={`chip ${className}`.trim()}>
       <Icon name="globe" />
@@ -278,15 +270,7 @@ export function TerminalCredit({ at, locale }: { at: string | number | null | un
   )
 }
 
-export function RpcCredit({
-  cluster,
-  at,
-  locale,
-}: {
-  cluster: ClusterId
-  at: string | number | null | undefined
-  locale: string
-}) {
+export function RpcCredit({ cluster, at, locale }: { cluster: ClusterId; at: string | number | null | undefined; locale: string }) {
   return (
     <span className="credit-line">
       Balances from {clusterName(cluster)} RPC
@@ -503,19 +487,7 @@ export function Option({
 
 export type StepState = 'done' | 'waiting' | 'checking' | 'todo'
 
-export function Step({
-  n,
-  state,
-  title,
-  sub,
-  action,
-}: {
-  n: number
-  state: StepState
-  title: string
-  sub: ReactNode
-  action?: ReactNode
-}) {
+export function Step({ n, state, title, sub, action }: { n: number; state: StepState; title: string; sub: ReactNode; action?: ReactNode }) {
   return (
     <li className={`step ${state === 'done' ? 'done' : state === 'todo' ? '' : 'waiting'}`.trim()}>
       <span className="step-dot">
@@ -566,7 +538,7 @@ export function WalletChip({ address, onOpen }: { address: string | null; onOpen
 
 // ---------- quick actions ----------
 
-export function QuickActions({ onMore }: { onMore: () => void }) {
+export function QuickActions({ onMore, guest = false }: { onMore: () => void; guest?: boolean }) {
   return (
     <div className="actions enter-late">
       <Link className="action" to="/request">
@@ -575,18 +547,28 @@ export function QuickActions({ onMore }: { onMore: () => void }) {
         </span>
         Request
       </Link>
+      {guest ? (
+        <Link className="action" to="/charge">
+          <span className="action-circle">
+            <Icon name="storefront" />
+          </span>
+          Charge
+        </Link>
+      ) : null}
       <Link className="action" to="/add">
         <span className="action-circle">
           <Icon name="plus" />
         </span>
         Add money
       </Link>
-      <Link className="action" to="/send">
-        <span className="action-circle">
-          <Icon name="paper-plane-tilt" />
-        </span>
-        Send
-      </Link>
+      {guest ? null : (
+        <Link className="action" to="/send">
+          <span className="action-circle">
+            <Icon name="paper-plane-tilt" />
+          </span>
+          Send
+        </Link>
+      )}
       <button type="button" className="action" onClick={onMore} aria-haspopup="dialog">
         <span className="action-circle">
           <Icon name="dots-three" />

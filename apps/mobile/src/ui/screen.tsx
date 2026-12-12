@@ -160,9 +160,7 @@ export function Screen({
         {actions}
       </View>
     ) : ios ? (
-      <View
-        style={{ flexDirection: 'row', alignItems: 'center', minHeight: barHeight, paddingHorizontal: gutter - 12 }}
-      >
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: barHeight, paddingHorizontal: gutter - 12 }}>
         {close ? (
           <IconButton glyph="x" label="Close" onPress={() => back(fallback)} />
         ) : (
@@ -205,11 +203,7 @@ export function Screen({
           paddingHorizontal: gutter - 12,
         }}
       >
-        <IconButton
-          glyph={close ? 'x' : 'arrow-left'}
-          label={close ? 'Close' : 'Back'}
-          onPress={() => back(fallback)}
-        />
+        <IconButton glyph={close ? 'x' : 'arrow-left'} label={close ? 'Close' : 'Back'} onPress={() => back(fallback)} />
         <T role="title" accessibilityRole="header" numberOfLines={1} style={{ flex: 1, paddingHorizontal: 4 }}>
           {title}
         </T>
@@ -245,6 +239,7 @@ export function Screen({
             onScrollEndDrag={track}
             onMomentumScrollEnd={track}
             scrollEventThrottle={32}
+            showsVerticalScrollIndicator={false}
             refreshControl={
               refresh ? (
                 <RefreshControl

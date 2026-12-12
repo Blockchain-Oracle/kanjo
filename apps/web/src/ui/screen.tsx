@@ -9,7 +9,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, type Rea
 
 import { setPrefs, useActiveWallet, usePrefs, resolveTheme } from '@/lib/prefs'
 
-import { CometMark, Icon } from './marks'
+import { CometMark, Flag, Icon } from './marks'
 import { WalletChip } from './parts'
 
 export type Glow = 'none' | 'soft' | 'full'
@@ -108,7 +108,14 @@ export function Screen({
         {bare ? null : kind === 'root' ? (
           <div className="appbar mobile-only">
             {lead === 'wallet' ? (
-              <WalletChip address={wallet?.address ?? null} onOpen={() => onWallets?.()} />
+              wallet ? (
+                <WalletChip address={wallet.address} onOpen={() => onWallets?.()} />
+              ) : (
+                <span className="guest-brand">
+                  <CometMark />
+                  <span className="title">Kanjo</span>
+                </span>
+              )
             ) : (
               <h1 className="title">{title}</h1>
             )}
@@ -180,7 +187,7 @@ function NavBar({ tab }: { tab?: Tab }) {
 }
 
 function WebBar({ tab, address, onWallets }: { tab?: Tab; address: string | null; onWallets?: () => void }) {
-  const { cluster, theme } = usePrefs()
+  const { cluster, theme, currency } = usePrefs()
   const shown = resolveTheme(theme)
   const navigate = useNavigate()
   const label = CLUSTERS[cluster].label
@@ -202,23 +209,29 @@ function WebBar({ tab, address, onWallets }: { tab?: Tab; address: string | null
           {link('/activity', 'activity', 'Activity')}
         </nav>
         <div className="end">
-          {/* A button, as on the board: it opens the network sheet, and keeps the browser's button border. */}
+          {tab === 'home' && !address ? (
+            <button
+              type="button"
+              className="home-control"
+              aria-label="Display currency"
+              onClick={() => void navigate({ to: '/', search: { sheet: 'currency' } })}
+            >
+              <Flag currency={currency} />
+              {currency}
+              <Icon name="caret-down" size="sm" />
+            </button>
+          ) : null}
           <button
             type="button"
             className="chip"
-            onClick={() => void navigate({ to: '/you', search: { sheet: 'network' } })}
+            onClick={() => void navigate({ to: tab === 'home' ? '/' : '/you', search: { sheet: 'network' } })}
             aria-label={`Network: Solana ${label}`}
           >
             <Icon name="globe" />
             <span className="bar-wide">Solana </span>
             {label}
           </button>
-          <Link
-            className="button secondary small scan-button"
-            to="/scan"
-            aria-label="Scan or paste"
-            title="Scan or paste"
-          >
+          <Link className="button secondary small scan-button" to="/scan" aria-label="Scan or paste" title="Scan or paste">
             <Icon name="scan" />
             <span className="bar-wide">Scan or paste</span>
           </Link>
@@ -234,6 +247,10 @@ function WebBar({ tab, address, onWallets }: { tab?: Tab; address: string | null
               {shortAddress(address)}
               <Icon name="caret-down" />
             </button>
+          ) : tab === 'home' ? (
+            <Link className="icon-button" to="/alerts" aria-label="Price alerts">
+              <Icon name="bell" />
+            </Link>
           ) : (
             <WalletChip address={null} onOpen={() => undefined} />
           )}
@@ -252,17 +269,7 @@ function WebBar({ tab, address, onWallets }: { tab?: Tab; address: string | null
 }
 
 /** A screen whose job lands in a later build: its title and one line (S02 check 17). */
-export function Later({
-  title,
-  tab,
-  kind = 'pushed',
-  line,
-}: {
-  title: string
-  tab?: Tab
-  kind?: 'root' | 'pushed'
-  line: string
-}) {
+export function Later({ title, tab, kind = 'pushed', line }: { title: string; tab?: Tab; kind?: 'root' | 'pushed'; line: string }) {
   return (
     <Screen kind={kind} title={title} tab={tab} narrow>
       <div className="later desk-narrow">

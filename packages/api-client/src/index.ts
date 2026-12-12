@@ -44,3 +44,4 @@ export type { InferRequestType, InferResponseType } from 'hono/client'
 
 export { Unreachable, sayProblem } from './problems'
 export { apiProblem, createQueries, QUERY_ROOTS, shouldRetry, type ApiProblem, type Queries } from './queries'
+export { useDiscovery, useInstrument } from './discovery'

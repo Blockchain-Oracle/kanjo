@@ -1,6 +1,6 @@
 /**
  * The welcome (S02 check 25), as on web and the board: pick Solana Devnet or Mainnet, then connect or
- * browse first. Shown once, with no app bar.
+ * browse first. Optional guide.
  */
 import type { ClusterId } from '@kanjo/domain'
 import { router } from 'expo-router'
@@ -54,9 +54,9 @@ export default function Welcome() {
         </View>
         <View style={{ flex: 1, justifyContent: 'flex-end', gap: 12 }}>
           <T role="welcome" accessibilityRole="header">
-            Ask in your currency. Get paid in USDC on Solana.
+            Choose a network
           </T>
-          <T role="bodySm">Requests, counter charges and token checks, priced with CoinGecko.</T>
+          <T role="bodySm">Browse prices and compare investments without a wallet. Set one up when you want to request or pay.</T>
         </View>
         <View style={{ gap: 12 }}>
           <Label>Start on</Label>
@@ -66,7 +66,7 @@ export default function Welcome() {
               glyph="drop"
               tone="ember"
               title="Solana&nbsp;Devnet"
-              sub="Free test funds. Nothing real moves"
+              sub="Try payments with free test tokens"
               facts={['No cash value']}
               onSelect={() => setCluster('devnet')}
             />
@@ -81,7 +81,7 @@ export default function Welcome() {
           </View>
           <Button onPress={start}>Continue</Button>
           <Button kind="secondary" onPress={browse}>
-            Browse first
+            Back to Home
           </Button>
         </View>
       </ScrollView>

@@ -64,18 +64,15 @@ export function isInternalPath(value: unknown): value is string {
 }
 
 /** `path`, returning to `then` afterwards when there is one. */
-export const withThen = (path: string, then: string | undefined) =>
-  then ? `${path}?then=${encodeURIComponent(then)}` : path
+export const withThen = (path: string, then: string | undefined) => (then ? `${path}?then=${encodeURIComponent(then)}` : path)
 
 const FUND_DECIMALS: Record<TestFund, number> = { sol: 9, usdc: 6 }
-const FUND_DIGITS: Record<TestFund, number> = { sol: 4, usdc: 2 }
 const NBSP_DEVNET = 'Solana Devnet'
 
 /** What one token's step says, the same on every platform. `notYet`: a faucet was opened and a later read still found nothing. */
 export function fundSub(which: TestFund, line: FundLine, locale: string, notYet: boolean): string {
   const symbol = which === 'sol' ? 'SOL' : 'USDC'
-  const say = (raw: bigint) =>
-    `${tokenAmount(formatUnits(raw, FUND_DECIMALS[which]), locale, { max: FUND_DIGITS[which] })} ${symbol}`
+  const say = (raw: bigint) => `${tokenAmount(formatUnits(raw, FUND_DECIMALS[which]), locale, { max: FUND_DECIMALS[which] })} ${symbol}`
   switch (line.state) {
     case 'arrived':
       return `${say(line.arrived)} arrived`
@@ -90,7 +87,7 @@ export function fundSub(which: TestFund, line: FundLine, locale: string, notYet:
   }
 }
 
-/** Enough to pay a request: some test USDC and a payment's SOL (a recipient needs neither). */
+/** The faucet steps are complete. Only a payment quote can say whether a specific bill is covered. */
 export const fundsReady = (sol: FundLine, usdc: FundLine) =>
   (sol.state === 'available' || sol.state === 'arrived') && (usdc.state === 'available' || usdc.state === 'arrived')
 

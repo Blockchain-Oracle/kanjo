@@ -8,13 +8,15 @@ import {
   ICON_VIEWBOX,
   MASTERCARD,
   PAY_MARKS,
+  WALLET_MARKS,
   payMarkLabel,
   type FlagCode,
   type IconName,
   type PayMarkName,
+  type WalletMarkName,
 } from '@kanjo/tokens'
 import { useEffect, useState } from 'react'
-import { Animated, Easing, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Animated, Easing, Image, View, type StyleProp, type ViewStyle } from 'react-native'
 import Svg, { Circle, Defs, LinearGradient, Path, Stop, SvgXml } from 'react-native-svg'
 
 import { useEmber } from '@/lib/theme'
@@ -55,14 +57,22 @@ export function Icon({
 function Spinning({ size, children }: { size: number; children: React.ReactNode }) {
   const [turn] = useState(() => new Animated.Value(0))
   useEffect(() => {
-    const loop = Animated.loop(
-      Animated.timing(turn, { toValue: 1, duration: 1000, easing: Easing.linear, useNativeDriver: true }),
-    )
+    const loop = Animated.loop(Animated.timing(turn, { toValue: 1, duration: 1000, easing: Easing.linear, useNativeDriver: true }))
     loop.start()
     return () => loop.stop()
   }, [turn])
   const rotate = turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] })
   return <Animated.View style={{ width: size, height: size, transform: [{ rotate }] }}>{children}</Animated.View>
+}
+
+/** A wallet app's own mark (the iOS wallet picker), at the row-icon size. Decorative: its name sits beside it. */
+export function WalletMark({ name, size = 40 }: { name: WalletMarkName; size?: number }) {
+  const mark = WALLET_MARKS[name]
+  return 'svg' in mark ? (
+    <SvgXml xml={mark.svg} width={size} height={size} />
+  ) : (
+    <Image source={{ uri: `data:image/png;base64,${mark.pngBase64}` }} style={{ width: size, height: size, borderRadius: size * 0.24 }} />
+  )
 }
 
 /** A round circle-flags flag for a display currency. */

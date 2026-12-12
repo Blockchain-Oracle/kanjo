@@ -10,10 +10,15 @@
  * file turns those calls into a small store the sheet reads, and Cancel calls `onDismiss` with an
  * event, which is how the library's own close button ends the session (the scenario closes, and the
  * pending connect rejects with ERROR_SESSION_CLOSED).
+ *
+ * The same holds for `mobile-wallet-adapter-loading-spinner`, the library's own overlay while a wallet on
+ * this phone answers (Chrome for Android, WC #1): ours is the connecting sheet, so the tag draws nothing,
+ * and Cancel dismisses it with an event, which is how the library's spinner closes the local session.
  */
 import { useSyncExternalStore } from 'react'
 
 const TAG = 'mobile-wallet-adapter-remote-connection-modal'
+const SPINNER_TAG = 'mobile-wallet-adapter-loading-spinner'
 
 type Handoff = { open: boolean; qr: string | null }
 
@@ -42,14 +47,24 @@ class PhoneHandoffElement extends HTMLElement {
   }
 }
 
-/** Call before `registerMwa`, so the library finds the tag already defined. */
-export function definePhoneHandoff() {
-  if (!customElements.get(TAG)) customElements.define(TAG, PhoneHandoffElement)
+class SilentSpinnerElement extends HTMLElement {
+  onDismiss?: (event?: Event) => void
+
+  connectedCallback() {
+    this.hidden = true
+  }
 }
 
-/** Ends the phone session the library is waiting on, as its own close button would. */
+/** Call before `registerMwa`, so the library finds both tags already defined. */
+export function definePhoneHandoff() {
+  if (!customElements.get(TAG)) customElements.define(TAG, PhoneHandoffElement)
+  if (!customElements.get(SPINNER_TAG)) customElements.define(SPINNER_TAG, SilentSpinnerElement)
+}
+
+/** Ends the phone session the library is waiting on, as its own close buttons would. */
 export function cancelPhoneHandoff() {
   document.querySelector<PhoneHandoffElement>(TAG)?.onDismiss?.(new Event('cancel'))
+  document.querySelector<SilentSpinnerElement>(SPINNER_TAG)?.onDismiss?.(new Event('cancel'))
 }
 
 export function usePhoneHandoff() {

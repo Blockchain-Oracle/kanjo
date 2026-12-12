@@ -9,6 +9,26 @@ import type { SignInInput, SignInOutput } from './schemas'
 /** How a wallet reached this device; shown in the wallets sheet and used to reconnect it. */
 export type WalletVia = 'mwa' | 'seeker-connect' | 'deeplink' | 'wallet-standard' | 'privy'
 
+export type SignInProvider = 'apple' | 'google'
+export const SIGN_IN_NAMES = { apple: 'Apple', google: 'Google' } as const
+
+/** A missing configuration is different from a disabled provider. Never offer an unchecked method. */
+export function providerOption(provider: SignInProvider, available: boolean | null | undefined, pending: boolean) {
+  const title = `Continue with ${SIGN_IN_NAMES[provider]}`
+  if (available === true)
+    return {
+      title,
+      disabled: false,
+      sub: 'Create or recover your Kanjo wallet',
+    }
+  if (available === false) return { title, disabled: true, sub: 'Not available in Kanjo yet' }
+  return {
+    title,
+    disabled: true,
+    sub: pending ? 'Checking availability…' : 'Couldn’t check availability',
+  }
+}
+
 export interface WalletCapabilities {
   /** One approval connects and signs the SIWS message (MWA `sign_in`, `solana:signIn`, Privy). */
   signIn: boolean
@@ -145,3 +165,24 @@ export function signInOutput(args: {
 
 /** The chain id a SIWS input names, as the cluster it belongs to. */
 export const signInCluster = (input: SignInInput): ClusterId => (input.chainId === 'solana:mainnet' ? 'mainnet' : 'devnet')
+
+/**
+ * What Connect says once a wallet is in (WC #9): a wallet that joins others on this device reads
+ * "Wallet added", names itself as the one now in use and points to Wallets for switching; a first
+ * wallet, or one already on this device, reads "Wallet connected". `network` is the cluster's name.
+ */
+export function connectedWords(address: string, before: readonly { address: string }[], network: string) {
+  const others = before.filter((wallet) => wallet.address !== address).length
+  const added = others > 0 && others === before.length
+  return added
+    ? {
+        title: 'Wallet added',
+        body: `Kanjo uses this wallet on ${network} now. ${
+          others === 1 ? 'Your other wallet stays' : `Your ${others} other wallets stay`
+        } on this device: switch in Wallets. Every payment still asks for your approval in the wallet.`,
+      }
+    : {
+        title: 'Wallet connected',
+        body: `Kanjo can read this wallet's balances on ${network}. Every payment still asks for your approval in the wallet.`,
+      }
+}

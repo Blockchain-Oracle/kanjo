@@ -4,13 +4,15 @@
  */
 import { CLUSTERS, summarizeWallet, timeOnly } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
-import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 
 import { queries } from '@/lib/api'
-import { prefs, setPrefs, useActiveWallet, type DeviceWallet } from '@/lib/prefs'
+import { setPrefs, useActiveWallet, type DeviceWallet } from '@/lib/prefs'
 import { useSheet } from '@/lib/sheet'
 import { useNow, useOnline, useView, type View } from '@/lib/view'
-import { Icon } from '@/ui/marks'
+import { CurrencySheet, NetworkSheet } from '@/ui/preferences'
+import { Discover } from '@/ui/discovery'
+import { Icon, Flag } from '@/ui/marks'
 import {
   Amount,
   Banner,
@@ -32,10 +34,6 @@ import { Sheet } from '@/ui/sheet'
 import { PnlStrip, Watchlist } from '@/ui/wallet-blocks'
 
 export const Route = createFileRoute('/')({
-  // The welcome shows once, on first launch (check 25).
-  beforeLoad: () => {
-    if (!prefs.get().welcomed) throw redirect({ to: '/welcome' })
-  },
   component: Home,
 })
 
@@ -45,7 +43,7 @@ const HOME_ROWS = 10
 function Home() {
   const view = useView()
   const wallet = useActiveWallet()
-  const { sheet, open, close } = useSheet<'more' | 'wallets'>()
+  const { sheet, open, close } = useSheet<'more' | 'wallets' | 'network' | 'currency'>()
   return (
     <Screen
       kind="root"
@@ -55,52 +53,79 @@ function Home() {
       glow={wallet ? 'soft' : 'none'}
       onWallets={() => open('wallets')}
       actions={
-        <Link className="icon-button" to="/alerts" aria-label="Price alerts">
-          <Icon name="bell" />
-        </Link>
+        <>
+          {!wallet ? (
+            <>
+              <button type="button" className="home-control" aria-label="Display currency" onClick={() => open('currency')}>
+                <Flag currency={view.currency} size={18} />
+                {view.currency}
+              </button>
+              <button type="button" className="home-control" aria-label="Network" onClick={() => open('network')}>
+                {view.cluster === 'devnet' ? 'Devnet' : 'Mainnet'}
+              </button>
+            </>
+          ) : null}
+          <Link className="icon-button" to="/alerts" aria-label="Price alerts">
+            <Icon name="bell" />
+          </Link>
+        </>
       }
     >
-      {wallet ? <WalletHome wallet={wallet} view={view} onMore={() => open('more')} /> : <GuestHome view={view} />}
+      {wallet ? (
+        <WalletHome wallet={wallet} view={view} onMore={() => open('more')} />
+      ) : (
+        <GuestHome view={view} onMore={() => open('more')} />
+      )}
+      <NetworkSheet open={sheet === 'network'} cluster={view.cluster} onClose={close} />
+      <CurrencySheet open={sheet === 'currency'} onClose={close} />
       <MoreSheet open={sheet === 'more'} onClose={close} view={view} />
     </Screen>
   )
 }
 
-function GuestHome({ view }: { view: View }) {
+function GuestHome({ view, onMore }: { view: View; onMore: () => void }) {
   const mainnet = view.cluster === 'mainnet'
   return (
-    <div className="stack desk-split">
-      <section className="hero-block desk-left enter">
-        <Label>
-          {mainnet ? 'Solana\u00a0Mainnet · no wallet connected' : 'Solana\u00a0Devnet · no wallet connected'}
-        </Label>
-        <h1 className="title-lg screen-title">
-          {mainnet ? 'See your balance and holdings on Mainnet' : 'Request, pay and check tokens on Solana'}
-        </h1>
-        <p className="body-sm">
-          {mainnet
-            ? 'Mainnet uses real money. Your balance and activity read straight from the network once a wallet is connected.'
-            : 'Connect a wallet to see your balance and holdings. Devnet test tokens are free and have no cash value.'}
-        </p>
-        <div className="stack-sm">
-          <Link className="button" to="/connect">
-            <Icon name="wallet" />
-            Connect a wallet
-          </Link>
-          {mainnet ? (
-            <button type="button" className="button secondary" onClick={() => setPrefs({ cluster: 'devnet' })}>
-              Switch to Devnet
-            </button>
-          ) : (
-            <Link className="button secondary" to="/test-funds">
-              Try with Devnet test funds
+    <div className="guest-grid">
+      <div className="guest-left stack">
+        <section className="guest-card enter">
+          <div className="spread">
+            <h1 className="title">Your wallet</h1>
+            <Link className="icon-button" to="/welcome" aria-label="How Kanjo works">
+              <Icon name="question" />
             </Link>
-          )}
-        </div>
-      </section>
-      <div className="stack desk-right">
-        <Watchlist view={view} />
+          </div>
+          <p className="body-sm">
+            {mainnet
+              ? 'Set up a wallet to see your balance on Mainnet. Mainnet uses real money.'
+              : 'See your balance on Devnet. Test tokens have no cash value.'}
+          </p>
+          <div className="guest-buttons">
+            <Link className="button small" to="/connect">
+              <Icon name="wallet" />
+              Set up wallet
+            </Link>
+            <Link className="button small secondary" to="/test-funds">
+              <Icon name="drop" />
+              Test funds
+            </Link>
+          </div>
+        </section>
+        <QuickActions guest onMore={onMore} />
+        <section className="guest-invest">
+          <SectionHead title="Explore" />
+          <Row
+            glyph="chart-line-up"
+            title="Tokenized stocks"
+            sub="Compare issuers and markets"
+            link={{ to: '/explore', search: { category: 'Stocks' } }}
+          />
+          <Row glyph="basket" title="Funds" sub="Explore tokenized funds" link={{ to: '/explore', search: { category: 'Funds' } }} />
+        </section>
       </div>
+      <Discover>
+        <Watchlist view={view} />
+      </Discover>
     </div>
   )
 }
@@ -177,9 +202,7 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
   const summary = summarizeWallet(answer.value.holdings, view.fxRate, mainnet ? [] : [CLUSTERS.devnet.usdcMint])
   const prices = answer.value.prices
   const change = (coinId: string | null) => (coinId ? (rates.data?.value.coins[coinId]?.change24h ?? null) : null)
-  const unpricedNames = summary.lines
-    .filter((line) => line.priceUsd == null && line.shown !== '0')
-    .map((line) => line.symbol)
+  const unpricedNames = summary.lines.filter((line) => line.priceUsd == null && line.shown !== '0').map((line) => line.symbol)
 
   const notes: React.ReactNode[] = []
   if (!online) {
@@ -199,8 +222,7 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
           </button>
         }
       >
-        Couldn't refresh from Solana {CLUSTERS[view.cluster].label}. Showing balances from{' '}
-        {timeOnly(answer.fetchedAt, view.locale)}.
+        Couldn't refresh from Solana {CLUSTERS[view.cluster].label}. Showing balances from {timeOnly(answer.fetchedAt, view.locale)}.
       </Banner>,
     )
   }
@@ -224,8 +246,8 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
   if (!mainnet && unpricedNames.length) {
     notes.push(
       <Banner key="partial" glyph="warning-circle">
-        {unpricedNames.length === 1 ? `${unpricedNames[0]} has` : `${unpricedNames.length} tokens have`} no price right
-        now, so the total leaves {unpricedNames.length === 1 ? 'it' : 'them'} out.
+        {unpricedNames.length === 1 ? `${unpricedNames[0]} has` : `${unpricedNames.length} tokens have`} no price right now, so the total
+        leaves {unpricedNames.length === 1 ? 'it' : 'them'} out.
       </Banner>,
     )
   }
@@ -286,12 +308,7 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
           <section>
             <SectionHead
               title="Holdings"
-              action={
-                <SeeAll
-                  to="/portfolio"
-                  text={summary.lines.length > HOME_ROWS ? `See all ${summary.lines.length}` : 'See all'}
-                />
-              }
+              action={<SeeAll to="/portfolio" text={summary.lines.length > HOME_ROWS ? `See all ${summary.lines.length}` : 'See all'} />}
             />
             <div className="list">
               {shown.map((line) => (
@@ -320,12 +337,7 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
         <Credits>
           <PriceCredit at={prices.fetchedAt} stale={prices.stale} locale={view.locale} />
           {pnl.data && pnl.data.value.traded ? (
-            <PriceCredit
-              at={pnl.data.fetchedAt}
-              stale={pnl.data.stale}
-              locale={view.locale}
-              prefix="Profit and loss: "
-            />
+            <PriceCredit at={pnl.data.fetchedAt} stale={pnl.data.stale} locale={view.locale} prefix="Profit and loss: " />
           ) : null}
           {summary.usesOnchainPrices ? <TerminalCredit at={answer.fetchedAt} locale={view.locale} /> : null}
           <RpcCredit cluster={view.cluster} at={answer.fetchedAt} locale={view.locale} />
@@ -342,12 +354,7 @@ function MoreSheet({ open, onClose, view }: { open: boolean; onClose: () => void
   return (
     <Sheet open={open} onClose={onClose} title="More">
       <div className="list">
-        <Row
-          glyph="storefront"
-          title="Charge at a counter"
-          sub="A price for a customer to pay"
-          link={{ to: '/charge', replace }}
-        />
+        <Row glyph="storefront" title="Charge at a counter" sub="A price for a customer to pay" link={{ to: '/charge', replace }} />
         <Row glyph="qr-code" title="Receive to address" sub="Your address and QR" link={{ to: '/receive', replace }} />
         <Row
           glyph="bank"
@@ -356,12 +363,7 @@ function MoreSheet({ open, onClose, view }: { open: boolean; onClose: () => void
           link={{ to: '/cash-out', replace }}
           disabled={devnet}
         />
-        <Row
-          glyph="tag"
-          title="Counter tags"
-          sub="Reusable QR and NFC tags for a counter"
-          link={{ to: '/counters', replace }}
-        />
+        <Row glyph="tag" title="Counter tags" sub="Reusable QR and NFC tags for a counter" link={{ to: '/counters', replace }} />
         <Row glyph="export" title="Export activity" sub="CSV of your receipts" link={{ to: '/export', replace }} />
       </div>
     </Sheet>

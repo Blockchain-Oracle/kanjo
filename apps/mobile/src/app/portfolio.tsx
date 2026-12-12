@@ -12,7 +12,19 @@ import { setPrefs, useActiveWallet, type DeviceWallet } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
 import { useNow, useView } from '@/lib/view'
 import { Icon } from '@/ui/marks'
-import { Amount, Banner, Credits, IconButton, Label, PriceCredit, RpcCredit, SectionHead, SkeletonRows, TerminalCredit, TextButton } from '@/ui/parts'
+import {
+  Amount,
+  Banner,
+  Credits,
+  IconButton,
+  Label,
+  PriceCredit,
+  RpcCredit,
+  SectionHead,
+  SkeletonRows,
+  TerminalCredit,
+  TextButton,
+} from '@/ui/parts'
 import { HoldingRow } from '@/ui/rows'
 import { Screen } from '@/ui/screen'
 import { T } from '@/ui/text'
@@ -73,7 +85,11 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
       ? priced.map((line) => ({ key: line.mint, name: line.symbol, share: line.share! }))
       : [
           ...priced.slice(0, 2).map((line) => ({ key: line.mint, name: line.symbol, share: line.share! })),
-          { key: 'other', name: `${priced.length - 2} others`, share: priced.slice(2).reduce((sum, line) => sum + line.share!, 0) },
+          {
+            key: 'other',
+            name: `${priced.length - 2} others`,
+            share: priced.slice(2).reduce((sum, line) => sum + line.share!, 0),
+          },
         ]
   // DESIGN.md's steps: 100%, 72%, 48% of the text colour.
   const tones = [1, 0.72, 0.48]
@@ -87,10 +103,17 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
       <View style={{ gap: 28 }}>
         <View style={{ gap: 8 }}>
           <Label>{mainnet ? 'Balance · Mainnet' : 'Test value · Devnet'}</Label>
-          <Amount value={summary.total} currency={view.currency} locale={view.locale} hidden={view.hidden} ariaPrefix={mainnet ? 'Balance ' : 'Test value '} />
+          <Amount
+            value={summary.total}
+            currency={view.currency}
+            locale={view.locale}
+            hidden={view.hidden}
+            ariaPrefix={mainnet ? 'Balance ' : 'Test value '}
+          />
           {mainnet && summary.unpriced ? (
             <T role="bodySm" tone="fg2">
-              {summary.unpriced === 1 ? '1 token has' : `${summary.unpriced} tokens have`} no price, so the total leaves {summary.unpriced === 1 ? 'it' : 'them'} out.
+              {summary.unpriced === 1 ? '1 token has' : `${summary.unpriced} tokens have`} no price, so the total leaves{' '}
+              {summary.unpriced === 1 ? 'it' : 'them'} out.
             </T>
           ) : null}
           {move ? (
@@ -102,7 +125,8 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
             >
               <Icon name={up ? 'trend-up' : 'trend-down'} size={16} color={up ? p.up : p.down} />
               <T role="valueSm" tnum style={{ color: up ? p.up : p.down }}>
-                {view.hidden ? '••••' : money(Math.abs(move.value), view.currency, view.locale)} · {percent(Math.abs(move.percent), view.locale)}
+                {view.hidden ? '••••' : money(Math.abs(move.value), view.currency, view.locale)} ·{' '}
+                {percent(Math.abs(move.percent), view.locale)}
               </T>
               <T role="valueSm" tone="fg2">
                 in 24 hours, from price moves
@@ -157,7 +181,8 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
           {summary.unnamed > 0 ? (
             <T role="rowSub" style={{ paddingTop: 8, paddingHorizontal: 10 }}>
               {/* The last two words travel together, so "shown." never sits alone (as on Home). */}
-              {summary.unnamed === 1 ? '1 other token' : `${summary.unnamed} other tokens`} with no name or price {summary.unnamed === 1 ? "isn't\u00a0shown." : "aren't\u00a0shown."}
+              {summary.unnamed === 1 ? '1 other token' : `${summary.unnamed} other tokens`} with no name or price{' '}
+              {summary.unnamed === 1 ? "isn't\u00a0shown." : "aren't\u00a0shown."}
             </T>
           ) : null}
         </View>
@@ -166,7 +191,11 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
             <Stat
               label="Cost basis"
               value={view.hidden ? '••••' : money(basis.value, view.currency, view.locale)}
-              meaning={basis.covered === lines.length ? 'At your average buy price' : `For ${basis.covered} of ${lines.length} tokens`}
+              meaning={
+                basis.covered === lines.length + summary.unnamed
+                  ? 'At your average buy price'
+                  : `For ${basis.covered} of ${lines.length + summary.unnamed} tokens`
+              }
             />
           ) : (
             <Stat
@@ -177,7 +206,11 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
             />
           )}
           {/* Every token with a balance, the folded ones too, so the tile matches the wallet. */}
-          <Stat label="Tokens" value={String(lines.length + summary.unnamed)} meaning={`With a balance on ${CLUSTERS[view.cluster].label}.`} />
+          <Stat
+            label="Tokens"
+            value={String(lines.length + summary.unnamed)}
+            meaning={`With a balance on ${CLUSTERS[view.cluster].label}.`}
+          />
         </View>
         <Credits>
           <PriceCredit at={answer.value.prices.fetchedAt} stale={answer.value.prices.stale} locale={view.locale} />

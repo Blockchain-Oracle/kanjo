@@ -204,7 +204,7 @@ function Funds({ address, then }: { address: string; then: string | undefined })
             title={done ? 'Found on Solana\u00a0Devnet' : 'We check Solana\u00a0Devnet'}
             sub={
               done
-                ? 'Ready to request and pay'
+                ? 'Test SOL and USDC available'
                 : holdings.isError && !checked
                   ? "Solana\u00a0Devnet didn't answer. Checking again"
                   : checking

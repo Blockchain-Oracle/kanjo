@@ -15,3 +15,4 @@
 @import './styles/components.css' layer(components);
 @import './styles/platform.css' layer(components);
 @import './styles/web.css' layer(components);
+@import './styles/discovery.css' layer(components);

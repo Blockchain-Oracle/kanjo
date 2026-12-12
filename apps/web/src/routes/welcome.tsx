@@ -1,5 +1,5 @@
 /**
- * The welcome (S02 check 25): pick Solana Devnet or Mainnet, then connect or browse first. Shown once.
+ * The welcome (S02 check 25): pick Solana Devnet or Mainnet, then connect or browse first. Optional guide.
  */
 import type { ClusterId } from '@kanjo/domain'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
@@ -32,8 +32,8 @@ function Welcome() {
           <span className="row-title">Kanjo</span>
         </div>
         <div className="stack-sm welcome-copy">
-          <h1 className="title-lg screen-title">Ask in your currency. Get paid in USDC on Solana.</h1>
-          <p className="body-sm">Requests, counter charges and token checks, priced with CoinGecko.</p>
+          <h1 className="title-lg screen-title">Choose a network</h1>
+          <p className="body-sm">Browse prices and compare investments without a wallet. Set one up when you want to request or pay.</p>
         </div>
         <div className="stack-sm">
           <Label>Start on</Label>
@@ -43,7 +43,7 @@ function Welcome() {
               glyph="drop"
               tone="ember"
               title="Solana&nbsp;Devnet"
-              sub="Free test funds. Nothing real moves"
+              sub="Try payments with free test tokens"
               facts={['No cash value']}
               onSelect={() => setCluster('devnet')}
             />
@@ -67,7 +67,7 @@ function Welcome() {
               void navigate({ to: '/', replace: true })
             }}
           >
-            Browse first
+            Back to Home
           </button>
         </div>
       </div>

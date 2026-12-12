@@ -1258,6 +1258,18 @@
   min-height: 40px;
   padding: 8px 4px;
 }
+/* At 374 px and below the action moves under the text, so the sentence keeps the row's width (Home #4). */
+@media (max-width: 374px) {
+  .banner {
+    grid-template-columns: auto 1fr;
+    row-gap: 4px;
+  }
+  .banner > :nth-child(3) {
+    grid-column: 2;
+    justify-self: start;
+    margin-left: -4px;
+  }
+}
 
 /* Steps (test funds, card top-up tracking). */
 .steps {

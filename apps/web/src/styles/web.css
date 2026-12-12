@@ -5,20 +5,7 @@
    centred text, inherited colour) at zero specificity, so the board's own class rules (.nav-item's
    dimmed colour, .row's left alignment and padding) still win, as they do over a real button. The
    padding sizes the nav pill: calc(100% - 4px) of a padded tab is the board's 46px at 320. */
-:where(
-    a.row,
-    a.option,
-    a.action,
-    a.nav-item,
-    a.nav-scan,
-    a.tab,
-    a.tab-scan,
-    a.text-button,
-    a.button,
-    a.chip,
-    a.wallet-chip,
-    a.holding
-  ) {
+:where(a.row, a.option, a.action, a.nav-item, a.nav-scan, a.tab, a.tab-scan, a.text-button, a.button, a.chip, a.wallet-chip, a.holding) {
   padding: 1px 6px;
   text-decoration: none;
   color: inherit;
@@ -66,7 +53,6 @@ a.button.tonal {
   gap: 8px;
   padding: 32px 0;
 }
-
 
 @media (prefers-reduced-motion: reduce) {
   .sheet,
@@ -139,7 +125,31 @@ a.button.tonal {
 /* The phone QR in the connecting sheet: the board's handoff card (components.css), its text set from
    the start inside the sheet's centred stack. 216 px with the card's 8 px padding keeps the library's
    200 px QR at its own size. Narrow drawers stack the QR above the words. */
-.connect-handoff { width: 100%; text-align: start; }
-.connect-handoff img { flex: none; image-rendering: pixelated; }
-.handoff-wait { flex: none; display: grid; place-items: center; width: 216px; height: 216px; border-radius: var(--radius-qr); background: var(--qr-bg); color: #0b0b0b; }
-@media (max-width: 479px) { .connect-handoff { flex-direction: column; text-align: center; } }
+.connect-handoff {
+  width: 100%;
+  text-align: start;
+}
+/* No lone last word ("wallet.") at 810 (WC #7). */
+.connect-handoff .row-sub {
+  text-wrap: pretty;
+}
+.connect-handoff img {
+  flex: none;
+  image-rendering: pixelated;
+}
+.handoff-wait {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 216px;
+  height: 216px;
+  border-radius: var(--radius-qr);
+  background: var(--qr-bg);
+  color: #0b0b0b;
+}
+@media (max-width: 479px) {
+  .connect-handoff {
+    flex-direction: column;
+    text-align: center;
+  }
+}

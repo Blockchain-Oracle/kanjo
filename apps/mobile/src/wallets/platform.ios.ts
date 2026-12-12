@@ -5,6 +5,7 @@
  */
 import { fromBase58, signInOutput, type ClusterId } from '@kanjo/domain'
 import { createSignInMessageText } from '@solana/wallet-standard-util'
+import { isAvailableAsync } from 'expo-apple-authentication'
 
 import { addWallet } from '@/lib/prefs'
 
@@ -13,18 +14,10 @@ import { WALLET_APPS, WalletReplyError, connectApp, forgetSession, signMessageWi
 import { isRejection } from './errors'
 import { Declined, type Connected, type Method, type MethodId, type PlatformWallets, type WalletAppId } from './types'
 
-/**
- * Apple sign-in needs a Services ID and key from Kanjo's Apple account in Privy's dashboard; until
- * they're there, Privy refuses it, so the row stays hidden (S02 check 21) rather than leading to an error.
- */
-const APPLE_SIGN_IN = false
-
 const METHODS: readonly Method[] = [
   { id: 'wallet-app', glyph: 'device-mobile', title: 'Wallet app', sub: 'Opens your wallet and comes back here' },
-  ...(APPLE_SIGN_IN
-    ? [{ id: 'apple', glyph: 'apple-logo', title: 'Create one with Apple', sub: 'A new wallet you own, recovered by signing in' } as const]
-    : []),
-  { id: 'google', glyph: 'google-logo', title: 'Create one with Google', sub: 'A new wallet you own, recovered by signing in' },
+  { id: 'apple', glyph: 'apple-logo', title: 'Continue with Apple', sub: 'Create or recover your Kanjo wallet' },
+  { id: 'google', glyph: 'google-logo', title: 'Continue with Google', sub: 'Create or recover your Kanjo wallet' },
 ]
 
 async function connectWalletApp(app: WalletAppId, cluster: ClusterId): Promise<Connected> {
@@ -41,10 +34,7 @@ async function connectWalletApp(app: WalletAppId, cluster: ClusterId): Promise<C
     const issued = await issueSignIn(cluster)
     const message = new TextEncoder().encode(createSignInMessageText({ ...issued.input, address }))
     const signature = await signMessageWith(cluster, address, message)
-    await completeSignIn(
-      issued,
-      signInOutput({ address, publicKey: fromBase58(address), signedMessage: message, signature }),
-    )
+    await completeSignIn(issued, signInOutput({ address, publicKey: fromBase58(address), signedMessage: message, signature }))
     signedIn = true
   } catch (error) {
     if (!(error instanceof WalletReplyError) && !isRejection(error)) throw error
@@ -55,7 +45,11 @@ async function connectWalletApp(app: WalletAppId, cluster: ClusterId): Promise<C
 
 export const platformWallets: PlatformWallets = {
   methods: METHODS,
-  available: () => Promise.resolve(METHODS),
+  async available() {
+    // Device support and the app's provider configuration are independent.
+    const apple = await isAvailableAsync().catch(() => false)
+    return apple ? METHODS : METHODS.filter(({ id }) => id !== 'apple')
+  },
   connect(id: MethodId, cluster: ClusterId, app?: WalletAppId) {
     if (id === 'wallet-app' && app) return connectWalletApp(app, cluster)
     return Promise.reject(new Error(`${id} isn't a wallet app`))

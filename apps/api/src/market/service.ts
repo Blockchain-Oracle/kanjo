@@ -13,6 +13,9 @@
  */
 import {
   CACHE_TTL_MS,
+  isBase58Address,
+  CoinIdSchema,
+  type SearchHit,
   CG_MULTI_MAX_ADDRESSES,
   CG_ONCHAIN_PRICE_MAX_MINTS,
   CG_SIMPLE_PRICE_MAX_IDS,
@@ -36,7 +39,15 @@ export const RATE_COINS = ['usd-coin', 'solana', 'jupiter-exchange-solana', 'bon
 /** The starting watchlist. */
 export const WATCH_IDS = ['solana', 'seeker', 'jupiter-exchange-solana', 'bonk'] as const
 /** Stocks, funds and treasuries in Explore (CoinGecko RWA ids). */
-export const RWA_IDS = ['nvidia', 'apple', 'tesla', 'microsoft', 'alphabet-class-a', 'invesco-nasdaq-100-etf', 'spdr-bloomberg-1-3-month-t-bill-etf'] as const
+export const RWA_IDS = [
+  'nvidia',
+  'apple',
+  'tesla',
+  'microsoft',
+  'alphabet-class-a',
+  'invesco-nasdaq-100-etf',
+  'spdr-bloomberg-1-3-month-t-bill-etf',
+] as const
 /** Mainnet mints that are coins in the rates feed. */
 export const MAINNET_COINS: Readonly<Record<string, string>> = {
   [MAINNET_USDC]: 'usd-coin',
@@ -212,14 +223,32 @@ export class Market {
       hot: true,
       stretch: false, // request pricing never waits on a stretched TTL; the rate guard needs it young
       load: async () => {
-        const answer = await this.call<Answer>('/simple/price', '/simple/price', { ids, vs_currencies: vs, include_24hr_change: 'true', include_last_updated_at: 'true', precision: 'full' }, 'rate')
+        const answer = await this.call<Answer>(
+          '/simple/price',
+          '/simple/price',
+          {
+            ids,
+            vs_currencies: vs,
+            include_24hr_change: 'true',
+            include_last_updated_at: 'true',
+            precision: 'full',
+          },
+          'rate',
+        )
         const usdc = answer['usd-coin']?.last_updated_at
         return { value: answer, sourceAt: usdc ?? null }
       },
     })
     const metaP = this.read<MarketCoin[]>(cacheKey('cg', 'rate-coins', ids), {
       ttlMs: CACHE_TTL_MS.tokenInfo,
-      load: async () => ({ value: (await this.call<RawMarket[]>('/coins/markets', '/coins/markets', { vs_currency: 'usd', ids })).map(toMarketCoin) }),
+      load: async () => ({
+        value: (
+          await this.call<RawMarket[]>('/coins/markets', '/coins/markets', {
+            vs_currency: 'usd',
+            ids,
+          })
+        ).map(toMarketCoin),
+      }),
     }).catch(() => null)
     const [prices, meta] = await Promise.all([pricesP, metaP])
     const coins: Record<string, RateCoin> = {}
@@ -234,7 +263,10 @@ export class Market {
         image: market?.image ?? null,
         updatedAt: price.last_updated_at ? new Date(price.last_updated_at * 1000).toISOString() : null,
         change24h: num(price.usd_24h_change),
-        prices: Object.fromEntries(FIAT_CURRENCIES.map((currency) => [currency, num(price[currency.toLowerCase()])])) as Record<FiatCurrency, number | null>,
+        prices: Object.fromEntries(FIAT_CURRENCIES.map((currency) => [currency, num(price[currency.toLowerCase()])])) as Record<
+          FiatCurrency,
+          number | null
+        >,
       }
     }
     const usdcPrices = prices.value['usd-coin'] ?? {}
@@ -244,7 +276,15 @@ export class Market {
         return [currency, typeof value === 'number' && value > 0 ? String(value) : null]
       }),
     ) as Record<FiatCurrency, string | null>
-    return { ...prices, value: { coins, currencies: FIAT_CURRENCIES, usdc, usdcUpdatedAt: coins['usd-coin']?.updatedAt ?? null } }
+    return {
+      ...prices,
+      value: {
+        coins,
+        currencies: FIAT_CURRENCIES,
+        usdc,
+        usdcUpdatedAt: coins['usd-coin']?.updatedAt ?? null,
+      },
+    }
   }
 
   /** Fiat per US dollar, from CoinGecko's BTC-denominated exchange rates. */
@@ -253,15 +293,111 @@ export class Market {
       ttlMs: CACHE_TTL_MS.fx,
       hot: true,
       load: async () => {
-        const { rates } = await this.call<{ rates: Record<string, { value: number }> }>('/exchange_rates', '/exchange_rates')
+        const { rates } = await this.call<{
+          rates: Record<string, { value: number }>
+        }>('/exchange_rates', '/exchange_rates')
         const usd = rates.usd?.value
         if (!usd) throw new ProviderError('coingecko', null, 'No USD exchange rate')
-        return { value: Object.fromEntries(FIAT_CURRENCIES.map((currency) => [currency, rates[currency.toLowerCase()] ? rates[currency.toLowerCase()]!.value / usd : null])) as Record<FiatCurrency, number | null> }
+        return {
+          value: Object.fromEntries(
+            FIAT_CURRENCIES.map((currency) => [
+              currency,
+              rates[currency.toLowerCase()] ? rates[currency.toLowerCase()]!.value / usd : null,
+            ]),
+          ) as Record<FiatCurrency, number | null>,
+        }
       },
     })
   }
 
   // ---------- Lists and charts ----------
+
+  /** Keep query results apart from wallet data. Solana addresses are case-sensitive. */
+  async search(query: string, gate: () => void) {
+    type Coin = { id: string; name: string; symbol: string; large: string }
+    type Pair = {
+      attributes: { address: string; name: string }
+      relationships: { base_token: { data: { id: string } } }
+    }
+    const [coins, pools] = await Promise.allSettled([
+      this.read<SearchHit[]>(cacheKey('cg', 'search', query), {
+        ttlMs: CACHE_TTL_MS.markets,
+        gate,
+        load: async () => {
+          const { coins } = await this.call<{ coins: Coin[] }>('/search', '/search', { query }, 'discretionary')
+          return {
+            value: coins
+              .filter((c) => CoinIdSchema.safeParse(c.id).success)
+              .slice(0, 12)
+              .map((c) => ({
+                ref: c.id,
+                name: c.name,
+                symbol: c.symbol.toUpperCase(),
+                kind: 'Coin' as const,
+                image: c.large || null,
+              })),
+          }
+        },
+      }),
+      this.read<SearchHit[]>(cacheKey('cg', 'pool-search', query), {
+        source: 'coingecko-onchain',
+        ttlMs: CACHE_TTL_MS.markets,
+        gate,
+        load: async () => {
+          const { data } = await this.cg.get<{ data: Pair[] }>(
+            '/search/pools',
+            '/search/pools',
+            { query, network: 'solana' },
+            { onchain: true, priority: 'discretionary' },
+          )
+          return {
+            value: data
+              .flatMap((pair) => {
+                const mint = pair.relationships?.base_token?.data?.id?.replace(/^solana_/, '')
+                if (!mint || !isBase58Address(mint) || !isBase58Address(pair.attributes.address)) return []
+                return [
+                  {
+                    ref: mint,
+                    name: pair.attributes.name,
+                    symbol: pair.attributes.name.split(' / ')[0] ?? '',
+                    image: null,
+                    kind: 'Solana pool' as const,
+                    pool: pair.attributes.address,
+                  },
+                ]
+              })
+              .slice(0, 8),
+          }
+        },
+      }),
+    ])
+    if (coins.status === 'rejected' && pools.status === 'rejected') throw coins.reason
+    const hits: SearchHit[] = isBase58Address(query)
+      ? [
+          {
+            ref: query,
+            name: 'Check this Solana mint',
+            kind: 'Mint',
+            symbol: query.slice(0, 6) + '…' + query.slice(-4),
+            image: null,
+          },
+        ]
+      : []
+    for (const part of [coins, pools]) if (part.status === 'fulfilled') hits.push(...part.value.value)
+    return {
+      hits,
+      partial: coins.status === 'rejected' || pools.status === 'rejected',
+      stale: [coins, pools].some((r) => r.status === 'fulfilled' && r.value.stale),
+    }
+  }
+
+  async coin(id: string, gate: () => void) {
+    const [listed, prices] = await Promise.all([this.solanaMints().catch(() => null), this.watch([id], gate, false)])
+    const value = prices.value[0]
+    if (!value) throw badRequest('Coin not found')
+    const mint = Object.entries(MAINNET_COINS).find(([, coin]) => coin === id)?.[0] ?? listed?.value[id] ?? null
+    return { ...prices, value: { ...value, mint } }
+  }
 
   /** The Solana ecosystem's top coins with 7-day sparklines. */
   markets(): Promise<Fresh<MarketCoin[]>> {
@@ -269,39 +405,76 @@ export class Market {
       ttlMs: CACHE_TTL_MS.markets,
       hot: true,
       load: async () => {
-        const list = await this.call<RawMarket[]>('/coins/markets', '/coins/markets', { vs_currency: 'usd', category: 'solana-ecosystem', order: 'market_cap_desc', per_page: '14', sparkline: 'true', price_change_percentage: '24h' }, 'discretionary')
-        return { value: list.map(toMarketCoin), sourceAt: latest(list.map((coin) => coin.last_updated)) }
+        const list = await this.call<RawMarket[]>(
+          '/coins/markets',
+          '/coins/markets',
+          {
+            vs_currency: 'usd',
+            category: 'solana-ecosystem',
+            order: 'market_cap_desc',
+            per_page: '14',
+            sparkline: 'true',
+            price_change_percentage: '24h',
+          },
+          'discretionary',
+        )
+        return {
+          value: list.map(toMarketCoin),
+          sourceAt: latest(list.map((coin) => coin.last_updated)),
+        }
       },
     })
   }
 
   /** A watchlist with sparklines, in the order asked. */
-  async watch(ids: readonly string[] = WATCH_IDS, gate?: () => void): Promise<Fresh<MarketCoin[]>> {
+  async watch(ids: readonly string[] = WATCH_IDS, gate?: () => void, hot = true): Promise<Fresh<MarketCoin[]>> {
     const sorted = [...new Set(ids)].sort()
     const answer = await this.read<MarketCoin[]>(cacheKey('cg', 'watch', sorted), {
       ttlMs: CACHE_TTL_MS.markets,
-      hot: true,
+      hot,
       gate,
       load: async () => {
-        const list = await this.call<RawMarket[]>('/coins/markets', '/coins/markets', { vs_currency: 'usd', ids: sorted.join(','), sparkline: 'true', price_change_percentage: '24h' })
-        return { value: list.map(toMarketCoin), sourceAt: latest(list.map((coin) => coin.last_updated)) }
+        const list = await this.call<RawMarket[]>('/coins/markets', '/coins/markets', {
+          vs_currency: 'usd',
+          ids: sorted.join(','),
+          sparkline: 'true',
+          price_change_percentage: '24h',
+        })
+        return {
+          value: list.map(toMarketCoin),
+          sourceAt: latest(list.map((coin) => coin.last_updated)),
+        }
       },
     })
     const byId = new Map(answer.value.map((coin) => [coin.id, coin]))
-    return { ...answer, value: ids.map((id) => byId.get(id)).filter((coin): coin is MarketCoin => coin != null) }
+    return {
+      ...answer,
+      value: ids.map((id) => byId.get(id)).filter((coin): coin is MarketCoin => coin != null),
+    }
   }
 
-  chart(id: string, days: '1' | '7' | '30' | '365', gate?: () => void): Promise<Fresh<{ id: string; days: string; points: [number, number][] }>> {
+  chart(
+    id: string,
+    days: '1' | '7' | '30' | '365',
+    gate?: () => void,
+  ): Promise<Fresh<{ id: string; days: string; points: [number, number][] }>> {
     const ttlMs = days === '1' ? CACHE_TTL_MS.chart1d : days === '365' ? CACHE_TTL_MS.chart1y : CACHE_TTL_MS.chart30d
     return this.read(cacheKey('cg', 'chart', id, days), {
       ttlMs,
       gate,
       load: async () => {
-        const { prices } = await this.call<{ prices: [number, number][] }>('/coins/{id}/market_chart', `/coins/${encodeURIComponent(id)}/market_chart`, { vs_currency: 'usd', days })
+        const { prices } = await this.call<{ prices: [number, number][] }>(
+          '/coins/{id}/market_chart',
+          `/coins/${encodeURIComponent(id)}/market_chart`,
+          { vs_currency: 'usd', days },
+        )
         if (!prices?.length) throw new ProviderError('coingecko', 404, 'No price history')
         const step = Math.max(1, Math.floor(prices.length / 120))
         const points = prices.filter((_, index) => index % step === 0 || index === prices.length - 1)
-        return { value: { id, days, points }, sourceAt: points.at(-1)?.[0] ?? null }
+        return {
+          value: { id, days, points },
+          sourceAt: points.at(-1)?.[0] ?? null,
+        }
       },
     })
   }
@@ -313,11 +486,19 @@ export class Market {
       ttlMs: CACHE_TTL_MS.rwa,
       gate,
       load: async () => {
-        const data = await this.call<RawRwa>('/rwas/{id}', `/rwas/${encodeURIComponent(id)}`, { tokens: 'true', tokenized_market_data: 'true' })
+        const data = await this.call<RawRwa>('/rwas/{id}', `/rwas/${encodeURIComponent(id)}`, {
+          tokens: 'true',
+          tokenized_market_data: 'true',
+        })
         const market = data.tokenized_market_data ?? {}
         const solana = (data.tokens ?? []).filter((token) => token.platforms?.solana)
         // CoinGecko lists token symbols in one case; the issuer's spelling is in the mint's Token-2022 metadata.
-        const configs = await this.chain.mintConfigs('mainnet', solana.map((token) => token.platforms!.solana!)).catch(() => new Map<string, MintConfig>())
+        const configs = await this.chain
+          .mintConfigs(
+            'mainnet',
+            solana.map((token) => token.platforms!.solana!),
+          )
+          .catch(() => new Map<string, MintConfig>())
         return {
           value: {
             id: data.id,
@@ -360,7 +541,15 @@ export class Market {
     }
     const answered = parts.flatMap((part) => (part.answer ? [part.answer] : []))
     return combine(
-      parts.map((part) => (part.answer ? { ...part.answer.value, fetchedAt: part.answer.fetchedAt, stale: part.answer.stale } : { id: part.id, error: 'unavailable' as const })),
+      parts.map((part) =>
+        part.answer
+          ? {
+              ...part.answer.value,
+              fetchedAt: part.answer.fetchedAt,
+              stale: part.answer.stale,
+            }
+          : { id: part.id, error: 'unavailable' as const },
+      ),
       answered,
     )
   }
@@ -368,14 +557,27 @@ export class Market {
   // ---------- The token check before buying ----------
 
   async token(mint: string, gate?: () => void): Promise<Fresh<TokenCheck>> {
-    type Info = Record<string, unknown> & { holders?: { count?: number; distribution_percentage?: { top_10?: string | number }; last_updated?: string } }
+    type Info = Record<string, unknown> & {
+      holders?: {
+        count?: number
+        distribution_percentage?: { top_10?: string | number }
+        last_updated?: string
+      }
+    }
     const info = await this.read<Info | null>(cacheKey('cg', 'token-info', mint), {
       ttlMs: CACHE_TTL_MS.tokenInfo,
       gate,
       source: 'coingecko-onchain',
       load: async () => {
         try {
-          return { value: (await this.onchain<{ data: { attributes: Info } }>('/networks/solana/tokens/{mint}/info', `/networks/solana/tokens/${mint}/info`)).data.attributes }
+          return {
+            value: (
+              await this.onchain<{ data: { attributes: Info } }>(
+                '/networks/solana/tokens/{mint}/info',
+                `/networks/solana/tokens/${mint}/info`,
+              )
+            ).data.attributes,
+          }
         } catch (error) {
           if (error instanceof ProviderError && error.status === 404) return { value: null }
           throw error
@@ -418,7 +620,11 @@ export class Market {
         volume24h: detail.value.volume24h,
         marketCap: detail.value.marketCap,
         fdv: detail.value.fdv,
-        oldestPool: pools.map((pool) => pool.createdAt).filter((at): at is string => at != null).sort()[0] ?? null,
+        oldestPool:
+          pools
+            .map((pool) => pool.createdAt)
+            .filter((at): at is string => at != null)
+            .sort()[0] ?? null,
         buys24h: pools.length ? sum('buys24h') : null,
         sells24h: pools.length ? sum('sells24h') : null,
         pools,
@@ -446,11 +652,19 @@ export class Market {
       dex: null,
     }))
     try {
-      const addresses = pools.map((pool) => pool.address).filter((a): a is string => a != null).slice(0, 3)
+      const addresses = pools
+        .map((pool) => pool.address)
+        .filter((a): a is string => a != null)
+        .slice(0, 3)
       const marks = new Map((await this.poolDetails(addresses)).map((pool) => [pool.address, pool]))
       for (const pool of pools) {
         const mark = pool.address ? marks.get(pool.address) : undefined
-        if (mark) Object.assign(pool, { base: mark.base, quote: mark.quote, dex: mark.dex })
+        if (mark)
+          Object.assign(pool, {
+            base: mark.base,
+            quote: mark.quote,
+            dex: mark.dex,
+          })
       }
     } catch {
       // Marks unavailable: the rows show names only.
@@ -473,13 +687,19 @@ export class Market {
       source: 'coingecko-onchain',
       load: async () => {
         const sorted = [...new Set(addresses)].sort()
-        const raw = await this.onchain<RawPools>('/networks/solana/pools/multi/{addresses}', `/networks/solana/pools/multi/${sorted.join(',')}?include=base_token,quote_token,dex`)
+        const raw = await this.onchain<RawPools>(
+          '/networks/solana/pools/multi/{addresses}',
+          `/networks/solana/pools/multi/${sorted.join(',')}?include=base_token,quote_token,dex`,
+        )
         const included = new Map((raw.included ?? []).map((entry) => [`${entry.type}:${entry.id}`, entry.attributes]))
         const pools: Pool[] = []
         for (const pool of raw.data) {
           const side = (key: 'base_token' | 'quote_token') => {
             const token = included.get(`token:${pool.relationships[key]?.data?.id}`)
-            return { symbol: (token?.symbol as string | undefined) ?? null, image: logo(token?.image_url) }
+            return {
+              symbol: (token?.symbol as string | undefined) ?? null,
+              image: logo(token?.image_url),
+            }
           }
           const dexId = pool.relationships.dex?.data?.id ?? 'unknown'
           const dexName = (included.get(`dex:${dexId}`)?.name as string | undefined) ?? dexId
@@ -494,7 +714,11 @@ export class Market {
             volume24h: null,
             base: side('base_token'),
             quote: side('quote_token'),
-            dex: { id: dexId, name: dexName, logo: await this.exchangeLogo(dexId, dexName) },
+            dex: {
+              id: dexId,
+              name: dexName,
+              logo: await this.exchangeLogo(dexId, dexName),
+            },
           })
         }
         return { value: pools }
@@ -513,18 +737,28 @@ export class Market {
         ttlMs: CACHE_TTL_MS.logos,
         load: async () => {
           try {
-            return { value: logo((await this.call<{ image?: string }>('/exchanges/{id}', `/exchanges/${encodeURIComponent(id)}`)).image) }
+            return {
+              value: logo((await this.call<{ image?: string }>('/exchanges/{id}', `/exchanges/${encodeURIComponent(id)}`)).image),
+            }
           } catch (error) {
             if (!(error instanceof ProviderError) || error.status !== 404) throw error
           }
           const list = await this.read<{ id: string; name: string }[]>(cacheKey('cg', 'exchanges-list'), {
             ttlMs: CACHE_TTL_MS.logos,
-            load: async () => ({ value: await this.call<{ id: string; name: string }[]>('/exchanges/list', '/exchanges/list') }),
+            load: async () => ({
+              value: await this.call<{ id: string; name: string }[]>('/exchanges/list', '/exchanges/list'),
+            }),
           })
           const normal = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '')
           const brand = normal(name.split(/[\s(]/)[0] ?? name)
-          const match = list.value.find((entry) => normal(entry.name) === normal(name)) ?? list.value.find((entry) => normal(entry.id) === brand || normal(entry.name) === brand)
-          return { value: match ? logo((await this.call<{ image?: string }>('/exchanges/{id}', `/exchanges/${encodeURIComponent(match.id)}`)).image) : null }
+          const match =
+            list.value.find((entry) => normal(entry.name) === normal(name)) ??
+            list.value.find((entry) => normal(entry.id) === brand || normal(entry.name) === brand)
+          return {
+            value: match
+              ? logo((await this.call<{ image?: string }>('/exchanges/{id}', `/exchanges/${encodeURIComponent(match.id)}`)).image)
+              : null,
+          }
         },
       })
       return found.value
@@ -540,7 +774,11 @@ export class Market {
       gate,
       source: 'coingecko-onchain',
       load: async () => {
-        const answer = await this.onchain<{ data: { attributes: { last_updated_at?: string; holders?: RawHolder[] } } }>('/networks/solana/tokens/{mint}/top_holders', `/networks/solana/tokens/${mint}/top_holders?holders=10`)
+        const answer = await this.onchain<{
+          data: {
+            attributes: { last_updated_at?: string; holders?: RawHolder[] }
+          }
+        }>('/networks/solana/tokens/{mint}/top_holders', `/networks/solana/tokens/${mint}/top_holders?holders=10`)
         const data = answer.data.attributes
         return {
           value: {
@@ -577,7 +815,14 @@ export class Market {
         let total = 0
         let pagesComplete = false
         for (let page = 1; page <= 5; page += 1) {
-          const answer = await this.onchain<{ data?: { attributes?: { total_tokens?: number; token_stats?: RawPnlStat[] } } }>('/wallets/{owner}/pnl', `/wallets/${owner}/pnl?networks=solana&per_page=200&page=${page}`)
+          const answer = await this.onchain<{
+            data?: {
+              attributes?: {
+                total_tokens?: number
+                token_stats?: RawPnlStat[]
+              }
+            }
+          }>('/wallets/{owner}/pnl', `/wallets/${owner}/pnl?networks=solana&per_page=200&page=${page}`)
           const attributes = answer.data?.attributes ?? {}
           total = attributes.total_tokens ?? 0
           const batch = attributes.token_stats ?? []
@@ -599,12 +844,14 @@ export class Market {
             symbol: stat.symbol ?? null,
             /** Average cost per whole token, for the cost basis of what's still held (Portfolio). */
             averageBuyUsd: avgBuy,
-            realizedUsd: matched == null ? null : matched === 0 ? 0 : avgBuy != null && avgSell != null ? matched * (avgSell - avgBuy) : null,
+            realizedUsd:
+              matched == null ? null : matched === 0 ? 0 : avgBuy != null && avgSell != null ? matched * (avgSell - avgBuy) : null,
             unrealizedUsd: num(stat.unrealized_pnl_usd),
             unmatchedSales: buys != null && sells > buys * 1.001,
           }
         })
-        const known = (values: (number | null)[]) => (values.every((value) => value != null) ? values.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null)
+        const known = (values: (number | null)[]) =>
+          values.every((value) => value != null) ? values.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null
         const realized = tokens.map((token) => token.realizedUsd)
         const unrealized = tokens.map((token) => token.unrealizedUsd)
         return {
@@ -640,12 +887,27 @@ export class Market {
       persist: false,
       gate,
       load: async () => {
-        const answer = await this.call<Record<string, { usd?: number; usd_24h_change?: number; last_updated_at?: number }>>('/simple/price', '/simple/price', { ids: sorted.join(','), vs_currencies: 'usd', include_24hr_change: 'true', include_last_updated_at: 'true' })
+        const answer = await this.call<Record<string, { usd?: number; usd_24h_change?: number; last_updated_at?: number }>>(
+          '/simple/price',
+          '/simple/price',
+          {
+            ids: sorted.join(','),
+            vs_currencies: 'usd',
+            include_24hr_change: 'true',
+            include_last_updated_at: 'true',
+          },
+        )
         const prices: Record<string, LivePrice> = {}
         for (const id of sorted) {
           const entry = answer[id]
           if (entry?.usd == null) continue
-          prices[id] = { id, usd: entry.usd, change24h: num(entry.usd_24h_change), at: new Date((entry.last_updated_at ?? Date.now() / 1000) * 1000).toISOString(), source: 'coingecko' }
+          prices[id] = {
+            id,
+            usd: entry.usd,
+            change24h: num(entry.usd_24h_change),
+            at: new Date((entry.last_updated_at ?? Date.now() / 1000) * 1000).toISOString(),
+            source: 'coingecko',
+          }
         }
         return { value: prices }
       },
@@ -659,8 +921,12 @@ export class Market {
     return this.read<Record<string, string>>(cacheKey('cg', 'coins-solana-mints'), {
       ttlMs: CACHE_TTL_MS.coinsList,
       load: async () => {
-        const list = await this.call<{ id: string; platforms?: Record<string, string> }[]>('/coins/list', '/coins/list', { include_platform: 'true' })
-        return { value: Object.fromEntries(list.filter((coin) => coin.platforms?.solana).map((coin) => [coin.id, coin.platforms!.solana!])) }
+        const list = await this.call<{ id: string; platforms?: Record<string, string> }[]>('/coins/list', '/coins/list', {
+          include_platform: 'true',
+        })
+        return {
+          value: Object.fromEntries(list.filter((coin) => coin.platforms?.solana).map((coin) => [coin.id, coin.platforms!.solana!])),
+        }
       },
     })
   }
@@ -673,7 +939,15 @@ export class Market {
     const list = [...new Set(mints)].sort().slice(0, CG_ONCHAIN_PRICE_MAX_MINTS)
     if (!list.length) throw badRequest('No mints')
     interface Raw {
-      coins: Record<string, { usd: number; change24h: number | null; id: string; updatedAt: string | null }>
+      coins: Record<
+        string,
+        {
+          usd: number
+          change24h: number | null
+          id: string
+          updatedAt: string | null
+        }
+      >
       onchain: Record<string, number>
       onchainAt: string
     }
@@ -688,17 +962,45 @@ export class Market {
         for (const [mint, id] of Object.entries(PRICE_IDS)) idFor.set(mint, id)
         const listed = list.filter((mint) => idFor.has(mint))
         const unlisted = list.filter((mint) => !idFor.has(mint))
-        const raw: Raw = { coins: {}, onchain: {}, onchainAt: new Date().toISOString() }
+        const raw: Raw = {
+          coins: {},
+          onchain: {},
+          onchainAt: new Date().toISOString(),
+        }
         if (listed.length) {
           const ids = [...new Set(listed.map((mint) => idFor.get(mint)!))].sort()
-          const prices = await this.call<Record<string, { usd?: number; usd_24h_change?: number; last_updated_at?: number }>>('/simple/price', '/simple/price', { ids: ids.join(','), vs_currencies: 'usd', include_24hr_change: 'true', include_last_updated_at: 'true' })
+          const prices = await this.call<
+            Record<
+              string,
+              {
+                usd?: number
+                usd_24h_change?: number
+                last_updated_at?: number
+              }
+            >
+          >('/simple/price', '/simple/price', {
+            ids: ids.join(','),
+            vs_currencies: 'usd',
+            include_24hr_change: 'true',
+            include_last_updated_at: 'true',
+          })
           for (const mint of listed) {
             const entry = prices[idFor.get(mint)!]
-            if (entry?.usd != null) raw.coins[mint] = { usd: entry.usd, change24h: num(entry.usd_24h_change), id: idFor.get(mint)!, updatedAt: entry.last_updated_at ? new Date(entry.last_updated_at * 1000).toISOString() : null }
+            if (entry?.usd != null)
+              raw.coins[mint] = {
+                usd: entry.usd,
+                change24h: num(entry.usd_24h_change),
+                id: idFor.get(mint)!,
+                updatedAt: entry.last_updated_at ? new Date(entry.last_updated_at * 1000).toISOString() : null,
+              }
           }
         }
         if (unlisted.length) {
-          const prices = await this.onchain<{ data?: { attributes?: { token_prices?: Record<string, string | null> } } }>('/simple/networks/solana/token_price/{mints}', `/simple/networks/solana/token_price/${unlisted.join(',')}`)
+          const prices = await this.onchain<{
+            data?: {
+              attributes?: { token_prices?: Record<string, string | null> }
+            }
+          }>('/simple/networks/solana/token_price/{mints}', `/simple/networks/solana/token_price/${unlisted.join(',')}`)
           for (const mint of unlisted) {
             const value = num(prices.data?.attributes?.token_prices?.[mint])
             if (value != null) raw.onchain[mint] = value
@@ -708,12 +1010,27 @@ export class Market {
       },
     })
     const onchainMints = Object.keys(answer.value.onchain)
-    const configs = onchainMints.length ? await this.chain.mintConfigs('mainnet', onchainMints).catch(() => new Map<string, MintConfig>()) : new Map<string, MintConfig>()
+    const configs = onchainMints.length
+      ? await this.chain.mintConfigs('mainnet', onchainMints).catch(() => new Map<string, MintConfig>())
+      : new Map<string, MintConfig>()
     const prices: Record<string, MarketPrice> = {}
-    for (const [mint, coin] of Object.entries(answer.value.coins)) prices[mint] = { usd: coin.usd, change24h: coin.change24h, id: coin.id, source: 'coin', updatedAt: coin.updatedAt }
+    for (const [mint, coin] of Object.entries(answer.value.coins))
+      prices[mint] = {
+        usd: coin.usd,
+        change24h: coin.change24h,
+        id: coin.id,
+        source: 'coin',
+        updatedAt: coin.updatedAt,
+      }
     for (const [mint, raw] of Object.entries(answer.value.onchain)) {
       const config = configs.get(mint)
-      prices[mint] = { usd: pricePerShownToken(raw, uiMultiplier(config)), change24h: null, id: null, source: 'onchain', updatedAt: answer.value.onchainAt }
+      prices[mint] = {
+        usd: pricePerShownToken(raw, uiMultiplier(config)),
+        change24h: null,
+        id: null,
+        source: 'onchain',
+        updatedAt: answer.value.onchainAt,
+      }
     }
     return { ...answer, value: prices }
   }
@@ -722,20 +1039,54 @@ export class Market {
   async tokenMeta(mints: readonly string[]): Promise<Map<string, TokenMeta>> {
     const sorted = [...new Set(mints)].sort()
     const found = new Map<string, TokenMeta>()
-    const configs = sorted.length ? await this.chain.mintConfigs('mainnet', sorted).catch(() => new Map<string, MintConfig>()) : new Map<string, MintConfig>()
+    const configs = sorted.length
+      ? await this.chain.mintConfigs('mainnet', sorted).catch(() => new Map<string, MintConfig>())
+      : new Map<string, MintConfig>()
     for (let start = 0; start < sorted.length; start += CG_MULTI_MAX_ADDRESSES) {
       const list = sorted.slice(start, start + CG_MULTI_MAX_ADDRESSES)
-      const answer = await this.read<{ mint: string; symbol: string | null; name: string | null; image: string | null; priceRaw: number | null }[]>(cacheKey('cg', 'tokens-multi', list), {
+      const answer = await this.read<
+        {
+          mint: string
+          symbol: string | null
+          name: string | null
+          image: string | null
+          priceRaw: number | null
+        }[]
+      >(cacheKey('cg', 'tokens-multi', list), {
         ttlMs: CACHE_TTL_MS.token,
         source: 'coingecko-onchain',
         load: async () => {
-          const raw = await this.onchain<{ data: { attributes: { address: string; symbol?: string; name?: string; image_url?: string; price_usd?: string | null } }[] }>('/networks/solana/tokens/multi/{mints}', `/networks/solana/tokens/multi/${list.join(',')}`)
-          return { value: raw.data.map(({ attributes: token }) => ({ mint: token.address, symbol: token.symbol ?? null, name: token.name ?? null, image: logo(token.image_url), priceRaw: num(token.price_usd) })) }
+          const raw = await this.onchain<{
+            data: {
+              attributes: {
+                address: string
+                symbol?: string
+                name?: string
+                image_url?: string
+                price_usd?: string | null
+              }
+            }[]
+          }>('/networks/solana/tokens/multi/{mints}', `/networks/solana/tokens/multi/${list.join(',')}`)
+          return {
+            value: raw.data.map(({ attributes: token }) => ({
+              mint: token.address,
+              symbol: token.symbol ?? null,
+              name: token.name ?? null,
+              image: logo(token.image_url),
+              priceRaw: num(token.price_usd),
+            })),
+          }
         },
       })
       for (const token of answer.value) {
         const config = configs.get(token.mint)
-        found.set(token.mint, { mint: token.mint, symbol: config?.symbol ?? token.symbol, name: token.name, image: token.image, priceUsd: pricePerShownToken(token.priceRaw, uiMultiplier(config)) })
+        found.set(token.mint, {
+          mint: token.mint,
+          symbol: config?.symbol ?? token.symbol,
+          name: token.name,
+          image: token.image,
+          priceUsd: pricePerShownToken(token.priceRaw, uiMultiplier(config)),
+        })
       }
     }
     return found
@@ -749,7 +1100,20 @@ export class Market {
       this.solanaMints(),
       this.read<RawMarket[]>(cacheKey('cg', 'markets', 'xstocks-ecosystem', 100), {
         ttlMs: CACHE_TTL_MS.markets,
-        load: async () => ({ value: await this.call<RawMarket[]>('/coins/markets', '/coins/markets', { vs_currency: 'usd', category: 'xstocks-ecosystem', order: 'market_cap_desc', per_page: '100', price_change_percentage: '30d,1y' }, 'discretionary') }),
+        load: async () => ({
+          value: await this.call<RawMarket[]>(
+            '/coins/markets',
+            '/coins/markets',
+            {
+              vs_currency: 'usd',
+              category: 'xstocks-ecosystem',
+              order: 'market_cap_desc',
+              per_page: '100',
+              price_change_percentage: '30d,1y',
+            },
+            'discretionary',
+          ),
+        }),
       }),
     ])
     const value = markets.value
@@ -792,7 +1156,13 @@ export class Market {
     const grid = longest.map(([time]) => time).filter((time) => time >= start)
     const total = legs.reduce((sum, leg) => sum + leg.weight, 0)
     const base = series.map((points) => priceAt(points, start))
-    const points = grid.map((time) => [time, 100 * legs.reduce((sum, leg, index) => sum + (leg.weight / total) * (priceAt(series[index]!, time) / base[index]!), 0)] as [number, number])
+    const points = grid.map(
+      (time) =>
+        [time, 100 * legs.reduce((sum, leg, index) => sum + (leg.weight / total) * (priceAt(series[index]!, time) / base[index]!), 0)] as [
+          number,
+          number,
+        ],
+    )
     const end = grid.at(-1) ?? start
     return combine(
       {
@@ -802,7 +1172,10 @@ export class Market {
         points,
         // The youngest stock started trading after the span began, so the line starts later than asked.
         trimmed: start - (end - Number(days) * 86_400_000) > 3 * 86_400_000,
-        legs: legs.map((leg, index) => ({ id: leg.id, change: priceAt(series[index]!, end) / base[index]! - 1 })),
+        legs: legs.map((leg, index) => ({
+          id: leg.id,
+          change: priceAt(series[index]!, end) / base[index]! - 1,
+        })),
       },
       charts,
     )
@@ -833,7 +1206,13 @@ interface RawRwa {
   asset_type?: string
   image?: { large?: string; small?: string } | string
   last_updated?: string
-  tokens?: { id: string; symbol?: string; name?: string; issuer_details?: { name?: string }; platforms?: { solana?: string } }[]
+  tokens?: {
+    id: string
+    symbol?: string
+    name?: string
+    issuer_details?: { name?: string }
+    platforms?: { solana?: string }
+  }[]
   tokenized_market_data?: {
     current_price?: number
     price_change_percentage_24h?: number
@@ -846,7 +1225,15 @@ interface RawRwa {
 }
 
 interface RawTokenDetail {
-  data: { attributes: { price_usd?: string | null; total_reserve_in_usd?: string | null; volume_usd?: { h24?: string }; market_cap_usd?: string | null; fdv_usd?: string | null } }
+  data: {
+    attributes: {
+      price_usd?: string | null
+      total_reserve_in_usd?: string | null
+      volume_usd?: { h24?: string }
+      market_cap_usd?: string | null
+      fdv_usd?: string | null
+    }
+  }
   included?: {
     type: string
     attributes: {
@@ -863,10 +1250,19 @@ interface RawTokenDetail {
 
 interface RawPools {
   data: {
-    attributes: { address?: string; name: string; pool_created_at?: string; reserve_in_usd?: string }
+    attributes: {
+      address?: string
+      name: string
+      pool_created_at?: string
+      reserve_in_usd?: string
+    }
     relationships: Record<string, { data?: { id?: string } } | undefined>
   }[]
-  included?: { type: string; id: string; attributes: Record<string, unknown> }[]
+  included?: {
+    type: string
+    id: string
+    attributes: Record<string, unknown>
+  }[]
 }
 
 interface RawHolder {
@@ -904,5 +1300,10 @@ function toMarketCoin(coin: RawMarket): MarketCoin {
 }
 
 function latest(times: (string | null | undefined)[]): string | null {
-  return times.filter((at): at is string => typeof at === 'string').sort().at(-1) ?? null
+  return (
+    times
+      .filter((at): at is string => typeof at === 'string')
+      .sort()
+      .at(-1) ?? null
+  )
 }

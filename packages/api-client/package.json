@@ -16,7 +16,9 @@
   },
   "dependencies": {
     "@kanjo/domain": "0.0.0",
-    "hono": "5.0.1"
+    "@tanstack/react-query": "5.108.7",
+    "hono": "5.0.1",
+    "react": "19.3.0"
   },
   "devDependencies": {
     "typescript": "6.0.3"

@@ -7,15 +7,7 @@
  * Only this file and other `.android` files import the wallet libraries: their native modules exist
  * only on Android (AGENTS.md).
  */
-import {
-  CLUSTERS,
-  WalletProblem,
-  fromBase64,
-  signInOutput,
-  toBase64,
-  type ClusterId,
-  type SignInOutput,
-} from '@kanjo/domain'
+import { CLUSTERS, WalletProblem, fromBase64, signInOutput, toBase64, type ClusterId, type SignInOutput } from '@kanjo/domain'
 import { SeekerConnect, SeekerConnectError } from '@solana-mobile/seeker-connect-react-native'
 import {
   SolanaMobileWalletAdapterProtocolError,
@@ -38,11 +30,7 @@ import { Declined, type Connected, type Method, type MethodId, type PlatformWall
 const SIGNATURE_BYTES = 64
 
 /** MWA says "no" as a protocol error with a number: authorization declined, not signed, not sent. */
-const MWA_REFUSALS: readonly number[] = [
-  MwaCode.ERROR_AUTHORIZATION_FAILED,
-  MwaCode.ERROR_NOT_SIGNED,
-  MwaCode.ERROR_NOT_SUBMITTED,
-]
+const MWA_REFUSALS: readonly number[] = [MwaCode.ERROR_AUTHORIZATION_FAILED, MwaCode.ERROR_NOT_SIGNED, MwaCode.ERROR_NOT_SUBMITTED]
 const declined = (error: unknown) =>
   (error instanceof SolanaMobileWalletAdapterProtocolError && MWA_REFUSALS.includes(error.code)) || isRejection(error)
 const base58 = (bytes: Uint8Array) => getAddressDecoder().decode(bytes) as string
@@ -62,8 +50,8 @@ const METHODS: readonly Method[] = [
   {
     id: 'google',
     glyph: 'google-logo',
-    title: 'Create one with Google',
-    sub: 'A new wallet you own, recovered by signing in',
+    title: 'Continue with Google',
+    sub: 'Create or recover your Kanjo wallet',
   },
 ]
 
@@ -125,8 +113,7 @@ async function connectPhone(cluster: ClusterId): Promise<Connected> {
     } catch (error) {
       // A wallet that lists sign-in yet skips it, then hears "no" to the message: the connection was
       // approved, so ask for it alone and carry on without a session.
-      const signInRefused =
-        oneStep && error instanceof SolanaMobileWalletAdapterProtocolError && error.code === MwaCode.ERROR_NOT_SIGNED
+      const signInRefused = oneStep && error instanceof SolanaMobileWalletAdapterProtocolError && error.code === MwaCode.ERROR_NOT_SIGNED
       if (!signInRefused) {
         if (declined(error)) throw new Declined()
         throw error

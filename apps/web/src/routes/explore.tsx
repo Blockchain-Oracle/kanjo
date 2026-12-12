@@ -1,9 +1,20 @@
+import { CATEGORIES } from '@kanjo/domain'
 import { createFileRoute } from '@tanstack/react-router'
-
-import { Later } from '@/ui/screen'
+import { z } from 'zod'
+import { Discover } from '@/ui/discovery'
+import { Screen } from '@/ui/screen'
 
 export const Route = createFileRoute('/explore')({
-  component: () => (
-    <Later kind="root" tab="explore" title="Explore" line="Markets, token checks and stocks arrive in a later build." />
-  ),
+  validateSearch: z.object({ category: z.enum(CATEGORIES).optional().catch(undefined) }),
+  component: Explore,
 })
+function Explore() {
+  const { category } = Route.useSearch()
+  return (
+    <Screen kind="root" tab="explore" title="Explore">
+      <div className="desk-narrow">
+        <Discover key={category} category={category} />
+      </div>
+    </Screen>
+  )
+}

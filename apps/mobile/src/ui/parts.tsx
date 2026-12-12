@@ -19,16 +19,7 @@ import type { PayMarkName } from '@kanjo/tokens'
 import * as Clipboard from 'expo-clipboard'
 import { router, type Href } from 'expo-router'
 import { useEffect, useState, type ReactNode } from 'react'
-import {
-  Animated,
-  Image,
-  Linking,
-  Pressable,
-  View,
-  useWindowDimensions,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native'
+import { Animated, Image, Linking, Pressable, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native'
 
 import { imageUrl } from '@/lib/api'
 import { clusterName } from '@/lib/format'
@@ -39,29 +30,16 @@ import { FACE, T } from './text'
 
 /** The four tabs live once, under every pushed screen: going to one goes back to it, never stacks another. */
 const TAB_PATHS = new Set(['/', '/explore', '/activity', '/you'])
-export const go = (href: Href) =>
-  typeof href === 'string' && TAB_PATHS.has(href) ? router.dismissTo(href) : router.push(href)
+export const go = (href: Href) => (typeof href === 'string' && TAB_PATHS.has(href) ? router.dismissTo(href) : router.push(href))
 
 // ---------- layout ----------
 
-export function Stack({
-  gap = 24,
-  children,
-  style,
-}: {
-  gap?: number
-  children: ReactNode
-  style?: StyleProp<ViewStyle>
-}) {
+export function Stack({ gap = 24, children, style }: { gap?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[{ gap }, style]}>{children}</View>
 }
 
 export function Spread({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return (
-    <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }, style]}>
-      {children}
-    </View>
-  )
+  return <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }, style]}>{children}</View>
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -100,9 +78,7 @@ export function KeepCase({ children }: { children: ReactNode }) {
 
 export function SectionHead({ title, action }: { title: string; action?: ReactNode }) {
   return (
-    <View
-      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}
-    >
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
       <T role="title" accessibilityRole="header">
         {title}
       </T>
@@ -187,15 +163,10 @@ export function Amount({
     )
   }
   const parts = amountParts(value, { currency, locale })
-  const em =
-    parts.whole.length * 0.56 + (parts.symbol ? parts.symbol.length * 0.36 + 0.06 : 0) + parts.decimals.length * 0.28
+  const em = parts.whole.length * 0.56 + (parts.symbol ? parts.symbol.length * 0.36 + 0.06 : 0) + parts.decimals.length * 0.28
   const s = size(em)
   return (
-    <View
-      accessible
-      accessibilityLabel={`${ariaPrefix}${parts.label}`}
-      style={{ flexDirection: 'row', alignItems: 'flex-end' }}
-    >
+    <View accessible accessibilityLabel={`${ariaPrefix}${parts.label}`} style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
       {parts.symbol ? (
         <T
           style={[
@@ -239,15 +210,7 @@ export function Amount({
 
 // ---------- chips, avatars, logos ----------
 
-export function Chip({
-  children,
-  glyph,
-  style,
-}: {
-  children: ReactNode
-  glyph?: IconName
-  style?: StyleProp<ViewStyle>
-}) {
+export function Chip({ children, glyph, style }: { children: ReactNode; glyph?: IconName; style?: StyleProp<ViewStyle> }) {
   const p = useEmber()
   return (
     <View
@@ -261,7 +224,6 @@ export function Chip({
           paddingRight: 10,
           borderRadius: 999,
           backgroundColor: p.inset,
-          alignSelf: 'flex-start',
         },
         style,
       ]}
@@ -278,15 +240,7 @@ export function ClusterChip({ cluster, short = false }: { cluster: ClusterId; sh
   return <Chip glyph="globe">{short ? CLUSTERS[cluster].label : clusterName(cluster)}</Chip>
 }
 
-export function Avatar({
-  address,
-  size = 44,
-  neutral = false,
-}: {
-  address: string | null
-  size?: number
-  neutral?: boolean
-}) {
+export function Avatar({ address, size = 44, neutral = false }: { address: string | null; size?: number; neutral?: boolean }) {
   const p = useEmber()
   return (
     <View
@@ -302,9 +256,7 @@ export function Avatar({
       {neutral ? (
         <Icon name="wallet" size={size <= 32 ? 14 : 20} />
       ) : (
-        <T style={{ fontFamily: FACE[600], fontSize: size <= 32 ? 12 : 14, letterSpacing: 0.28, color: p.emberInk }}>
-          {initials(address)}
-        </T>
+        <T style={{ fontFamily: FACE[600], fontSize: size <= 32 ? 12 : 14, letterSpacing: 0.28, color: p.emberInk }}>{initials(address)}</T>
       )}
     </View>
   )
@@ -380,15 +332,7 @@ export function Button({
   const p = useEmber()
   const off = disabled
   const raisedTonal = kind === 'tonal' && onInset && !off
-  const bg = off
-    ? p.inset
-    : kind === 'primary'
-      ? p.ember
-      : raisedTonal
-        ? p.raised
-        : kind === 'tonal'
-          ? p.inset
-          : 'transparent'
+  const bg = off ? p.inset : kind === 'primary' ? p.ember : raisedTonal ? p.raised : kind === 'tonal' ? p.inset : 'transparent'
   const fg = off ? p.fg3 : kind === 'primary' ? p.emberInk : p.fg
   return (
     <Pressable
@@ -539,13 +483,14 @@ export function Banner({
   action?: ReactNode
 }) {
   const p = useEmber()
+  // At 374 points and below the action moves under the text, so the sentence keeps the row's width (Home #4).
+  const { width } = useWindowDimensions()
+  const stack = action != null && width < 375
   return (
     <View
       accessibilityRole={fail ? 'alert' : 'summary'}
       style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
+        gap: 4,
         paddingVertical: 12,
         paddingLeft: 16,
         paddingRight: 12,
@@ -553,11 +498,14 @@ export function Banner({
         backgroundColor: fail ? mix(p.fail, 10) : p.inset,
       }}
     >
-      <Icon name={glyph} color={fail ? p.fail : p.fg2} />
-      <T role="small" style={{ flex: 1 }}>
-        {children}
-      </T>
-      {action}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Icon name={glyph} color={fail ? p.fail : p.fg2} />
+        <T role="small" style={{ flex: 1 }}>
+          {children}
+        </T>
+        {stack ? null : action}
+      </View>
+      {stack ? <View style={{ alignSelf: 'flex-start', marginLeft: 28 }}>{action}</View> : null}
     </View>
   )
 }
@@ -664,9 +612,7 @@ export function Bone({
     loop.start()
     return () => loop.stop()
   }, [fade])
-  return (
-    <Animated.View style={[{ width, height, borderRadius: radius, backgroundColor: p.inset, opacity: fade }, style]} />
-  )
+  return <Animated.View style={[{ width, height, borderRadius: radius, backgroundColor: p.inset, opacity: fade }, style]} />
 }
 
 export function SkeletonRows({ count = 3 }: { count?: number }) {
@@ -693,12 +639,7 @@ export function SkeletonRows({ count = 3 }: { count?: number }) {
 
 export function CreditLink({ url, children }: { url: string; children: string }) {
   return (
-    <T
-      role="credit"
-      accessibilityRole="link"
-      onPress={() => void Linking.openURL(url)}
-      style={{ textDecorationLine: 'underline' }}
-    >
+    <T role="credit" accessibilityRole="link" onPress={() => void Linking.openURL(url)} style={{ textDecorationLine: 'underline' }}>
       {children}
     </T>
   )
@@ -743,15 +684,7 @@ export function TerminalCredit({ at, locale }: { at: string | number | null | un
   )
 }
 
-export function RpcCredit({
-  cluster,
-  at,
-  locale,
-}: {
-  cluster: ClusterId
-  at: string | number | null | undefined
-  locale: string
-}) {
+export function RpcCredit({ cluster, at, locale }: { cluster: ClusterId; at: string | number | null | undefined; locale: string }) {
   return (
     <T role="credit">
       Balances from {clusterName(cluster)} RPC{age(at, locale)}
@@ -771,15 +704,7 @@ export function LinkedCredit({ before, linkText, url }: { before: string; linkTe
 
 // ---------- rows, groups, options ----------
 
-export function RowIcon({
-  glyph,
-  tone = '',
-  size = 40,
-}: {
-  glyph: IconName
-  tone?: '' | 'ember' | 'fail'
-  size?: number
-}) {
+export function RowIcon({ glyph, tone = '', size = 40 }: { glyph: IconName; tone?: '' | 'ember' | 'fail'; size?: number }) {
   const p = useEmber()
   return (
     <View
@@ -924,7 +849,8 @@ export function Option({
   lead?: ReactNode
   tone?: '' | 'ember'
   title: string
-  sub: string
+  /** What sets this option apart; left out where it would only repeat its neighbours. */
+  sub?: string
   facts?: string[]
   /** Payment marks before the facts (Add money's card row). */
   marks?: PayMarkName[]
@@ -959,7 +885,7 @@ export function Option({
         <T role="rowTitle" style={{ color: disabled ? p.fg2 : p.fg }}>
           {title}
         </T>
-        <T role="rowSub">{sub}</T>
+        {sub ? <T role="rowSub">{sub}</T> : null}
         {facts.length || marks.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 8 }}>
             {marks.length ? <PayMarks names={marks} /> : null}
@@ -1024,19 +950,7 @@ export function Switch({
 
 export type StepState = 'done' | 'waiting' | 'checking' | 'todo'
 
-export function Step({
-  n,
-  state,
-  title,
-  sub,
-  action,
-}: {
-  n: number
-  state: StepState
-  title: string
-  sub: string
-  action?: ReactNode
-}) {
+export function Step({ n, state, title, sub, action }: { n: number; state: StepState; title: string; sub: string; action?: ReactNode }) {
   const p = useEmber()
   const waiting = state === 'waiting' || state === 'checking'
   // Under 375 the faucet button is wider than the body column: it spans the step, under the dot.
@@ -1150,12 +1064,13 @@ function Action({ glyph, text, onPress }: { glyph: IconName; text: string; onPre
   )
 }
 
-export function QuickActions({ onMore }: { onMore: () => void }) {
+export function QuickActions({ onMore, guest = false }: { onMore: () => void; guest?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', gap: 8 }}>
       <Action glyph="hand-coins" text="Request" onPress={() => go('/request')} />
+      {guest ? <Action glyph="storefront" text="Charge" onPress={() => go('/charge')} /> : null}
       <Action glyph="plus" text="Add money" onPress={() => go('/add')} />
-      <Action glyph="paper-plane-tilt" text="Send" onPress={() => go('/send')} />
+      {!guest ? <Action glyph="paper-plane-tilt" text="Send" onPress={() => go('/send')} /> : null}
       <Action glyph="dots-three" text="More" onPress={onMore} />
     </View>
   )

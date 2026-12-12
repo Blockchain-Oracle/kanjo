@@ -4,17 +4,19 @@
  * time of every figure. On Android a Seeker label shows on Mainnet when the wallet holds a Seeker
  * Genesis Token. Guests see how to start.
  */
-import { CLUSTERS, summarizeWallet, timeOnly } from '@kanjo/domain'
+import { CURRENCY_FLAG, CLUSTERS, summarizeWallet, timeOnly } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
-import { Redirect } from 'expo-router'
+import type { FlagCode } from '@kanjo/tokens'
+import { Discover } from '@/ui/discovery'
+import { NetworkSheet, CurrencySheet } from '@/ui/preferences'
 import { useState, type ReactNode } from 'react'
-import { Platform, View } from 'react-native'
+import { Platform, Pressable, View } from 'react-native'
 
 import { queries } from '@/lib/api'
-import { setPrefs, useActiveWallet, usePrefs, type DeviceWallet } from '@/lib/prefs'
+import { setPrefs, useActiveWallet, type DeviceWallet } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
 import { useNow, useOnline, useView, type View as ViewState } from '@/lib/view'
-import { Icon } from '@/ui/marks'
+import { Icon, CometMark, Flag } from '@/ui/marks'
 import {
   Amount,
   Banner,
@@ -47,12 +49,9 @@ import { WalletsSheet } from '@/ui/wallets-sheet'
 const HOME_ROWS = 10
 
 export default function Home() {
-  const { welcomed } = usePrefs()
   const view = useView()
   const wallet = useActiveWallet()
-  const [sheet, setSheet] = useState<'more' | 'wallets' | null>(null)
-  // The welcome shows once, on first launch (check 25).
-  if (!welcomed) return <Redirect href="/welcome" />
+  const [sheet, setSheet] = useState<'more' | 'wallets' | 'network' | 'currency' | null>(null)
   return (
     <Screen
       kind="root"
@@ -60,10 +59,50 @@ export default function Home() {
       withNav
       refresh
       glow={wallet ? 'soft' : 'none'}
-      lead={<WalletChip address={wallet?.address ?? null} onOpen={() => setSheet('wallets')} />}
-      actions={<IconButton glyph="bell" label="Price alerts" onPress={() => go('/alerts')} />}
+      lead={
+        wallet ? (
+          <WalletChip address={wallet.address} onOpen={() => setSheet('wallets')} />
+        ) : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <CometMark width={28} />
+            <T role="title">Kanjo</T>
+          </View>
+        )
+      }
+      actions={
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          {!wallet ? (
+            <>
+              <Pressable
+                accessibilityLabel="Display currency"
+                accessibilityRole="button"
+                onPress={() => setSheet('currency')}
+                style={{ flexDirection: 'row', minHeight: 48, gap: 5, paddingHorizontal: 6, alignItems: 'center' }}
+              >
+                <Flag code={CURRENCY_FLAG[view.currency] as FlagCode} size={18} />
+                <T role="small">{view.currency}</T>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Network"
+                onPress={() => setSheet('network')}
+                style={{ minHeight: 48, paddingHorizontal: 6, justifyContent: 'center' }}
+              >
+                <T role="rowTitle">{view.cluster === 'devnet' ? 'Devnet' : 'Mainnet'}</T>
+              </Pressable>
+            </>
+          ) : null}
+          <IconButton glyph="bell" label="Price alerts" onPress={() => go('/alerts')} />
+        </View>
+      }
     >
-      {wallet ? <WalletHome wallet={wallet} view={view} onMore={() => setSheet('more')} /> : <GuestHome view={view} />}
+      {wallet ? (
+        <WalletHome wallet={wallet} view={view} onMore={() => setSheet('more')} />
+      ) : (
+        <GuestHome view={view} onMore={() => setSheet('more')} />
+      )}
+      <NetworkSheet open={sheet === 'network'} cluster={view.cluster} onClose={() => setSheet(null)} />
+      <CurrencySheet open={sheet === 'currency'} onClose={() => setSheet(null)} />
       <MoreSheet open={sheet === 'more'} onClose={() => setSheet(null)} view={view} />
       <WalletsSheet open={sheet === 'wallets'} onClose={() => setSheet(null)} />
     </Screen>
@@ -76,39 +115,39 @@ const Column = ({ children, busy = false }: { children: ReactNode; busy?: boolea
   </View>
 )
 
-function GuestHome({ view }: { view: ViewState }) {
+function GuestHome({ view, onMore }: { view: ViewState; onMore: () => void }) {
   const mainnet = view.cluster === 'mainnet'
   return (
-    <Column>
-      <View style={{ gap: 12 }}>
-        <Label>
-          {mainnet ? 'Solana\u00a0Mainnet · no wallet connected' : 'Solana\u00a0Devnet · no wallet connected'}
-        </Label>
-        <T role="titleLg" accessibilityRole="header">
-          {mainnet ? 'See your balance and holdings on Mainnet' : 'Request, pay and check tokens on Solana'}
-        </T>
+    <Discover>
+      <Card style={{ padding: 18, gap: 12 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <T role="title" accessibilityRole="header">
+            Your wallet
+          </T>
+          <IconButton
+            glyph="question"
+            label="How Kanjo works"
+            onPress={() => go('/welcome')}
+            style={{ marginVertical: -10, marginRight: -10 }}
+          />
+        </View>
         <T role="bodySm">
           {mainnet
-            ? 'Mainnet uses real money. Your balance and activity read straight from the network once a wallet is connected.'
-            : 'Connect a wallet to see your balance and holdings. Devnet test tokens are free and have no cash value.'}
+            ? 'Set up a wallet to see your balance on Mainnet. Mainnet uses real money.'
+            : 'See your balance on Devnet. Test tokens have no cash value.'}
         </T>
-        <View style={{ gap: 8, marginTop: 8 }}>
-          <Button glyph="wallet" href="/connect">
-            Connect a wallet
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          <Button small glyph="wallet" style={{ flexGrow: 1, minHeight: 48 }} href="/connect">
+            Set up wallet
           </Button>
-          {mainnet ? (
-            <Button kind="secondary" onPress={() => setPrefs({ cluster: 'devnet' })}>
-              Switch to Devnet
-            </Button>
-          ) : (
-            <Button kind="secondary" href="/test-funds">
-              Try with Devnet test funds
-            </Button>
-          )}
+          <Button small kind="secondary" style={{ flexGrow: 1, minHeight: 48 }} href="/test-funds">
+            Test funds
+          </Button>
         </View>
-      </View>
+      </Card>
+      <QuickActions guest onMore={onMore} />
       <Watchlist view={view} />
-    </Column>
+    </Discover>
   )
 }
 
@@ -173,9 +212,7 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
   const summary = summarizeWallet(answer.value.holdings, view.fxRate, mainnet ? [] : [CLUSTERS.devnet.usdcMint])
   const prices = answer.value.prices
   const change = (coinId: string | null) => (coinId ? (rates.data?.value.coins[coinId]?.change24h ?? null) : null)
-  const unpricedNames = summary.lines
-    .filter((line) => line.priceUsd == null && line.shown !== '0')
-    .map((line) => line.symbol)
+  const unpricedNames = summary.lines.filter((line) => line.priceUsd == null && line.shown !== '0').map((line) => line.symbol)
 
   const notes: ReactNode[] = []
   if (!online) {
@@ -203,8 +240,8 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
   if (!mainnet && unpricedNames.length) {
     notes.push(
       <Banner key="partial" glyph="warning-circle">
-        {unpricedNames.length === 1 ? `${unpricedNames[0]} has` : `${unpricedNames.length} tokens have`} no price right
-        now, so the total leaves {unpricedNames.length === 1 ? 'it' : 'them'} out.
+        {unpricedNames.length === 1 ? `${unpricedNames[0]} has` : `${unpricedNames.length} tokens have`} no price right now, so the total
+        leaves {unpricedNames.length === 1 ? 'it' : 'them'} out.
       </Banner>,
     )
   }
@@ -268,12 +305,7 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
         <View>
           <SectionHead
             title="Holdings"
-            action={
-              <SeeAll
-                href="/portfolio"
-                text={summary.lines.length > HOME_ROWS ? `See all ${summary.lines.length}` : 'See all'}
-              />
-            }
+            action={<SeeAll href="/portfolio" text={summary.lines.length > HOME_ROWS ? `See all ${summary.lines.length}` : 'See all'} />}
           />
           <View style={{ gap: 2 }}>
             {shown.map((line) => (
@@ -318,20 +350,8 @@ function MoreSheet({ open, onClose, view }: { open: boolean; onClose: () => void
   return (
     <Sheet open={open} onClose={onClose} title="More">
       <View style={{ gap: 2 }}>
-        <Row
-          subLines={2}
-          glyph="storefront"
-          title="Charge at a counter"
-          sub="A price for a customer to pay"
-          onPress={to('/charge')}
-        />
-        <Row
-          subLines={2}
-          glyph="qr-code"
-          title="Receive to address"
-          sub="Your address and QR"
-          onPress={to('/receive')}
-        />
+        <Row subLines={2} glyph="storefront" title="Charge at a counter" sub="A price for a customer to pay" onPress={to('/charge')} />
+        <Row subLines={2} glyph="qr-code" title="Receive to address" sub="Your address and QR" onPress={to('/receive')} />
         <Row
           subLines={2}
           glyph="bank"
@@ -340,13 +360,7 @@ function MoreSheet({ open, onClose, view }: { open: boolean; onClose: () => void
           onPress={to('/cash-out')}
           disabled={devnet}
         />
-        <Row
-          subLines={2}
-          glyph="tag"
-          title="Counter tags"
-          sub="Reusable QR and NFC tags for a counter"
-          onPress={to('/counters')}
-        />
+        <Row subLines={2} glyph="tag" title="Counter tags" sub="Reusable QR and NFC tags for a counter" onPress={to('/counters')} />
         <Row subLines={2} glyph="export" title="Export activity" sub="CSV of your receipts" onPress={to('/export')} />
       </View>
     </Sheet>

@@ -59,6 +59,7 @@
     "ios": {
       "icon": "./assets/images/icon.png",
       "bundleIdentifier": "xyz.kanjo.app",
+      "usesAppleSignIn": true,
       "buildNumber": "1",
       "appleTeamId": "86C6ZFJ6V6",
       "associatedDomains": [
@@ -77,6 +78,7 @@
         }
       ],
       "expo-router",
+      "expo-apple-authentication",
       [
         "expo-splash-screen",
         {

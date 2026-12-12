@@ -11,7 +11,12 @@ import type { Services } from '../services'
 const commaList = <T extends z.ZodType<string, string>>(item: T, max: number) =>
   z
     .string()
-    .transform((text) => text.split(',').map((part) => part.trim()).filter(Boolean))
+    .transform((text) =>
+      text
+        .split(',')
+        .map((part) => part.trim())
+        .filter(Boolean),
+    )
     .pipe(z.array(item).min(1).max(max))
 
 /** A basket in a link: "id:weight,id:weight", one to five stocks, whole percents. */
@@ -28,7 +33,12 @@ const BasketSpec = z
   )
   .pipe(
     z
-      .array(z.object({ id: CoinIdSchema, weight: z.number().int().min(1).max(100) }))
+      .array(
+        z.object({
+          id: CoinIdSchema,
+          weight: z.number().int().min(1).max(100),
+        }),
+      )
       .min(1)
       .max(BASKET_MAX_LEGS),
   )
@@ -37,6 +47,12 @@ export function marketRoutes(s: Services) {
   const gate = (c: Context) => () => s.marketMisses.take(clientIp(c))
 
   return new Hono()
+    .get('/search', valid('query', z.object({ q: z.string().trim().min(2).max(80) })), async (c) =>
+      c.json(await s.market.search(c.req.valid('query').q, gate(c))),
+    )
+    .get('/coins/:id/summary', valid('param', z.object({ id: CoinIdSchema })), async (c) =>
+      c.json(await s.market.coin(c.req.valid('param').id, gate(c))),
+    )
     .get('/rates', async (c) => c.json(await s.market.rates()))
     .get('/fx', async (c) => c.json(await s.market.fx()))
     .get('/markets', async (c) => c.json(await s.market.markets()))
@@ -50,9 +66,13 @@ export function marketRoutes(s: Services) {
       valid('query', z.object({ days: z.enum(['1', '7', '30', '365']).default('1') })),
       async (c) => c.json(await s.market.chart(c.req.valid('param').id, c.req.valid('query').days, gate(c))),
     )
-    .get('/rwa/:id', valid('param', z.object({ id: CoinIdSchema })), async (c) => c.json(await s.market.rwa(c.req.valid('param').id, gate(c))))
+    .get('/rwa/:id', valid('param', z.object({ id: CoinIdSchema })), async (c) =>
+      c.json(await s.market.rwa(c.req.valid('param').id, gate(c))),
+    )
     .get('/stocks', async (c) => c.json(await s.market.stocks()))
-    .get('/tokens/:mint', valid('param', z.object({ mint: AddressSchema })), async (c) => c.json(await s.market.token(c.req.valid('param').mint, gate(c))))
+    .get('/tokens/:mint', valid('param', z.object({ mint: AddressSchema })), async (c) =>
+      c.json(await s.market.token(c.req.valid('param').mint, gate(c))),
+    )
     .get('/tokens/:mint/holders', valid('param', z.object({ mint: AddressSchema })), async (c) =>
       c.json(await s.market.holders(c.req.valid('param').mint, gate(c))),
     )
@@ -61,22 +81,54 @@ export function marketRoutes(s: Services) {
     )
     .get('/baskets/universe', async (c) => {
       const universe = await s.market.basketUniverse()
-      return c.json({ ...universe, value: universe.value.map((coin) => ({ ...coin, ...s.jupiter.route(coin.mint) })) })
+      return c.json({
+        ...universe,
+        value: universe.value.map((coin) => ({
+          ...coin,
+          ...s.jupiter.route(coin.mint),
+        })),
+      })
     })
     .get('/baskets/history', valid('query', z.object({ b: BasketSpec, days: z.enum(['30', '365']).default('365') })), async (c) => {
       const { b, days } = c.req.valid('query')
       return c.json(await s.market.basketHistory(b, days, gate(c)))
     })
-    .get('/wallets/:owner/pnl', valid('param', z.object({ owner: AddressSchema })), async (c) => c.json(await s.market.pnl(c.req.valid('param').owner, gate(c))))
+    .get('/wallets/:owner/pnl', valid('param', z.object({ owner: AddressSchema })), async (c) =>
+      c.json(await s.market.pnl(c.req.valid('param').owner, gate(c))),
+    )
     .get(
       '/trade/quote',
-      valid('query', z.object({ mint: AddressSchema, amount: z.string().regex(/^[1-9]\d{0,15}$/, 'Amount in base units'), side: z.enum(['buy', 'sell']).default('buy') })),
+      valid(
+        'query',
+        z.object({
+          mint: AddressSchema,
+          amount: z.string().regex(/^[1-9]\d{0,15}$/, 'Amount in base units'),
+          side: z.enum(['buy', 'sell']).default('buy'),
+        }),
+      ),
       async (c) => {
         const { mint, amount, side } = c.req.valid('query')
         s.marketMisses.take(clientIp(c))
         const outcome = await s.jupiter.quote(side, mint, amount)
-        if (!outcome.ok) return c.json({ ok: false as const, reason: outcome.reason, code: outcome.code, cluster: 'mainnet' as const }, 200)
-        return c.json({ ok: true as const, cluster: 'mainnet' as const, source: 'jupiter' as const, quote: outcome.quote }, 200)
+        if (!outcome.ok)
+          return c.json(
+            {
+              ok: false as const,
+              reason: outcome.reason,
+              code: outcome.code,
+              cluster: 'mainnet' as const,
+            },
+            200,
+          )
+        return c.json(
+          {
+            ok: true as const,
+            cluster: 'mainnet' as const,
+            source: 'jupiter' as const,
+            quote: outcome.quote,
+          },
+          200,
+        )
       },
     )
     .get('/coins/prices', valid('query', z.object({ ids: commaList(CoinIdSchema, 50) })), async (c) => {

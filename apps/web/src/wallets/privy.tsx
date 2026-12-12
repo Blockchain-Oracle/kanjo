@@ -1,5 +1,5 @@
 /**
- * "Create one with Google" (S02 check 21). Loaded only when chosen, so Privy's SDK stays out of the
+ * Continue with Google (S02 check 21). Loaded only when chosen, so Privy's SDK stays out of the
  * first paint. Privy signs the person in with Google; Kanjo creates their Solana wallet (headless
  * OAuth skips Privy's create-on-login), shows the address to confirm, then signs the SIWS message
  * with it. The same Google account recovers the same address on any device.
@@ -42,7 +42,8 @@ export function KanjoPrivy({ children }: { children: ReactNode }) {
 /** Privy's refusals, said for a person. */
 function googleProblem(error: unknown) {
   const text = String((error as { message?: string })?.message ?? error)
-  if (/disallowed_login_method|not allowed/i.test(text)) return "Google sign-in isn't turned on for Kanjo yet. Connect a wallet you already have instead."
+  if (/disallowed_login_method|not allowed/i.test(text))
+    return "Google sign-in isn't turned on for Kanjo yet. Connect a wallet you already have instead."
   if (/popup|cancel|closed|denied/i.test(text)) return 'Google sign-in was closed before it finished.'
   return `Google sign-in didn't finish. ${sayProblem(error, 'Try again.')}`
 }
@@ -66,12 +67,9 @@ interface CreateProps {
   onCancel: (problem: string | null) => void
 }
 
-/**
- * As on the board: "Create one with Google" goes straight to Google, and the one Kanjo screen is
- * "Your new wallet" with the address to confirm. Until then only a short wait shows.
- */
+/** Show the same confirmation for a recovered wallet and a newly created one. */
 function CreateFlow({ cluster, onConfirmed, onCancel }: CreateProps) {
-  const { ready, authenticated } = usePrivy()
+  const { ready, authenticated, user, logout } = usePrivy()
   const { wallets, ready: walletsReady } = useWallets()
   const { createWallet } = useCreateWallet()
   const { signMessage } = useSignMessage()
@@ -86,7 +84,11 @@ function CreateFlow({ cluster, onConfirmed, onCancel }: CreateProps) {
   })
   const started = useRef(false)
   const creating = useRef(false)
-  const embedded = wallets[0] ?? null
+  // A browser extension may be connected too. Only present this account's embedded Solana wallet.
+  const account = user?.linkedAccounts.find(
+    (entry) => entry.type === 'wallet' && entry.chainType === 'solana' && entry.walletClientType === 'privy',
+  )
+  const embedded = account?.type === 'wallet' ? wallets.find((wallet) => wallet.address === account.address) : null
 
   // Off to Google at once; back from Google with no answer returns to the ways to connect.
   useEffect(() => {
@@ -106,10 +108,19 @@ function CreateFlow({ cluster, onConfirmed, onCancel }: CreateProps) {
 
   // Headless OAuth doesn't create the wallet on login, so Kanjo does, once, for a user without one.
   useEffect(() => {
-    if (!ready || !authenticated || !walletsReady || embedded || creating.current) return
+    if (!ready || !authenticated || !user?.google || !walletsReady || account || creating.current) return
     creating.current = true
     createWallet().catch((error: unknown) => onCancel(`Your wallet wasn't created. ${sayProblem(error, 'Try again.')}`))
-  }, [ready, authenticated, walletsReady, embedded, createWallet, onCancel])
+  }, [ready, authenticated, user, walletsReady, account, createWallet, onCancel])
+
+  const switchAccount = async () => {
+    try {
+      await logout()
+      onCancel(null)
+    } catch {
+      setProblem('Couldn’t sign out. Check your connection and try again.')
+    }
+  }
 
   const confirm = async () => {
     if (!embedded) return
@@ -117,7 +128,6 @@ function CreateFlow({ cluster, onConfirmed, onCancel }: CreateProps) {
     setSigning(true)
     const address = embedded.address
     try {
-      addWallet({ address, via: 'privy', name: 'Google', cluster })
       let signedIn = false
       try {
         const issued = await issueSignIn(cluster)
@@ -137,20 +147,40 @@ function CreateFlow({ cluster, onConfirmed, onCancel }: CreateProps) {
         // Declining the sign-in still keeps the wallet (check 24b); anything else is shown.
         if (!isRejection(error)) throw error
       }
+      addWallet({ address, via: 'privy', name: 'Google', cluster })
       onConfirmed(address, signedIn)
     } catch (error) {
-      setProblem(`Couldn't sign in with your new wallet. ${sayProblem(error, 'Try again.')}`)
+      setProblem(`Couldn't sign in with your wallet. ${sayProblem(error, 'Try again.')}`)
     } finally {
       setSigning(false)
     }
   }
 
-  if (!authenticated || !embedded) {
+  if (ready && authenticated && user && !user.google) {
+    return (
+      <Screen kind="pushed" title="Switch accounts" back="/connect" narrow>
+        <div className="stack desk-narrow">
+          <StatusBlock glyph="key" title="This account doesn’t use Google">
+            A different account is signed in on this browser. To use Google, sign out of that account first.
+          </StatusBlock>
+          {problem ? <Problem>{problem}</Problem> : null}
+          <button type="button" className="button" onClick={() => void switchAccount()}>
+            Sign out and choose again
+          </button>
+          <button type="button" className="button secondary" onClick={() => onCancel(null)}>
+            Go back
+          </button>
+        </div>
+      </Screen>
+    )
+  }
+
+  if (!ready || !authenticated || !walletsReady || !embedded) {
     return (
       <Screen kind="pushed" title="Connect a wallet" back="/connect" narrow>
         <div className="stack desk-narrow" aria-busy="true">
-          <StatusBlock glyph="spinner-gap" title={authenticated ? 'Creating your wallet' : 'Opening Google'}>
-            {authenticated ? 'This takes a few seconds.' : 'Sign in with Google to create a wallet you own.'}
+          <StatusBlock glyph="spinner-gap" title={authenticated ? 'Getting your wallet' : 'Opening Google'}>
+            {authenticated ? 'This takes a few seconds.' : 'Sign in with Google to create or recover your Kanjo wallet.'}
           </StatusBlock>
         </div>
       </Screen>
@@ -160,7 +190,7 @@ function CreateFlow({ cluster, onConfirmed, onCancel }: CreateProps) {
   return (
     <Screen
       kind="pushed"
-      title="Your new wallet"
+      title="Your wallet"
       back="/connect"
       narrow
       slotted
@@ -170,7 +200,7 @@ function CreateFlow({ cluster, onConfirmed, onCancel }: CreateProps) {
             {signing ? <Icon name="spinner-gap" className="spin" /> : null}
             {signing ? 'Signing in' : 'Confirm this address'}
           </button>
-          <button type="button" className="button secondary" onClick={() => onCancel(null)}>
+          <button type="button" className="button secondary" disabled={signing} onClick={() => onCancel(null)}>
             Use another way
           </button>
         </>
@@ -178,22 +208,22 @@ function CreateFlow({ cluster, onConfirmed, onCancel }: CreateProps) {
     >
       <div className="stack desk-narrow">
         {problem ? <Problem>{problem}</Problem> : null}
-        <StatusBlock glyph="key" tone="ember" title="Check your new address">
-          This is the address Google sign-in recovers on any device. Requests and test funds go here once you confirm
-          it.
+        <StatusBlock glyph="key" tone="ember" title="Check your address">
+          If you’ve used Kanjo before, check that this is the address you recognise. Requests and deposits go here.
         </StatusBlock>
         <div className="card">
           <div className="card-head">
-            <Label>New address</Label>
+            <Label>Wallet address</Label>
             <ClusterChip cluster={cluster} />
           </div>
           <p className="mono address-full" style={{ padding: '0 10px 12px' }}>
             {embedded.address}
           </p>
         </div>
-        <p className="body-sm">
-          Only you can approve payments from it. You can export the recovery key from You at any time.
-        </p>
+        <p className="body-sm">Use the same Google account to return to this wallet. You’ll approve each payment separately.</p>
+        <button type="button" className="button secondary" disabled={signing} onClick={() => void switchAccount()}>
+          Sign out and choose another account
+        </button>
         <DockSlot />
       </div>
     </Screen>

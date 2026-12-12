@@ -1,16 +1,10 @@
+import { NetworkSheet, CurrencySheet } from '@/ui/preferences'
 /**
  * You (S02 checks 33–35): network, display currency, theme, hidden balances and the wallets in this
  * browser. Every change applies at once and survives a reload.
  */
 import { sayProblem } from '@kanjo/api-client'
-import {
-  COINGECKO_CREDIT_URL,
-  DISPLAY_CURRENCIES,
-  GECKOTERMINAL_CREDIT_URL,
-  currencyName,
-  shortAddress,
-  type ClusterId,
-} from '@kanjo/domain'
+import { COINGECKO_CREDIT_URL, GECKOTERMINAL_CREDIT_URL, currencyName, shortAddress } from '@kanjo/domain'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { lazy, Suspense, useState } from 'react'
 
@@ -19,8 +13,8 @@ import { useSheet } from '@/lib/sheet'
 import { useView } from '@/lib/view'
 import { disconnectWallet } from '@/wallets/auth'
 import { pendingExport } from '@/wallets/pending'
-import { Flag, Icon } from '@/ui/marks'
-import { Avatar, ClusterChip, CopyButton, Credits, Group, Option, Problem, Row, Switch } from '@/ui/parts'
+import { Icon } from '@/ui/marks'
+import { Avatar, ClusterChip, CopyButton, Credits, Group, Problem, Row, Switch } from '@/ui/parts'
 import { Screen } from '@/ui/screen'
 import { Sheet } from '@/ui/sheet'
 
@@ -118,20 +112,11 @@ function You() {
           <Row
             glyph="wallet"
             title="Wallets"
-            sub={
-              prefs.wallets.length
-                ? `${prefs.wallets.length} in this browser · switch or add one`
-                : 'None yet · add one'
-            }
+            sub={prefs.wallets.length ? `${prefs.wallets.length} in this browser · switch or add one` : 'None yet · add one'}
             onClick={() => open('wallets')}
           />
           {wallet?.via === 'privy' ? (
-            <Row
-              glyph="key"
-              title="Export recovery key"
-              sub="Privy shows your wallet's private key"
-              onClick={() => setExporting(true)}
-            />
+            <Row glyph="key" title="Export recovery key" sub="Privy shows your wallet's private key" onClick={() => setExporting(true)} />
           ) : null}
         </Group>
 
@@ -158,11 +143,7 @@ function You() {
 
         <Group title="Data">
           <Row glyph="export" title="Export activity" sub="CSV of your receipts" link={{ to: '/export' }} />
-          <Row
-            glyph="info"
-            title="Data sources"
-            sub="Prices by CoinGecko. Token checks by GeckoTerminal. Balances from Solana RPC."
-          />
+          <Row glyph="info" title="Data sources" sub="Prices by CoinGecko. Token checks by GeckoTerminal. Balances from Solana RPC." />
           <Row glyph="question" title="Help" sub="How requests, routes and fees work" />
         </Group>
 
@@ -199,79 +180,6 @@ function You() {
         </Suspense>
       ) : null}
     </Screen>
-  )
-}
-
-function NetworkSheet({ open, onClose, cluster }: { open: boolean; onClose: () => void; cluster: ClusterId }) {
-  const choose = (next: ClusterId) => {
-    setPrefs({ cluster: next })
-    onClose()
-  }
-  return (
-    <Sheet open={open} onClose={onClose} title="Network">
-      <div className="stack-sm" role="radiogroup" aria-label="Network">
-        <Option
-          checked={cluster === 'devnet'}
-          glyph="drop"
-          tone="ember"
-          title="Solana&nbsp;Devnet"
-          sub="Try payments with free test tokens"
-          facts={['No cash value', 'Test funds in onboarding']}
-          onSelect={() => choose('devnet')}
-        />
-        <Option
-          checked={cluster === 'mainnet'}
-          glyph="globe"
-          title="Solana&nbsp;Mainnet"
-          sub="Real money, real prices"
-          facts={['Card top-ups', 'Trading']}
-          onSelect={() => choose('mainnet')}
-        />
-        <p className="body-sm">
-          Your address is the same on both. Balances, requests and receipts stay on the network they were made on.
-        </p>
-      </div>
-    </Sheet>
-  )
-}
-
-function CurrencySheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { currency } = usePrefs()
-  const view = useView()
-  return (
-    <Sheet open={open} onClose={onClose} title="Display currency">
-      <div className="list" role="radiogroup" aria-label="Display currency">
-        {DISPLAY_CURRENCIES.map((code) => (
-          <button
-            type="button"
-            key={code}
-            className="holding"
-            role="radio"
-            aria-checked={code === currency}
-            onClick={() => {
-              setPrefs({ currency: code })
-              onClose()
-            }}
-          >
-            <Flag currency={code} className="logo sm" size={32} />
-            <span className="row-main">
-              <span className="row-title">{currencyName(code, view.locale)}</span>
-              <span className="row-sub">{code}</span>
-            </span>
-            <span />
-            <span className="radio">
-              <Icon name="check" />
-            </span>
-          </button>
-        ))}
-      </div>
-      <p className="credit" style={{ marginTop: 12 }}>
-        Rates by{' '}
-        <a href={COINGECKO_CREDIT_URL} target="_blank" rel="noopener">
-          CoinGecko
-        </a>
-      </p>
-    </Sheet>
   )
 }
 

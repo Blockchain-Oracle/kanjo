@@ -1,3 +1,4 @@
+import { NetworkSheet, CurrencySheet } from '@/ui/preferences'
 /**
  * You (S02 checks 33–35), as on web and the board's phone variants: network, display currency,
  * theme, hidden balances and the wallets on this phone. Android adds Tap to pay, Seed Vault, the
@@ -5,16 +6,7 @@
  * applies at once and survives a restart.
  */
 import { sayProblem } from '@kanjo/api-client'
-import {
-  COINGECKO_CREDIT_URL,
-  CURRENCY_FLAG,
-  DISPLAY_CURRENCIES,
-  GECKOTERMINAL_CREDIT_URL,
-  currencyName,
-  shortAddress,
-  type ClusterId,
-} from '@kanjo/domain'
-import type { FlagCode } from '@kanjo/tokens'
+import { COINGECKO_CREDIT_URL, GECKOTERMINAL_CREDIT_URL, currencyName, shortAddress } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
@@ -24,22 +16,8 @@ import { queries } from '@/lib/api'
 import { resolveTheme, setPrefs, useActiveWallet, usePrefs, type ThemePref } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
 import { useView } from '@/lib/view'
-import { Flag, type IconName } from '@/ui/marks'
-import {
-  Avatar,
-  Button,
-  Chip,
-  ClusterChip,
-  CopyButton,
-  CreditLink,
-  Credits,
-  Group,
-  Option,
-  Problem,
-  Row,
-  RowIcon,
-  Switch,
-} from '@/ui/parts'
+import type { IconName } from '@/ui/marks'
+import { Avatar, Button, Chip, ClusterChip, CopyButton, CreditLink, Credits, Group, Problem, Row, RowIcon, Switch } from '@/ui/parts'
 import { Screen } from '@/ui/screen'
 import { Sheet, SheetRadioRow } from '@/ui/sheet'
 import { T } from '@/ui/text'
@@ -157,9 +135,7 @@ export default function You() {
           <Row
             glyph="wallet"
             title="Wallets"
-            sub={
-              prefs.wallets.length ? `${prefs.wallets.length} on this device · switch or add one` : 'None yet · add one'
-            }
+            sub={prefs.wallets.length ? `${prefs.wallets.length} on this device · switch or add one` : 'None yet · add one'}
             subLines={2}
             onPress={() => setSheet('wallets')}
           />
@@ -265,66 +241,6 @@ export default function You() {
       <ThemeSheet open={sheet === 'theme'} onClose={close} />
       <WalletsSheet open={sheet === 'wallets'} onClose={close} />
     </Screen>
-  )
-}
-
-function NetworkSheet({ open, onClose, cluster }: { open: boolean; onClose: () => void; cluster: ClusterId }) {
-  const choose = (next: ClusterId) => {
-    setPrefs({ cluster: next })
-    onClose()
-  }
-  return (
-    <Sheet open={open} onClose={onClose} title="Network">
-      <View style={{ gap: 12 }} accessibilityRole="radiogroup" accessibilityLabel="Network">
-        <Option
-          checked={cluster === 'devnet'}
-          glyph="drop"
-          tone="ember"
-          title="Solana&nbsp;Devnet"
-          sub="Try payments with free test tokens"
-          facts={['No cash value', 'Test funds in onboarding']}
-          onSelect={() => choose('devnet')}
-        />
-        <Option
-          checked={cluster === 'mainnet'}
-          glyph="globe"
-          title="Solana&nbsp;Mainnet"
-          sub="Real money, real prices"
-          facts={['Card top-ups', 'Trading']}
-          onSelect={() => choose('mainnet')}
-        />
-        <T role="bodySm">
-          Your address is the same on both. Balances, requests and receipts stay on the network they were made on.
-        </T>
-      </View>
-    </Sheet>
-  )
-}
-
-function CurrencySheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { currency } = usePrefs()
-  const view = useView()
-  return (
-    <Sheet open={open} onClose={onClose} title="Display currency">
-      <View accessibilityRole="radiogroup" accessibilityLabel="Display currency" style={{ gap: 2 }}>
-        {DISPLAY_CURRENCIES.map((code) => (
-          <SheetRadioRow
-            key={code}
-            checked={code === currency}
-            lead={<Flag code={CURRENCY_FLAG[code] as FlagCode} size={32} />}
-            title={currencyName(code, view.locale)}
-            sub={code}
-            onPress={() => {
-              setPrefs({ currency: code })
-              onClose()
-            }}
-          />
-        ))}
-      </View>
-      <T role="credit" style={{ marginTop: 12 }}>
-        Rates by <CreditLink url={COINGECKO_CREDIT_URL}>CoinGecko</CreditLink>
-      </T>
-    </Sheet>
   )
 }
 

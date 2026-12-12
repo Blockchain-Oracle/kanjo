@@ -35,8 +35,7 @@ export const Route = createFileRoute('/test-funds')({
   // A wallet is asked for only on Devnet; on Mainnet the screen asks about the network first.
   beforeLoad: ({ search }) => {
     const { cluster, active } = prefs.get()
-    if (cluster === 'devnet' && !active)
-      throw redirect({ to: '/connect', search: { then: withThen('/test-funds', search.then) } })
+    if (cluster === 'devnet' && !active) throw redirect({ to: '/connect', search: { then: withThen('/test-funds', search.then) } })
   },
   component: TestFunds,
 })
@@ -83,8 +82,8 @@ function OnMainnet() {
         </div>
         <p className="body-sm">Devnet tokens are free and have no cash value.</p>
         <Problem glyph="warning-circle">
-          Test funds are on <strong>Solana&nbsp;Devnet</strong>. You're on Solana&nbsp;Mainnet, so they can't land here.
-          Switching changes the network only; your wallet and Mainnet stay as they are.
+          Test funds are on <strong>Solana&nbsp;Devnet</strong>. You're on Solana&nbsp;Mainnet, so they can't land here. Switching changes
+          the network only; your wallet and Mainnet stay as they are.
         </Problem>
         <DockSlot />
       </div>
@@ -163,12 +162,7 @@ function Funds({ address, then }: { address: string; then: string | undefined })
             </Link>
           )
         ) : (
-          <button
-            type="button"
-            className="button secondary"
-            onClick={() => void holdings.refetch()}
-            disabled={checking}
-          >
+          <button type="button" className="button secondary" onClick={() => void holdings.refetch()} disabled={checking}>
             {checking ? <Icon name="spinner-gap" className="spin" /> : null}
             {checking ? 'Checking Solana Devnet' : 'Check again'}
           </button>
@@ -218,7 +212,7 @@ function Funds({ address, then }: { address: string; then: string | undefined })
             title={done ? 'Found on Solana Devnet' : 'We check Solana Devnet'}
             sub={
               done
-                ? 'Ready to request and pay'
+                ? 'Test SOL and USDC available'
                 : holdings.isError && !checked
                   ? "Solana Devnet didn't answer. Checking again"
                   : checking

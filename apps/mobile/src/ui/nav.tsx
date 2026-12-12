@@ -9,7 +9,7 @@
 import { router } from 'expo-router'
 import { TabTrigger, type TabTriggerSlotProps } from 'expo-router/ui'
 import type { ComponentProps } from 'react'
-import { Platform, Pressable, View } from 'react-native'
+import { Platform, Pressable, View, type ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { mix, useEmber } from '@/lib/theme'
@@ -177,18 +177,25 @@ function IosBar({ target }: { target: FrostTarget }) {
   const insets = useSafeAreaInsets()
   const shadow = '0 8px 24px rgba(0,0,0,0.18)'
   return (
+    // As the board's bar, it floats over clear surface: rows fade out beneath it, as under a dock
+    // (You #4), and touches in the faded strip still reach the page.
     <View
-      style={{
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        bottom: 0,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-        paddingHorizontal: 16,
-        paddingBottom: Math.max(insets.bottom - 8, 8),
-      }}
+      pointerEvents="box-none"
+      style={
+        {
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+          paddingTop: 24,
+          paddingHorizontal: 16,
+          paddingBottom: Math.max(insets.bottom - 8, 8),
+          experimental_backgroundImage: `linear-gradient(to top, ${p.surface} 62%, ${mix(p.surface, 0)})`,
+        } as ViewStyle
+      }
     >
       <View style={{ flex: 1, height: 62, borderRadius: 999, boxShadow: shadow }}>
         <Frosted

@@ -9,6 +9,8 @@ const EMPTY = "8C4xmPwzXr2CGa2uuMWxSkp8JDEdrLm4Gj7zQZ4ncAsX";
 const RECIPIENT = "Em87gMXGEWsaZ9kxM66cTUDW2WcbKWeBf9EN6Fz6eqAg";
 const TREASURY = "4HQy82s9CHTv1GsYKnANHMiHfhcqesYkK6sB3RDSYyqw";
 const TRADER = "9c5oYzDhWagxmmK4YnsrgkkhqUg2omQUYb1vh94oCE3e";
+// A Devnet address holding 0.001 SOL, under the 0.0021 SOL a first payment can need (Test funds "short", 12 Dec).
+const SHORT = "9bmHmbXk2viRTUJ5WLjCehAzBARjewZPrgW1tbAN7GZt";
 
 const wallet = (address, cluster = "devnet", name = "Phantom") => ({
   address,
@@ -126,6 +128,10 @@ export default {
       settle: 300,
     },
     { name: "test-funds-done", path: "/test-funds", prefs: on(PAYER) },
+    // SOL here but short of a payment's fee and rent: step 1 stays open and says how much is needed.
+    { name: "test-funds-short", path: "/test-funds", prefs: on(SHORT) },
+    // Test funds opened on Mainnet: switch to Devnet first, or stay (no wallet prompt yet).
+    { name: "test-funds-mainnet", path: "/test-funds", prefs: on(PAYER, "mainnet") },
     { name: "add-devnet", path: "/add", prefs: on(PAYER) },
     { name: "add-mainnet", path: "/add", prefs: on(TREASURY, "mainnet") },
     { name: "portfolio-devnet", path: "/portfolio", prefs: on(PAYER) },
@@ -139,6 +145,27 @@ export default {
       path: "/portfolio",
       prefs: on(TRADER, "mainnet"),
       settle: 6000,
+    },
+    {
+      name: "portfolio-mainnet-hidden",
+      path: "/portfolio",
+      prefs: on(TRADER, "mainnet", { hidden: true }),
+      settle: 6000,
+    },
+    {
+      name: "portfolio-loading",
+      path: "/portfolio",
+      prefs: on(PAYER),
+      hold: ["/holdings"],
+      busyOk: true,
+      settle: 1500,
+    },
+    {
+      name: "portfolio-error",
+      path: "/portfolio",
+      prefs: on(PAYER),
+      block: ["*/v1/wallets/*"],
+      settle: 9000,
     },
     { name: "you", path: "/you", prefs: on(PAYER) },
     { name: "you-guest", path: "/you" },

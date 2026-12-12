@@ -10,17 +10,7 @@ import { queries } from '@/lib/api'
 import { prefs, setPrefs, useActiveWallet } from '@/lib/prefs'
 import { useNow, useView } from '@/lib/view'
 import { Icon } from '@/ui/marks'
-import {
-  Amount,
-  Banner,
-  Credits,
-  Label,
-  PriceCredit,
-  RpcCredit,
-  SectionHead,
-  SkeletonRows,
-  TerminalCredit,
-} from '@/ui/parts'
+import { Amount, Banner, Credits, Label, PriceCredit, RpcCredit, SectionHead, SkeletonRows, TerminalCredit } from '@/ui/parts'
 import { HoldingRow } from '@/ui/rows'
 import { Screen } from '@/ui/screen'
 
@@ -64,8 +54,7 @@ function Portfolio() {
               </button>
             }
           >
-            Solana {CLUSTERS[view.cluster].label} didn't answer, so your portfolio can't load. Your funds are safe on
-            the network.
+            Solana {CLUSTERS[view.cluster].label} didn't answer, so your portfolio can't load. Your funds are safe on the network.
           </Banner>
         ) : (
           <SkeletonRows count={4} />
@@ -111,8 +100,8 @@ function Portfolio() {
             />
             {mainnet && summary.unpriced ? (
               <p className="body-sm amount-note">
-                {summary.unpriced === 1 ? '1 token has' : `${summary.unpriced} tokens have`} no price, so the total
-                leaves {summary.unpriced === 1 ? 'it' : 'them'} out.
+                {summary.unpriced === 1 ? '1 token has' : `${summary.unpriced} tokens have`} no price, so the total leaves{' '}
+                {summary.unpriced === 1 ? 'it' : 'them'} out.
               </p>
             ) : null}
             {move ? (
@@ -120,8 +109,7 @@ function Portfolio() {
                 {/* As on the board, the arrow and the sign carry the direction; the word is for screen readers. */}
                 <Icon name={up ? 'trend-up' : 'trend-down'} size="sm" /> <span className="sr-only">{up ? 'Up' : 'Down'} </span>
                 {view.hidden ? '••••' : money(Math.abs(move.value), view.currency, view.locale)} ·{' '}
-                {percent(Math.abs(move.percent), view.locale)}{' '}
-                <span className="dim">in 24 hours, from price moves</span>
+                {percent(Math.abs(move.percent), view.locale)} <span className="dim">in 24 hours, from price moves</span>
               </p>
             ) : (
               <p className="value-sm dim">No 24-hour change data for these tokens.</p>
@@ -176,11 +164,11 @@ function Portfolio() {
             {mainnet && basis ? (
               <div className="stat">
                 <span className="label">/ Cost basis</span>
-                <span className="stat-value tnum">
-                  {view.hidden ? '••••' : money(basis.value, view.currency, view.locale)}
-                </span>
+                <span className="stat-value tnum">{view.hidden ? '••••' : money(basis.value, view.currency, view.locale)}</span>
                 <span className="stat-meaning">
-                  {basis.covered === lines.length ? 'At your average buy price' : `For ${basis.covered} of ${lines.length} tokens`}
+                  {basis.covered === lines.length + summary.unnamed
+                    ? 'At your average buy price'
+                    : `For ${basis.covered} of ${lines.length + summary.unnamed} tokens`}
                 </span>
               </div>
             ) : (
@@ -188,9 +176,7 @@ function Portfolio() {
                 <span className="label">/ Cost basis</span>
                 <span className="stat-value">Unavailable</span>
                 <span className="stat-meaning">
-                  {mainnet
-                    ? 'CoinGecko has no buys on record for these tokens.'
-                    : 'Devnet test tokens have no purchase price.'}
+                  {mainnet ? 'CoinGecko has no buys on record for these tokens.' : 'Devnet test tokens have no purchase price.'}
                 </span>
               </div>
             )}
