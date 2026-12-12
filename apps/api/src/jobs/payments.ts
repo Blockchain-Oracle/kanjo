@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { UNRESOLVED_ATTEMPT_STATUSES, CLUSTERS, type ClusterId } from '@kanjo/domain'
 import { readCredit, type ParsedTransaction, type Credit } from '@kanjo/solana'
-import { address, getTransactionDecoder, signature, type Base64EncodedWireTransaction } from '@solana/kit'
+import { finalizedReferences } from '../chain/reference'
+import { getTransactionDecoder, signature, type Base64EncodedWireTransaction } from '@solana/kit'
 import { and, eq, inArray, asc } from 'drizzle-orm'
 import { VERIFY_PAYMENT, changeBill, lockBill, type Attempt, type Bill } from '../chain/payment'
 import { attempts, requests, signatures, fulfillments, receipts } from '../db/schema'
@@ -126,22 +127,15 @@ async function advance(s: Services, a: Attempt, status: 'expired' | 'confirmed' 
 // signed message before considering it a payment for this attempt.
 async function byReference(s: Services, bill: Bill, a: Attempt, minContextSlot: bigint) {
   const rpc = s.chain.rpc(a.cluster)
-  const rows = await rpc
-    .getSignaturesForAddress(address(bill.reference), {
-      commitment: 'finalized',
-      minContextSlot: minContextSlot as import('@solana/kit').Slot,
-      limit: 16,
-    })
-    .send()
-  for (const row of rows) {
+  for await (const row of finalizedReferences(rpc, bill.reference, minContextSlot as import('@solana/kit').Slot)) {
     const found = await rpc
       .getTransaction(row.signature, { encoding: 'base64', commitment: 'finalized', maxSupportedTransactionVersion: 0 })
       .send()
     if (!found) throw new Error('Finalized transaction not available yet')
+    if (found.slot !== row.slot) throw new Error('Finalized reference slot changed')
     const tx = getTransactionDecoder().decode(Buffer.from(found.transaction[0], 'base64'))
     if (Buffer.from(tx.messageBytes).toString('base64') === a.message) return row.signature
   }
-  if (rows.length === 16) throw new Error('Reference history incomplete')
   return null
 }
 async function verify(s: Services, id: string) {
@@ -155,22 +149,35 @@ async function verify(s: Services, id: string) {
   if (a.route !== 'usdc' || a.cluster !== bill.cluster || !a.lastValidBlockHeight) return
   const rpc = s.chain.rpc(a.cluster)
   const [known] = await s.db.select().from(signatures).where(eq(signatures.attemptId, id))
-  let sig = known ? signature(known.signature) : null
   // Anchor negative checks to a finalized slot. Never expire on a timeout or a stale RPC.
   const tip = await rpc.getLatestBlockhash({ commitment: 'finalized' }).send()
   const past = (await rpc.getBlockHeight({ commitment: 'finalized', minContextSlot: tip.context.slot }).send()) > a.lastValidBlockHeight
-  if (!sig) sig = await byReference(s, bill, a, tip.context.slot)
+  const sig = known ? signature(known.signature) : await byReference(s, bill, a, tip.context.slot)
   if (!sig) {
-    if (past) await advance(s, a, 'expired')
+    if (past && a.status !== 'confirmed') await advance(s, a, 'expired')
     return
   }
   const status = await rpc.getSignatureStatuses([sig], { searchTransactionHistory: true }).send()
   const seen = status.value[0]
-  if (seen?.confirmationStatus === 'finalized') {
+  // A finalized reference lookup is stronger than an empty status cache.
+  // When the status vanished, also consult the transaction before expiring.
+  if (!known || seen?.confirmationStatus === 'finalized' || (!seen && past)) {
     const parsed = await rpc
       .getTransaction(sig, { encoding: 'jsonParsed', commitment: 'finalized', maxSupportedTransactionVersion: 0 })
       .send()
-    if (!parsed || !parsed.meta) return
+    if (!parsed) {
+      if (
+        known &&
+        !seen &&
+        past &&
+        a.status !== 'confirmed' &&
+        status.context.slot >= tip.context.slot &&
+        !(await byReference(s, bill, a, tip.context.slot))
+      )
+        await advance(s, a, 'expired')
+      return
+    }
+    if (!parsed.meta) return
     // Kit decodes RPC integers to bigint. Token quantities remain exact strings.
     const normalized = JSON.parse(JSON.stringify(parsed, (_, v: unknown) => (typeof v === 'bigint' ? Number(v) : v))) as ParsedTransaction
     const credit = readCredit(normalized, bill)
@@ -182,10 +189,6 @@ async function verify(s: Services, id: string) {
   }
   if (seen?.confirmationStatus === 'confirmed') {
     if (a.status !== 'confirmed') await advance(s, a, 'confirmed')
-    return
-  }
-  if (!seen && past && status.context.slot >= tip.context.slot) {
-    if (a.status !== 'confirmed' && !(await byReference(s, bill, a, tip.context.slot))) await advance(s, a, 'expired')
     return
   }
   if (!seen && !past && a.signedTransaction && a.status !== 'confirmed') {
