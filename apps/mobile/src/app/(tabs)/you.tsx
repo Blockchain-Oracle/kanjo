@@ -9,12 +9,14 @@ import { sayProblem } from '@kanjo/api-client'
 import { COINGECKO_CREDIT_URL, GECKOTERMINAL_CREDIT_URL, currencyName, shortAddress } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
+import * as WebBrowser from 'expo-web-browser'
 import { useEffect, useState } from 'react'
-import { Platform, View, useColorScheme } from 'react-native'
+import { Alert, Platform, View, useColorScheme } from 'react-native'
 
 import { usePush } from '@/lib/notifications'
 import { useAlertWallet } from '@/lib/alerts'
 import { queries } from '@/lib/api'
+import { HELP_CENTER_URL } from '@/lib/config'
 import { resolveTheme, setPrefs, useActiveWallet, usePrefs, type ThemePref } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
 import { useView } from '@/lib/view'
@@ -31,6 +33,16 @@ type YouSheet = 'network' | 'currency' | 'theme' | 'wallets'
 
 const THEME_NAMES: Record<ThemePref, string> = { system: 'System', dark: 'Dark', light: 'Light' }
 const android = Platform.OS === 'android'
+
+async function openHelpCenter() {
+  try {
+    await WebBrowser.openBrowserAsync(HELP_CENTER_URL, {
+      presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+    })
+  } catch {
+    Alert.alert('Couldn’t open the Help center', `Open ${HELP_CENTER_URL} in your browser.`)
+  }
+}
 
 export default function You() {
   const p = useEmber()
@@ -203,7 +215,7 @@ export default function You() {
           )}
         </Group>
 
-        <Group title="Data">
+        <Group title="Data and help">
           <Row glyph="export" title="Export activity" sub="CSV of your receipts" href="/export" />
           <Row
             glyph="info"
@@ -211,7 +223,13 @@ export default function You() {
             sub="Prices by CoinGecko. Token checks by GeckoTerminal. Balances from Solana RPC."
             subLines={3}
           />
-          <Row glyph="question" title="Help" sub="How requests, routes and fees work" subLines={2} />
+          <Row
+            glyph="question"
+            title="Help center"
+            sub="Wallet setup, payments and markets"
+            subLines={2}
+            onPress={openHelpCenter}
+          />
         </Group>
 
         {wallet ? (

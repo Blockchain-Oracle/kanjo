@@ -25,6 +25,7 @@ COPY apps/web apps/web
 RUN npm run build --workspace @kanjo/api-client
 # Public build-time setting only (bundled into the browser); never a key.
 ARG VITE_MWA_REMOTE_HOST_AUTHORITY=
+ARG VITE_KANJO_SITE_URL=
 RUN npm run build --workspace @kanjo/web
 
 FROM ${NODE_IMAGE} AS runtime

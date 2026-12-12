@@ -346,6 +346,7 @@ export function Row({
   end,
   tone = '',
   link,
+  externalHref,
   onClick,
   disabled = false,
 }: {
@@ -355,9 +356,11 @@ export function Row({
   end?: ReactNode
   tone?: '' | 'ember' | 'fail'
   link?: LinkProps
+  externalHref?: string
   onClick?: () => void
   disabled?: boolean
 }) {
+  const indicator = disabled ? 'lock-simple' : externalHref ? 'arrow-square-out' : 'caret-right'
   const body = (
     <>
       <span className={`row-icon ${tone}`.trim()}>
@@ -367,9 +370,16 @@ export function Row({
         <span className={`row-title ${tone === 'fail' ? 'fail-text' : ''}`.trim()}>{title}</span>
         {sub ? <span className="row-sub">{sub}</span> : null}
       </span>
-      {end ?? (link || onClick ? <Icon name={disabled ? 'lock-simple' : 'caret-right'} className="chev" /> : null)}
+      {end ?? (link || externalHref || onClick ? <Icon name={indicator} className="chev" /> : null)}
     </>
   )
+  if (externalHref && !disabled) {
+    return (
+      <a className="row" href={externalHref} target="_blank" rel="noopener noreferrer">
+        {body}
+      </a>
+    )
+  }
   if (link && !disabled) {
     return (
       <Link className="row" {...link}>

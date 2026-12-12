@@ -27,6 +27,8 @@ export const Route = createFileRoute('/you')({
 type YouSheet = 'network' | 'currency' | 'theme' | 'wallets'
 
 const THEME_NAMES: Record<ThemePref, string> = { system: 'System', dark: 'Dark', light: 'Light' }
+const SITE_URL = import.meta.env.VITE_KANJO_SITE_URL?.trim() || 'https://kanjo.84.46.247.92.sslip.io'
+const HELP_URL = `${SITE_URL.replace(/\/+$/, '')}/docs`
 
 function You() {
   const view = useView()
@@ -134,10 +136,10 @@ function You() {
           <Row glyph="tag" title="Counters" sub="Reusable QR codes and charge history" link={{ to: '/counters' }} />
         </Group>
 
-        <Group title="Data">
+        <Group title="Data and help">
           <Row glyph="export" title="Export activity" sub="CSV of your receipts" link={{ to: '/export' }} />
           <Row glyph="info" title="Data sources" sub="Prices by CoinGecko. Token checks by GeckoTerminal. Balances from Solana RPC." />
-          <Row glyph="question" title="Help" sub="How requests, routes and fees work" />
+          <Row glyph="question" title="Help center" sub="Wallet setup, payments and markets" externalHref={HELP_URL} />
         </Group>
 
         {wallet ? (
