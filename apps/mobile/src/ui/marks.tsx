@@ -2,7 +2,17 @@
  * Marks drawn the same on every platform from one source (S02 checks 3 and 4): Phosphor Regular
  * icons and circle-flags, generated into `@kanjo/tokens`, and Kanjo's comet mark.
  */
-import { FLAG_SVGS, ICON_PATHS, ICON_VIEWBOX, type FlagCode, type IconName } from '@kanjo/tokens'
+import {
+  FLAG_SVGS,
+  ICON_PATHS,
+  ICON_VIEWBOX,
+  MASTERCARD,
+  PAY_MARKS,
+  payMarkLabel,
+  type FlagCode,
+  type IconName,
+  type PayMarkName,
+} from '@kanjo/tokens'
 import { useEffect, useState } from 'react'
 import { Animated, Easing, View, type StyleProp, type ViewStyle } from 'react-native'
 import Svg, { Circle, Defs, LinearGradient, Path, Stop, SvgXml } from 'react-native-svg'
@@ -75,6 +85,52 @@ export function CometMark({ width = 40, style }: { width?: number; style?: Style
         <Path d="M2 8 Q20 6.6 31 5.2 L31 10.8 Q20 9.4 2 8Z" fill="url(#tail)" />
         <Circle cx={32} cy={8} r={6} fill={p.ember} />
       </Svg>
+    </View>
+  )
+}
+
+/**
+ * Payment acceptance marks on their white tiles (34 × 22, radius 5, a hairline edge), only where a
+ * payment method is chosen (DESIGN.md). Apple Pay brings its own outline and fills its tile.
+ */
+export function PayMarks({ names }: { names: PayMarkName[] }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+      {names.map((name) => {
+        const outlined = name !== 'mastercard' && PAY_MARKS[name].outline
+        return (
+          <View
+            key={name}
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={payMarkLabel(name)}
+            style={{
+              width: 34,
+              height: 22,
+              borderRadius: outlined ? 4 : 5,
+              backgroundColor: '#FFFFFF',
+              borderWidth: outlined ? 0 : 1,
+              borderColor: 'rgba(0,0,0,0.12)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden',
+            }}
+          >
+            {name === 'mastercard' ? (
+              <Svg width={28} height={16} viewBox={MASTERCARD.box}>
+                {MASTERCARD.circles.map((circle) => (
+                  <Circle key={circle.cx} cx={circle.cx} cy={circle.cy} r={circle.r} fill={circle.fill} />
+                ))}
+                <Path d={MASTERCARD.overlap.d} fill={MASTERCARD.overlap.fill} />
+              </Svg>
+            ) : (
+              <Svg width={outlined ? 34 : 28} height={outlined ? 22 : 16} viewBox={PAY_MARKS[name].box}>
+                <Path d={PAY_MARKS[name].d} fill={PAY_MARKS[name].fill} />
+              </Svg>
+            )}
+          </View>
+        )
+      })}
     </View>
   )
 }

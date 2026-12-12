@@ -126,6 +126,8 @@ export default {
       settle: 300,
     },
     { name: "test-funds-done", path: "/test-funds", prefs: on(PAYER) },
+    { name: "add-devnet", path: "/add", prefs: on(PAYER) },
+    { name: "add-mainnet", path: "/add", prefs: on(TREASURY, "mainnet") },
     { name: "portfolio-devnet", path: "/portfolio", prefs: on(PAYER) },
     {
       name: "portfolio-hidden",

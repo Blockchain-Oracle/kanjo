@@ -46,6 +46,8 @@ export default {
     { name: "test-funds-start", path: board("testfunds", "start") },
     { name: "test-funds-checking", path: board("testfunds", "checking") },
     { name: "test-funds-done", path: board("testfunds", "done") },
+    { name: "add-devnet", path: board("add", "") },
+    { name: "add-mainnet", path: board("add", "", "&net=mainnet") },
     { name: "portfolio-devnet", path: board("portfolio", "loaded") },
     { name: "portfolio-hidden", path: board("portfolio", "hidden") },
     { name: "you", path: board("you", "wallet") },

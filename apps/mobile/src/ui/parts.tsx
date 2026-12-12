@@ -15,6 +15,7 @@ import {
   type ClusterId,
   type FiatCurrency,
 } from '@kanjo/domain'
+import type { PayMarkName } from '@kanjo/tokens'
 import * as Clipboard from 'expo-clipboard'
 import { router, type Href } from 'expo-router'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -33,7 +34,7 @@ import { imageUrl } from '@/lib/api'
 import { clusterName } from '@/lib/format'
 import { mix, useEmber } from '@/lib/theme'
 
-import { Icon, type IconName } from './marks'
+import { Icon, PayMarks, type IconName } from './marks'
 import { FACE, T } from './text'
 
 /** The four tabs live once, under every pushed screen: going to one goes back to it, never stacks another. */
@@ -651,6 +652,7 @@ export function Option({
   title,
   sub,
   facts = [],
+  marks = [],
   onSelect,
   chevron = false,
   disabled = false,
@@ -662,6 +664,8 @@ export function Option({
   title: string
   sub: string
   facts?: string[]
+  /** Payment marks before the facts (Add money's card row). */
+  marks?: PayMarkName[]
   onSelect: () => void
   /** A way to go somewhere (connect) rather than a choice: a chevron instead of the radio. */
   chevron?: boolean
@@ -694,8 +698,9 @@ export function Option({
           {title}
         </T>
         <T role="rowSub">{sub}</T>
-        {facts.length ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+        {facts.length || marks.length ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 8 }}>
+            {marks.length ? <PayMarks names={marks} /> : null}
             {facts.map((fact) => (
               <Chip key={fact}>{fact}</Chip>
             ))}

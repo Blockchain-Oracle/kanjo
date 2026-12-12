@@ -14,14 +14,14 @@ import {
   type ClusterId,
   type FiatCurrency,
 } from '@kanjo/domain'
-import type { IconName } from '@kanjo/tokens'
+import type { IconName, PayMarkName } from '@kanjo/tokens'
 import { Link, type LinkProps } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 
 import { clusterName } from '@/lib/format'
 import { useWidth } from '@/lib/view'
 
-import { Icon } from './marks'
+import { Icon, PayMarks } from './marks'
 
 export function Label({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <span className={`label ${className}`.trim()}>/ {children}</span>
@@ -395,6 +395,48 @@ export function Group({ title, children }: { title?: string; children: ReactNode
       {title ? <h2 className="label group-title">/ {title}</h2> : null}
       <div className="group list">{children}</div>
     </section>
+  )
+}
+
+/** A way to go somewhere, drawn as an option with its facts and payment marks (the board's `option()`). */
+export function WayLink({
+  link,
+  glyph,
+  tone = '',
+  title,
+  sub,
+  facts = [],
+  marks = [],
+}: {
+  link: LinkProps
+  glyph: IconName
+  tone?: '' | 'ember'
+  title: string
+  sub: string
+  facts?: string[]
+  marks?: PayMarkName[]
+}) {
+  return (
+    <Link className="option" {...link}>
+      <span className={`row-icon ${tone}`.trim()}>
+        <Icon name={glyph} />
+      </span>
+      <span className="row-main">
+        <span className="row-title">{title}</span>
+        <span className="row-sub">{sub}</span>
+        {facts.length || marks.length ? (
+          <span className="option-facts">
+            {marks.length ? <PayMarks names={marks} /> : null}
+            {facts.map((fact) => (
+              <span className="chip" key={fact}>
+                {fact}
+              </span>
+            ))}
+          </span>
+        ) : null}
+      </span>
+      <Icon name="caret-right" className="chev" />
+    </Link>
   )
 }
 

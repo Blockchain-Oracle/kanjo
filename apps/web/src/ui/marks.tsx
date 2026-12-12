@@ -1,5 +1,15 @@
 import { CURRENCY_FLAG, type FiatCurrency } from '@kanjo/domain'
-import { FLAG_SVGS, ICON_PATHS, ICON_VIEWBOX, type FlagCode, type IconName } from '@kanjo/tokens'
+import {
+  FLAG_SVGS,
+  ICON_PATHS,
+  ICON_VIEWBOX,
+  MASTERCARD,
+  PAY_MARKS,
+  payMarkLabel,
+  type FlagCode,
+  type IconName,
+  type PayMarkName,
+} from '@kanjo/tokens'
 import { useId } from 'react'
 
 import { imageUrl } from '@/lib/api'
@@ -90,4 +100,33 @@ export function Logo({
     )
   }
   return <img className={`logo ${size}`} src={url} alt="" loading="lazy" decoding="async" />
+}
+
+/** Payment acceptance marks on their white tiles, only where a payment method is chosen (DESIGN.md). */
+export function PayMarks({ names }: { names: PayMarkName[] }) {
+  return (
+    <span className="pay-marks">
+      {names.map((name) => (
+        <span
+          key={name}
+          className={`pay-mark ${name !== 'mastercard' && PAY_MARKS[name].outline ? 'outlined' : ''}`.trim()}
+          role="img"
+          aria-label={payMarkLabel(name)}
+        >
+          {name === 'mastercard' ? (
+            <svg viewBox={MASTERCARD.box} aria-hidden="true">
+              {MASTERCARD.circles.map((circle) => (
+                <circle key={circle.cx} {...circle} />
+              ))}
+              <path d={MASTERCARD.overlap.d} fill={MASTERCARD.overlap.fill} />
+            </svg>
+          ) : (
+            <svg viewBox={PAY_MARKS[name].box} aria-hidden="true">
+              <path fill={PAY_MARKS[name].fill} d={PAY_MARKS[name].d} />
+            </svg>
+          )}
+        </span>
+      ))}
+    </span>
+  )
 }

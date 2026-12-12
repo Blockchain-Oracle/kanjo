@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ActivityRouteImport } from './routes/activity'
 import { Route as AddRouteImport } from './routes/add'
 import { Route as AlertsRouteImport } from './routes/alerts'
+import { Route as CardRouteImport } from './routes/card'
 import { Route as CashOutRouteImport } from './routes/cash-out'
 import { Route as ChargeRouteImport } from './routes/charge'
 import { Route as ConnectRouteImport } from './routes/connect'
@@ -47,6 +48,11 @@ const AddRoute = AddRouteImport.update({
 const AlertsRoute = AlertsRouteImport.update({
   id: '/alerts',
   path: '/alerts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CardRoute = CardRouteImport.update({
+  id: '/card',
+  path: '/card',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CashOutRoute = CashOutRouteImport.update({
@@ -130,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/activity': typeof ActivityRoute
   '/add': typeof AddRoute
   '/alerts': typeof AlertsRoute
+  '/card': typeof CardRoute
   '/cash-out': typeof CashOutRoute
   '/charge': typeof ChargeRoute
   '/connect': typeof ConnectRoute
@@ -151,6 +158,7 @@ export interface FileRoutesByTo {
   '/activity': typeof ActivityRoute
   '/add': typeof AddRoute
   '/alerts': typeof AlertsRoute
+  '/card': typeof CardRoute
   '/cash-out': typeof CashOutRoute
   '/charge': typeof ChargeRoute
   '/connect': typeof ConnectRoute
@@ -173,6 +181,7 @@ export interface FileRoutesById {
   '/activity': typeof ActivityRoute
   '/add': typeof AddRoute
   '/alerts': typeof AlertsRoute
+  '/card': typeof CardRoute
   '/cash-out': typeof CashOutRoute
   '/charge': typeof ChargeRoute
   '/connect': typeof ConnectRoute
@@ -196,6 +205,7 @@ export interface FileRouteTypes {
     | '/activity'
     | '/add'
     | '/alerts'
+    | '/card'
     | '/cash-out'
     | '/charge'
     | '/connect'
@@ -217,6 +227,7 @@ export interface FileRouteTypes {
     | '/activity'
     | '/add'
     | '/alerts'
+    | '/card'
     | '/cash-out'
     | '/charge'
     | '/connect'
@@ -238,6 +249,7 @@ export interface FileRouteTypes {
     | '/activity'
     | '/add'
     | '/alerts'
+    | '/card'
     | '/cash-out'
     | '/charge'
     | '/connect'
@@ -260,6 +272,7 @@ export interface RootRouteChildren {
   ActivityRoute: typeof ActivityRoute
   AddRoute: typeof AddRoute
   AlertsRoute: typeof AlertsRoute
+  CardRoute: typeof CardRoute
   CashOutRoute: typeof CashOutRoute
   ChargeRoute: typeof ChargeRoute
   ConnectRoute: typeof ConnectRoute
@@ -305,6 +318,13 @@ declare module '@tanstack/react-router' {
       path: '/alerts'
       fullPath: '/alerts'
       preLoaderRoute: typeof AlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/card': {
+      id: '/card'
+      path: '/card'
+      fullPath: '/card'
+      preLoaderRoute: typeof CardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cash-out': {
@@ -420,6 +440,7 @@ const rootRouteChildren: RootRouteChildren = {
   ActivityRoute: ActivityRoute,
   AddRoute: AddRoute,
   AlertsRoute: AlertsRoute,
+  CardRoute: CardRoute,
   CashOutRoute: CashOutRoute,
   ChargeRoute: ChargeRoute,
   ConnectRoute: ConnectRoute,
