@@ -262,7 +262,7 @@ export function useLiveBill(api: ApiClient, apiUrl: string, id: string, now: num
 export function useRequestCosts(api: ApiClient, id: string, payer: string, cluster: ClusterId) {
   return useQuery({
     queryKey: ['paymentCosts', id, cluster, payer],
-    queryFn: () => parseResponse(api.v1.requests[':id'].costs.$post({ param: { id }, json: { cluster, payer } })),
+    queryFn: () => parseResponse(api.v1.requests[':id'].options.$get({ param: { id }, query: { cluster, payer } })),
     retry: false,
     refetchInterval: 30_000,
     staleTime: 15_000,

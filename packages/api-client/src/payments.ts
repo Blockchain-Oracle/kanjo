@@ -13,7 +13,6 @@ import {
   shortAddress,
   WalletProblem,
 } from '@kanjo/domain'
-import type { Queries } from './queries'
 import type { ApiClient } from './index'
 import { useRequestCosts, type Bill } from './bills'
 import { sayProblem, Unreachable } from './problems'
@@ -48,31 +47,59 @@ export async function deliverSigned(
     await new Promise((resolve) => setTimeout(resolve, pass === 0 ? 700 : 1800))
   }
 }
-export function usePayment(api: ApiClient, bill: Bill, payer: string, queries: Queries, hidden: boolean, checkWallet: () => void) {
+export function usePayment(api: ApiClient, bill: Bill, payer: string, hidden: boolean, checkWallet: () => void) {
   const { id, cluster, usdcBase } = bill
   const costs = useRequestCosts(api, id, payer, cluster)
-  const holdings = useQuery({
-    ...queries.holdings(cluster, payer),
-    refetchInterval: 20000,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: 'always',
-  })
-  const balances = holdings.isError || holdings.data?.stale ? undefined : holdings.data?.value.holdings
-  const units =
-    balances && costs.data
-      ? BigInt(balances.find((t) => t.account === costs.data?.source && t.mint === CLUSTERS[cluster].usdcMint)?.raw ?? '0')
-      : null
-  const lamports = balances ? BigInt(balances.find((t) => t.program === 'native')?.raw ?? '0') : null
+  const data = costs.data
+  const matches =
+    !!data &&
+    data.cluster === cluster &&
+    data.payer === payer &&
+    data.requestId === id &&
+    data.due === usdcBase &&
+    shortAddress(data.recipient) === bill.recipient
+  const units = matches ? BigInt(data.directUnits) : null
+  const lamports = matches ? BigInt(data.lamports) : null
   const needsSol = lamports !== null && !!costs.data && !costs.data.sponsor && lamports < BigInt(costs.data.totalLamports)
   const short =
     units === null || lamports === null || !costs.data
-      ? ''
+      ? 'Check this wallet and the requested amount again.'
       : units < BigInt(usdcBase)
         ? 'Not enough USDC for this request.'
         : needsSol
           ? 'Not enough SOL to cover the total cost.'
           : ''
-  const available = units == null ? (holdings.isPending ? 'Checking…' : 'Unavailable') : hidden ? '•••• USDC' : usdcAmount(String(units))
+  const options = matches
+    ? data.options.map((o) => {
+        const symbol = o.symbol || shortAddress(o.mint)
+        const label =
+          o.method === 'direct'
+            ? units !== null && units >= BigInt(usdcBase)
+              ? 'Direct transfer'
+              : 'Not enough USDC'
+            : o.method === 'raydium'
+              ? o.raw === '0'
+                ? 'No SOL available'
+                : 'Check Raydium quote'
+              : o.method === 'jupiter'
+                ? o.raw === '0'
+                  ? 'No balance'
+                  : 'Check Jupiter quote'
+                : o.method === 'other-account'
+                  ? 'Separate token account'
+                  : o.method === 'unverified'
+                    ? 'Amount unverified'
+                    : 'No Devnet route'
+        return {
+          ...o,
+          symbol,
+          label,
+          balance: hidden ? '••••' : (o.shown ?? 'Unavailable'),
+          key: o.account ?? o.mint,
+          enabled: o.method === 'direct' || ((o.method === 'raydium' || o.method === 'jupiter') && o.raw !== '0'),
+        }
+      })
+    : []
   const client = useQueryClient()
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -148,12 +175,11 @@ export function usePayment(api: ApiClient, bill: Bill, payer: string, queries: Q
     approve,
     busy,
     submitted,
-    available,
+    options,
     short,
     needsSol,
     cover,
     refresh: () => {
-      void holdings.refetch()
       void costs.refetch()
     },
   }

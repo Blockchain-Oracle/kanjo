@@ -436,3 +436,92 @@
   flex-wrap: wrap;
   gap: 7px;
 }
+
+.payment-assets {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.payment-asset {
+  display: flex;
+  min-height: 64px;
+  padding: 10px;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+  background: transparent;
+  font: inherit;
+}
+.payment-asset[aria-checked='true'] {
+  border-color: var(--ember);
+}
+.payment-asset:disabled {
+  cursor: default;
+}
+.payment-asset:not(:disabled):hover {
+  background: var(--raised);
+}
+.payment-asset-content {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.bill-contents {
+  display: contents;
+}
+.asset-balance {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 10px;
+}
+.payment-asset-content .asset-balance strong {
+  text-align: start;
+}
+.checkout-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  width: 100%;
+}
+.checkout-layout .checkout-summary,
+.checkout-layout .checkout-method {
+  min-width: 0;
+}
+.checkout-method .bill-address:empty {
+  display: none;
+}
+@media (min-width: 810px) {
+  .checkout-layout {
+    max-width: 1020px;
+    margin-inline: auto;
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 0.99fr);
+    gap: clamp(24px, 5vw, 84px);
+    align-items: start;
+  }
+  .checkout-summary {
+    position: sticky;
+    top: 100px;
+    gap: 22px;
+    padding-top: 18px;
+  }
+  .checkout-summary .bill-transfer .bill-total {
+    font-size: clamp(30px, 3.4vw, 48px);
+  }
+  .checkout-method .bill-card {
+    padding: clamp(16px, 2.1vw, 28px);
+  }
+}
+@media (min-width: 810px) {
+  [data-platform='web'] .content:has(> .checkout-layout),
+  [data-platform='web'] body:has(.checkout-layout) .chrome-top .appbar.pushed {
+    max-width: calc(1020px + 2 * var(--gutter));
+  }
+}

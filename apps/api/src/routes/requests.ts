@@ -1,4 +1,4 @@
-import { quoteDirect } from '../chain/cover'
+import { paymentCosts, paymentOptions } from '../chain/payment-options'
 import { createHash, createHmac, randomBytes } from 'node:crypto'
 import {
   AddressSchema,
@@ -214,29 +214,21 @@ export function requestRoutes(s: Services) {
         s.rpcMisses.take(clientIp(c))
         const { id } = c.req.valid('param')
         const { payer, cluster } = c.req.valid('json')
-        const [bill] = await s.db.select().from(requests).where(eq(requests.id, id))
-        if (!bill) throw notFound('This request could not be found.')
         c.header('Cache-Control', 'no-store')
-        let existing: typeof attempts.$inferSelect | undefined
-        if (bill.status === 'paying') {
-          const [active] = await s.db
-            .select()
-            .from(attempts)
-            .where(and(eq(attempts.requestId, id), eq(attempts.payer, payer), eq(attempts.status, 'open')))
-          existing = active
-          if (!active) throw new ApiError(409, 'in-progress', 'A payment is in progress. Wait for the result.')
-        }
-        const { costs, source, cover } = await quoteDirect(s, bill, payer, cluster, existing)
-        if (bill.expiresAt.getTime() <= Date.now()) throw new ApiError(409, 'request-expired', 'This request has expired.')
-        return c.json({
-          ...costs,
-          source,
-          activeRoute: existing?.route ?? null,
-          cover: cover.status,
-          sponsor: cover.sponsor,
-          recipient: bill.recipient,
-          reference: bill.reference,
-        })
+        return c.json(await paymentCosts(s, id, payer, cluster))
+      },
+    )
+    .get(
+      '/requests/:id/options',
+      signedIn,
+      idParam,
+      valid('query', z.object({ cluster: ClusterSchema, payer: AddressSchema.refine(isBase58Address) })),
+      async (c) => {
+        const { payer, cluster } = c.req.valid('query')
+        if (!c.var.session.wallets.includes(payer)) throw notFound('Sign in with the paying wallet.')
+        s.rpcMisses.take(clientIp(c))
+        c.header('Cache-Control', 'private, no-store')
+        return c.json(await paymentOptions(s, c.req.valid('param').id, payer, cluster))
       },
     )
     .get('/requests/:id/owner', signedIn, idParam, async (c) => {

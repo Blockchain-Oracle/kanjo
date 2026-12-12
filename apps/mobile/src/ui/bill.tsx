@@ -574,31 +574,36 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
   const { hidden } = usePrefs()
   const label = bill.status === 'paying' ? 'Resume approval' : 'Pay ' + usdcAmount(bill.usdcBase)
   const { checkWallet, signTransfer } = useTransferWallet(cluster, payer)
-  const { costs, approve, busy, message, submitted, available, short, needsSol, cover, refresh } = usePayment(
+  const { costs, approve, busy, message, submitted, options, short, needsSol, cover, refresh } = usePayment(
     api,
     bill,
     payer,
-    queries,
     hidden,
     checkWallet,
   )
 
+  const palette = useEmber()
+  const [expanded, setExpanded] = useState(false)
   const [swap, setSwap] = useState(false)
   const then = '/r/' + id
   const say = (amount: string) => formatUnits(BigInt(amount), 9) + ' SOL'
   const quote = costs.data
-  const error = costs.isError ? sayProblem(costs.error, 'Unable to check the network fee.') : 'Checking costs…'
+  const error = costs.isError
+    ? sayProblem(costs.error, 'Unable to check your balance and fees.')
+    : quote && !options.length
+      ? 'The payment details changed. Check the request again.'
+      : 'Checking your balance and fees…'
   if (submitted)
     return (
       <Panel>
         <T role="bodySm">{message}</T>
       </Panel>
     )
-  if (!quote || costs.isError)
+  if (!quote || !options.length || costs.isError)
     return (
       <Panel>
         <T role="bodySm">{error}</T>
-        {costs.isError ? (
+        {costs.isError || (quote && !options.length) ? (
           <Button kind="secondary" onPress={() => void costs.refetch()}>
             Retry
           </Button>
@@ -609,14 +614,57 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
     return <SolReview bill={bill} payer={payer} recipient={quote.recipient} back={quote.activeRoute ? null : () => setSwap(false)} />
   return (
     <Panel>
-      {cluster === 'devnet' && !quote.activeRoute && (
-        <Button kind="secondary" disabled={busy} onPress={() => setSwap(true)}>
-          Review a SOL swap
-        </Button>
+      {!quote.activeRoute && (
+        <>
+          <T role="rowTitle">Pay with</T>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Payment asset" style={{ gap: 6 }}>
+            {options.slice(0, expanded ? undefined : 2).map((o) => {
+              const selected = o.method === 'direct'
+              const disabled = busy || !o.enabled || o.method === 'jupiter'
+              return (
+                <Pressable
+                  key={o.key}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected, disabled }}
+                  disabled={disabled}
+                  onPress={() => setSwap(o.method === 'raydium')}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    padding: 10,
+                    gap: 10,
+                    borderWidth: 1,
+                    borderRadius: 16,
+                    borderColor: selected ? palette.ember : palette.line,
+                    opacity: pressed ? 0.75 : 1,
+                    minHeight: 64,
+                  })}
+                >
+                  <Logo src={o.symbolImage} symbol={o.symbol} size={32} />
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <View
+                      style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, flexWrap: 'wrap', justifyContent: 'space-between' }}
+                    >
+                      <T role="buttonSm">{o.symbol}</T>
+                      <T role="bodySm">{o.balance}</T>
+                    </View>
+                    <T role="rowSub" tone="fg2">
+                      {o.method === 'jupiter' ? 'Swap unavailable' : o.label}
+                    </T>
+                  </View>
+                  {selected && <Icon name="check-circle" size={21} color={palette.fg} />}
+                </Pressable>
+              )
+            })}
+          </View>
+          {options.length > 2 && (
+            <Button kind="secondary" onPress={() => setExpanded(!expanded)}>
+              {expanded ? 'Show fewer assets' : 'All assets (' + options.length + ')'}
+            </Button>
+          )}
+          {quote.pricesAt && <PriceCredit at={quote.pricesAt} locale={LOCALE} />}
+        </>
       )}
-      <Line label="Available">
-        <T role="buttonSm">{available}</T>
-      </Line>
       <Line label="Network fee">
         <T role="buttonSm">{say(quote.feeLamports)}</T>
       </Line>
@@ -624,17 +672,13 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
         <T role="buttonSm">{say(quote.rentLamports)}</T>
       </Line>
       {!!cover && <T role="bodySm">{cover}</T>}
-      <Line label="You pay in SOL">
+      <Line label="Your network costs">
         <T role="buttonSm">{say(quote.sponsor ? '0' : quote.totalLamports)}</T>
       </Line>
       <T role="bodySm">
         Checked on Solana {cluster === 'devnet' ? 'Devnet' : 'Mainnet'} at {timeOnly(quote.checkedAt, LOCALE)}.
       </T>
-      {short && cluster === 'devnet' ? (
-        <Button kind="secondary" href={{ pathname: '/test-funds', params: { then } }}>
-          Get test funds
-        </Button>
-      ) : null}
+
       <Line label="Pay from">
         <T role="mono">{shortAddress(payer)}</T>
       </Line>
@@ -649,6 +693,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
       {short ? (
         <>
           <T role="bodySm">{short}</T>
+          {short && cluster === 'devnet' ? <Button href={{ pathname: '/test-funds', params: { then } }}>Get test funds</Button> : null}
           {needsSol && (
             <Button kind="secondary" href="/receive">
               Receive SOL
@@ -657,12 +702,16 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
           <Button kind="secondary" onPress={refresh}>
             Check balance
           </Button>
-          <Button href={{ pathname: '/connect', params: { then } }}>Choose another wallet</Button>
+          <Button kind={cluster === 'devnet' ? 'secondary' : 'primary'} href={{ pathname: '/connect', params: { then } }}>
+            Choose another wallet
+          </Button>
         </>
       ) : null}
-      <Button disabled={!!short} busy={busy} onPress={() => void approve(signTransfer)}>
-        {label}
-      </Button>
+      {!short && (
+        <Button busy={busy} onPress={() => void approve(signTransfer)}>
+          {label}
+        </Button>
+      )}
     </Panel>
   )
 }
@@ -675,7 +724,7 @@ function SolReview({ bill, payer, recipient, back }: { bill: Bill; payer: string
     <Panel>
       {back && (
         <Button kind="secondary" onPress={back} disabled={swap.busy || swap.submitted}>
-          Use USDC instead
+          Change payment asset
         </Button>
       )}
       {swap.quote && (
