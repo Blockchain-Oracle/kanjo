@@ -11,6 +11,7 @@ import { HTTPException } from 'hono/http-exception'
 
 import { ApiError, ProviderError } from './lib/errors'
 import { clientIp } from './lib/limits'
+import { requestRoutes } from './routes/requests'
 import { authRoutes } from './routes/auth'
 import { chainRoutes } from './routes/chain'
 import { imageRoutes } from './routes/img'
@@ -25,12 +26,17 @@ export function createApp(s: Services) {
   const allowed = (origin: string) => origin === appOrigin || (s.config.NODE_ENV !== 'production' && LOCAL_ORIGIN.test(origin))
   const corsForV1 = cors({
     origin: (origin) => (allowed(origin) ? origin : null),
-    allowHeaders: ['Authorization', 'Content-Type'],
+    allowHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key'],
     allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
     maxAge: 600,
   })
 
-  const v1 = new Hono().route('/', marketRoutes(s)).route('/', chainRoutes(s)).route('/', imageRoutes()).route('/auth', authRoutes(s))
+  const v1 = new Hono()
+    .route('/', requestRoutes(s))
+    .route('/', marketRoutes(s))
+    .route('/', chainRoutes(s))
+    .route('/', imageRoutes())
+    .route('/auth', authRoutes(s))
 
   const app = new Hono()
     .get('/health', async (c) => {
@@ -78,7 +84,14 @@ export function createApp(s: Services) {
     }
     if (error instanceof ProviderError) {
       // A provider failure is never an empty answer (pre-mortem #11).
-      return c.json({ error: 'provider-unavailable', provider: error.provider, message: `${providerName(error.provider)} isn't answering right now. Try again shortly.` }, 502)
+      return c.json(
+        {
+          error: 'provider-unavailable',
+          provider: error.provider,
+          message: `${providerName(error.provider)} isn't answering right now. Try again shortly.`,
+        },
+        502,
+      )
     }
     if (error instanceof HTTPException) return error.getResponse()
     console.error('unhandled', c.req.method, c.req.path, error instanceof Error ? error.message : String(error))

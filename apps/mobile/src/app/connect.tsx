@@ -1,3 +1,4 @@
+import { ReceivingSummary } from '@/ui/bill'
 /**
  * Connect a wallet (S02 checks 21, 22, 26), as the board draws it per platform: on Android a wallet
  * on this phone (MWA), Seed Vault (Seeker Connect) or a new wallet from Google; on iOS a wallet app
@@ -50,6 +51,7 @@ type Phase =
 export default function Connect() {
   const params = useLocalSearchParams<{ then?: string }>()
   const then = isInternalPath(params.then) ? params.then : undefined
+  const billKind = then === '/request' ? 'request' : then === '/charge' ? 'charge' : null
   const { cluster } = usePrefs()
   const [phase, setPhase] = useState<Phase>({ kind: 'choose' })
   const attempt = useRef(0)
@@ -164,7 +166,7 @@ export default function Connect() {
 
   const apps = platformWallets.methods.find((method) => method.id === 'wallet-app')
   return (
-    <Screen kind="pushed" title="Connect a wallet" parent="Back">
+    <Screen kind="pushed" title={billKind ? 'Receiving wallet' : 'Connect a wallet'} parent="Back">
       <View style={{ gap: 12 }}>
         {phase.kind === 'rejected' ? (
           <Problem>
@@ -172,7 +174,11 @@ export default function Connect() {
           </Problem>
         ) : null}
         {phase.kind === 'failed' ? <Problem>{phase.message}</Problem> : null}
-        <T role="bodySm">Use a Solana wallet you already have, or sign in to create or recover a Kanjo wallet.</T>
+        {billKind ? (
+          <ReceivingSummary kind={billKind} />
+        ) : (
+          <T role="bodySm">Use a Solana wallet you already have, or sign in to create or recover a Kanjo wallet.</T>
+        )}
         <View style={{ gap: 12 }}>
           {(methods ?? []).map((method) => {
             const option = method.id === 'apple' || method.id === 'google' ? availability(method.id) : null
@@ -207,9 +213,14 @@ export default function Connect() {
           ) : null}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Label>Network</Label>
+          <T role="bodySm">Network</T>
           <ClusterChip cluster={cluster} />
         </View>
+        {billKind ? (
+          <Button kind="secondary" onPress={() => finish()}>
+            Back to my draft
+          </Button>
+        ) : null}
       </View>
       {/* One sheet for picking the wallet app and waiting on it: iOS drops a modal presented while another is still closing. */}
       <Sheet

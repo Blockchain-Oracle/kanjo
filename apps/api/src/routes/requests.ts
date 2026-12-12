@@ -1,0 +1,207 @@
+import { createHash, createHmac, randomBytes } from 'node:crypto'
+import {
+  AddressSchema,
+  BaseUnitsSchema,
+  ClusterSchema,
+  FiatCurrencySchema,
+  PublicIdSchema,
+  RATE_LOCK_MS,
+  UNRESOLVED_ATTEMPT_STATUSES,
+  fiatMinorToUsdcBase,
+  rateProblem,
+  shortAddress,
+  type ClusterId,
+} from '@kanjo/domain'
+import { createKeyPairSignerFromPrivateKeyBytes } from '@solana/kit'
+import { and, eq, inArray, lte } from 'drizzle-orm'
+import { Hono } from 'hono'
+import { z } from 'zod'
+import { attempts, receipts, requests } from '../db/schema'
+import { ApiError, badRequest, notFound } from '../lib/errors'
+import { MissLimiter, clientIp } from '../lib/limits'
+import { valid } from '../lib/validate'
+import type { Services } from '../services'
+import { requireSession } from './auth'
+
+const createInput = z
+  .object({
+    recipient: AddressSchema,
+    cluster: ClusterSchema,
+    kind: z.enum(['request', 'charge']),
+    fiatCurrency: FiatCurrencySchema,
+    fiatMinor: BaseUnitsSchema.max(14),
+    label: z.string().trim().max(100).optional(),
+  })
+  .strict()
+const idParam = valid('param', z.object({ id: PublicIdSchema }))
+type Bill = typeof requests.$inferSelect
+type Tx = Parameters<Parameters<Services['db']['transaction']>[0]>[0]
+
+// A reference is a required read-only signer. Only the API can authorize an attempt for this bill.
+export async function referenceSigner(s: Services, cluster: ClusterId, id: string) {
+  const key = s.config.REQUEST_SIGNING_SECRET
+  if (!key) throw new ApiError(503, 'requests-unavailable', 'Request signing is unavailable. Your draft is saved.')
+  const seed = createHmac('sha256', Buffer.from(key, 'hex'))
+    .update('kanjo:request:v1:' + cluster + ':' + id)
+    .digest()
+  return createKeyPairSignerFromPrivateKeyBytes(seed)
+}
+function publicBill(row: Bill, receiptId: string | null = null) {
+  return {
+    id: row.id,
+    cluster: row.cluster,
+    kind: row.kind,
+    recipient: shortAddress(row.recipient),
+    label: row.label,
+    fiatMinor: row.fiatMinor.toString(),
+    fiatCurrency: row.fiatCurrency,
+    usdcBase: row.usdcBase.toString(),
+    rate: row.rate,
+    rateSource: row.rateSource,
+    rateSourceAt: row.rateSourceAt.toISOString(),
+    rounding: row.rounding,
+    expiresAt: row.expiresAt.toISOString(),
+    createdAt: row.createdAt.toISOString(),
+    status: row.status,
+    version: row.version,
+    receiptId,
+  }
+}
+async function publish(s: Services, tx: Tx, row: Bill) {
+  await s.jobs.send(tx, { channel: 'request:' + row.id, version: row.version, data: publicBill(row) })
+}
+async function mayClose(tx: Tx, id: string) {
+  const [active] = await tx
+    .select({ id: attempts.id })
+    .from(attempts)
+    .where(and(eq(attempts.requestId, id), inArray(attempts.status, UNRESOLVED_ATTEMPT_STATUSES)))
+    .limit(1)
+  return !active
+}
+async function close(s: Services, tx: Tx, row: Bill, status: 'cancelled' | 'expired') {
+  const [next] = await tx
+    .update(requests)
+    .set({ status, version: row.version + 1, updatedAt: new Date() })
+    .where(eq(requests.id, row.id))
+    .returning()
+  if (!next) throw notFound('This request could not be found.')
+  await publish(s, tx, next)
+  return next
+}
+
+export async function expireRequests(s: Services) {
+  await s.db.transaction(async (tx) => {
+    const due = await tx
+      .select()
+      .from(requests)
+      .where(and(eq(requests.status, 'open'), lte(requests.expiresAt, new Date())))
+      .limit(100)
+      .for('update', { skipLocked: true })
+    for (const row of due) if (await mayClose(tx, row.id)) await close(s, tx, row, 'expired')
+  })
+}
+
+export function requestRoutes(s: Services) {
+  const reads = new MissLimiter(180, 12000)
+  const writes = new MissLimiter(30, 1200)
+  const signedIn = requireSession(s)
+  return new Hono()
+    .post('/requests', signedIn, valid('json', createInput), async (c) => {
+      const input = c.req.valid('json')
+      const { recipient, cluster, kind, fiatCurrency, fiatMinor } = input
+      if (!c.var.session.wallets.includes(recipient))
+        throw new ApiError(403, 'wallet-required', 'Verify this receiving wallet before creating a request.')
+      writes.take(recipient)
+      const parsed = PublicIdSchema.safeParse(c.req.header('Idempotency-Key'))
+      if (!parsed.success) throw badRequest('Provide an idempotency key for this request.')
+      const idempotencyKey = parsed.data
+      const payloadHash = createHash('sha256').update(JSON.stringify(input)).digest('hex')
+      const unique = and(eq(requests.ownerWallet, recipient), eq(requests.cluster, cluster), eq(requests.idempotencyKey, idempotencyKey))
+      const reuse = (row: Bill | undefined) => {
+        if (!row || row.payloadHash !== payloadHash)
+          throw new ApiError(409, 'different-request', 'The previous request has different details. Start a new request.')
+        return publicBill(row)
+      }
+      const [prior] = await s.db.select().from(requests).where(unique)
+      if (prior) return c.json(reuse(prior))
+      const unavailable = () => new ApiError(503, 'rate-unavailable', 'A fresh USDC rate is unavailable. Try again shortly.')
+      const rates = await s.market.rates().catch(() => {
+        throw unavailable()
+      })
+      const rate = rates.value.usdc[fiatCurrency]
+      const at = rates.value.usdcUpdatedAt
+      if (!rate || !at || rates.stale || rateProblem({ value: rate, sourceAt: at })) throw unavailable()
+      const minor = BigInt(fiatMinor)
+      const due = fiatMinorToUsdcBase(minor, fiatCurrency, rate)
+      if (due > 18446744073709551615n) throw badRequest('This amount is too large for a USDC payment.')
+      const id = randomBytes(18).toString('base64url')
+      const reference = (await referenceSigner(s, cluster, id)).address
+      const result = await s.db.transaction(async (tx) => {
+        const now = new Date()
+        if (rateProblem({ value: rate, sourceAt: at }, now.getTime())) throw unavailable()
+        const [created] = await tx
+          .insert(requests)
+          .values({
+            id,
+            kind,
+            cluster,
+            reference,
+            recipient,
+            ownerWallet: recipient,
+            label: input.label || null,
+            fiatCurrency,
+            fiatMinor: minor,
+            usdcBase: due,
+            rate,
+            rateSource: 'CoinGecko',
+            rateSourceAt: new Date(at),
+            createdAt: now,
+            expiresAt: new Date(now.getTime() + RATE_LOCK_MS),
+            idempotencyKey,
+            payloadHash,
+          })
+          .onConflictDoNothing({ target: [requests.ownerWallet, requests.cluster, requests.idempotencyKey] })
+          .returning()
+        if (!created) return reuse((await tx.select().from(requests).where(unique))[0])
+        await publish(s, tx, created)
+        return publicBill(created)
+      })
+      return c.json(result)
+    })
+    .get('/requests/:id', idParam, async (c) => {
+      reads.take(clientIp(c))
+      c.header('Cache-Control', 'no-store')
+      const { id } = c.req.valid('param')
+      const [result] = await s.db
+        .select({ bill: requests, receiptId: receipts.id })
+        .from(requests)
+        .leftJoin(receipts, eq(requests.id, receipts.requestId))
+        .where(eq(requests.id, id))
+      if (!result) throw notFound('This request could not be found. Check the link with the sender.')
+      return c.json(publicBill(result.bill, result.receiptId))
+    })
+    .get('/requests/:id/owner', signedIn, idParam, async (c) => {
+      reads.take(clientIp(c))
+      c.header('Cache-Control', 'private, no-store')
+      const { id } = c.req.valid('param')
+      const [row] = await s.db
+        .select({ owner: requests.ownerWallet })
+        .from(requests)
+        .where(and(eq(requests.id, id), inArray(requests.ownerWallet, c.var.session.wallets)))
+      return c.json({ owner: row?.owner ?? null })
+    })
+    .post('/requests/:id/cancel', signedIn, idParam, async (c) => {
+      const { id } = c.req.valid('param')
+      writes.take(clientIp(c))
+      return c.json(
+        await s.db.transaction(async (tx) => {
+          const [row] = await tx.select().from(requests).where(eq(requests.id, id)).for('update')
+          if (!row || !c.var.session.wallets.includes(row.ownerWallet)) throw notFound('This request is unavailable for your wallet.')
+          if (row.status === 'cancelled' || row.status === 'expired') return publicBill(row)
+          if (row.status !== 'open' || !(await mayClose(tx, id)))
+            throw new ApiError(409, 'cannot-cancel', 'This request can no longer be cancelled. Check the payment status.')
+          return publicBill(await close(s, tx, row, row.expiresAt.getTime() <= Date.now() ? 'expired' : 'cancelled'))
+        }),
+      )
+    })
+}

@@ -1,0 +1,413 @@
+import { useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
+import {
+  FIAT_CURRENCIES,
+  lockedFiat,
+  CURRENCY_FLAG,
+  currencyName,
+  formatUnits,
+  isFiatCurrency,
+  money,
+  qrPath,
+  usdcAmount,
+  statusText,
+  timeOnly,
+  blankDraft,
+  type BillKind,
+} from '@kanjo/domain'
+import type { FlagCode } from '@kanjo/tokens'
+import { router, type Href } from 'expo-router'
+import { useMemo, useState, type ReactNode } from 'react'
+import { View, Pressable, TextInput, Share, Alert } from 'react-native'
+import Svg, { Path, Rect } from 'react-native-svg'
+import { api, queries, API_URL } from '@/lib/api'
+import { APP_ORIGIN } from '@/lib/config'
+import { billStore } from '@/lib/bills'
+import { useActiveWallet, LOCALE, usePrefs, setPrefs } from '@/lib/prefs'
+import { useSession, isSignedIn } from '@/lib/session'
+import { useNow, useOnline } from '@/lib/view'
+import { useEmber } from '@/lib/theme'
+import { Flag } from './marks'
+import { Button, ClusterChip, PriceCredit, TextButton, CopyButton } from './parts'
+import { Screen } from './screen'
+import { Sheet, SheetRadioRow } from './sheet'
+import { T, FACE } from './text'
+
+function useEntry(kind: BillKind) {
+  const { cluster } = usePrefs(),
+    address = useActiveWallet()?.address
+  const session = useSession()
+  const now = useNow(5000)
+  const verified = isSignedIn(address, session) && Date.parse(session?.expiresAt ?? '') > now
+  const b = useBillEntry({
+    api,
+    queries,
+    store: billStore(cluster, kind),
+    cluster,
+    kind,
+    address,
+    verified,
+    online: useOnline(),
+    now,
+  })
+  return { ...b, cluster, address }
+}
+function Panel({ children }: { children: ReactNode }) {
+  const p = useEmber()
+  return (
+    <View style={{ padding: 16, gap: 12, backgroundColor: p.raised, borderWidth: 1, borderColor: p.line, borderRadius: 22 }}>
+      {children}
+    </View>
+  )
+}
+function Line({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, justifyContent: 'space-between' }}>
+      <T role="rowSub" tone="fg2">
+        {label}
+      </T>
+      <View style={{ flexDirection: 'row', gap: 5, marginLeft: 'auto', maxWidth: '100%', alignItems: 'center' }}>{children}</View>
+    </View>
+  )
+}
+export function ReceivingSummary({ kind }: { kind: BillKind }) {
+  const b = useEntry(kind)
+  return (
+    <>
+      <Panel>
+        <Line label={kind === 'request' ? 'Request' : 'Charge'}>
+          <Flag code={CURRENCY_FLAG[b.draft.currency] as FlagCode} size={18} />
+          <T role="button" style={{ flexShrink: 1 }}>
+            {money(Number(b.draft.amount.replace(',', '.')), b.draft.currency, LOCALE, { currencyDisplay: 'narrowSymbol' })}{' '}
+            {b.draft.currency}
+          </T>
+        </Line>
+        <Line label="Receive">
+          <T role="button" style={{ flexShrink: 1 }}>
+            {b.quote ? b.quote + ' USDC' : 'Estimate unavailable'}
+          </T>
+        </Line>
+        <T role="credit" tone="fg2">
+          Estimated amount
+        </T>
+        <PriceCredit at={b.at} locale={LOCALE} />
+      </Panel>
+      <T role="title">Choose a wallet</T>
+      <T role="bodySm">Sign in with the wallet that will receive this payment. Connecting won’t send money.</T>
+    </>
+  )
+}
+export function BillEntry({ kind }: { kind: BillKind }) {
+  const p = useEmber()
+  const b = useEntry(kind)
+  const [show, setShow] = useState(false)
+  const charge = kind === 'charge',
+    route = charge ? '/charge' : '/request'
+  const open = (id: string) => router.push(('/r/' + id) as Href)
+  const setup = () => router.push({ pathname: '/connect', params: { then: route } })
+  const { amount, currency, label } = b.draft
+  return (
+    <Screen
+      kind="pushed"
+      title={b.ready ? 'Receiving wallet' : charge ? 'Charge' : 'Request'}
+      actions={<ClusterChip cluster={b.cluster} short />}
+      dock={
+        <Button busy={b.busy} disabled={b.disabled} onPress={() => void b.submit(setup, open)}>
+          {b.action}
+        </Button>
+      }
+    >
+      <View style={{ gap: 10 }}>
+        <View style={{ flexDirection: 'row', borderRadius: 28, backgroundColor: p.inset, padding: 4 }}>
+          {(['request', 'charge'] as const).map((k) => (
+            <Pressable
+              key={k}
+              accessibilityRole="button"
+              accessibilityState={{ selected: k === kind }}
+              onPress={() => {
+                if (!b.busy && k !== kind) router.replace(k === 'request' ? '/request' : '/charge')
+              }}
+              style={{
+                flex: 1,
+                backgroundColor: k === kind ? p.raised : 'transparent',
+                minHeight: 48,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: 24,
+              }}
+            >
+              <T role="buttonSm" tone={k === kind ? 'fg' : 'fg2'}>
+                {k === 'request' ? 'Request' : 'Charge'}
+              </T>
+            </Pressable>
+          ))}
+        </View>
+        <Line label={charge ? 'Customer pays' : 'You ask for'}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={'Request currency, ' + currency}
+            onPress={() => setShow(true)}
+            style={{
+              gap: 8,
+              paddingHorizontal: 16,
+              backgroundColor: p.inset,
+              minHeight: 48,
+              borderRadius: 26,
+              flexDirection: 'row',
+              alignItems: 'center',
+            }}
+          >
+            <Flag code={CURRENCY_FLAG[currency] as FlagCode} />
+            <T role="button">{currency} ⌄</T>
+          </Pressable>
+        </Line>
+        <TextInput
+          accessibilityLabel={charge ? 'Customer pays' : 'You ask for'}
+          keyboardType="decimal-pad"
+          showSoftInputOnFocus={false}
+          editable={!b.busy}
+          placeholder="0"
+          placeholderTextColor={p.fg2}
+          value={amount}
+          onChangeText={(amount) => b.edit({ amount })}
+          style={{
+            color: p.fg,
+            fontFamily: FACE[300],
+            fontSize: amount.length > 10 ? 28 : amount.length > 7 ? 38 : 54,
+            letterSpacing: -1,
+            minHeight: 52,
+            padding: 0,
+          }}
+        />
+        <View accessibilityLiveRegion="polite" style={{ gap: 3 }}>
+          {b.message ? (
+            <>
+              <T role="bodySm">{b.message}</T>
+              {!b.price.isFetching ? <TextButton onPress={() => void b.price.refetch()}>Retry</TextButton> : null}
+            </>
+          ) : b.quote ? (
+            <>
+              <T role="button">≈ {b.quote} USDC</T>
+              <T role="rowSub" tone="fg2">
+                Fixed for 15 minutes once created
+              </T>
+            </>
+          ) : (
+            <T role="bodySm">
+              1 USDC ≈ {b.rate ? money(Number(b.rate), currency, LOCALE) : '—'} {currency}
+            </T>
+          )}
+          <PriceCredit at={b.at} stale={!b.available} locale={LOCALE} />
+        </View>
+        <TextInput
+          accessibilityLabel={charge ? 'Order or table' : 'Add a note'}
+          placeholder={charge ? 'Order or table (optional)' : 'Add a note (optional)'}
+          returnKeyType="done"
+          maxLength={100}
+          value={label}
+          editable={!b.busy}
+          onChangeText={(label) => b.edit({ label })}
+          placeholderTextColor={p.fg2}
+          style={{
+            borderRadius: 16,
+            minHeight: 48,
+            paddingHorizontal: 16,
+            backgroundColor: p.inset,
+            color: p.fg,
+            fontSize: 16,
+            fontFamily: FACE[400],
+          }}
+        />
+        {label ? (
+          <T role="rowSub" tone="fg2">
+            Anyone with the link can read this note.
+          </T>
+        ) : null}
+        {b.ready ? (
+          <Panel>
+            <T role="button">Receive USDC in this wallet</T>
+            <T role="mono" selectable>
+              {b.address}
+            </T>
+            <TextButton onPress={setup}>Use another wallet</TextButton>
+          </Panel>
+        ) : (
+          <>
+            <T role="bodySm" tone="fg2">
+              {b.address ? 'Pays into ' + b.destination : b.destination}
+            </T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              {Array.from('123456789.0⌫').map((n) => (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={n === '⌫' ? 'Delete last digit' : n}
+                  key={n}
+                  disabled={b.busy}
+                  onPress={() => b.digit(n)}
+                  style={({ pressed }) => ({
+                    minHeight: 50,
+                    width: '33.33%',
+                    borderRadius: 15,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: pressed ? p.inset : 'transparent',
+                  })}
+                >
+                  <T style={{ fontFamily: FACE[300], fontSize: 27, lineHeight: 34 }}>{n}</T>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        )}
+        {b.problem ? (
+          <T accessibilityRole="alert" role="bodySm">
+            {b.problem}
+          </T>
+        ) : null}
+        {b.previous ? <TextButton onPress={() => open(b.previous!)}>View last {kind}</TextButton> : null}
+      </View>
+      <Sheet open={show} title="Request currency" onClose={() => setShow(false)}>
+        {FIAT_CURRENCIES.map((code) => (
+          <SheetRadioRow
+            key={code}
+            checked={currency === code}
+            title={currencyName(code, LOCALE)}
+            sub={code}
+            lead={<Flag code={CURRENCY_FLAG[code] as FlagCode} size={30} />}
+            onPress={() => {
+              b.edit({ currency: code })
+              setShow(false)
+            }}
+          />
+        ))}
+      </Sheet>
+    </Screen>
+  )
+}
+function QR({ url }: { url: string }) {
+  const { path, size } = useMemo(() => qrPath(url), [url])
+  return (
+    <View
+      accessible
+      accessibilityLabel="Scan to open this request"
+      style={{ alignSelf: 'center', maxWidth: '100%', width: 240, aspectRatio: 1, borderRadius: 12, overflow: 'hidden' }}
+    >
+      <Svg width="100%" height="100%" viewBox={'0 0 ' + size + ' ' + size}>
+        <Rect width={size} height={size} fill="white" />
+        <Path d={path} fill="black" />
+      </Svg>
+    </View>
+  )
+}
+export function LiveBill({ id }: { id: string }) {
+  const p = useEmber()
+  const address = useActiveWallet()?.address
+  const signed = isSignedIn(address, useSession())
+  const live = useLiveBill(api, API_URL, id, useNow(1000), useOnline(), signed ? address : undefined)
+  const { bill, query } = live
+  const { cluster } = usePrefs()
+  const url = (process.env.EXPO_PUBLIC_SHARE_ORIGIN ?? APP_ORIGIN) + '/r/' + id
+  const local = API_URL.startsWith('http://localhost') && !process.env.EXPO_PUBLIC_SHARE_ORIGIN
+  if (!bill)
+    return (
+      <Screen kind="pushed" title="Request">
+        <T role="body">
+          {!live.valid
+            ? 'This link is incomplete.'
+            : query.isPending
+              ? 'Opening request…'
+              : sayProblem(query.error, 'Could not open this request.')}
+        </T>
+        {query.isError ? <Button onPress={() => void query.refetch()}>Retry</Button> : null}
+      </Screen>
+    )
+  const kind = bill.kind === 'charge' ? 'charge' : 'request'
+  const store = billStore(bill.cluster, kind)
+  const last = store.get().last
+  const owner = live.owner || (!!address && last?.address === address && last.id === bill.id)
+  const renew = () => {
+    if (!isFiatCurrency(bill.fiatCurrency)) return
+    store.set({ ...blankDraft(bill.fiatCurrency), amount: formatUnits(BigInt(bill.fiatMinor), 2), label: bill.label ?? '', last })
+    setPrefs({ cluster: bill.cluster })
+    router.replace(kind === 'charge' ? '/charge' : '/request')
+  }
+  return (
+    <Screen
+      kind="pushed"
+      title={kind === 'charge' ? 'Charge' : 'Request'}
+      actions={<ClusterChip cluster={bill.cluster} short />}
+      dock={
+        owner && live.open && !local ? (
+          <Button
+            onPress={() =>
+              void Share.share({ message: url }).catch(() => Alert.alert('Could not share the link', 'Copy the link instead.'))
+            }
+          >
+            Share link
+          </Button>
+        ) : null
+      }
+    >
+      <View style={{ gap: 16 }}>
+        <T role="title">{live.open || bill.status !== 'open' ? statusText[bill.status] : 'Checking status…'}</T>
+        <T role="titleLg">{usdcAmount(bill.usdcBase)}</T>
+        <Line label={lockedFiat(bill.fiatMinor, bill.fiatCurrency, LOCALE)}>
+          <T role="bodySm">To {bill.recipient}</T>
+        </Line>
+        {bill.label ? <T role="body">{bill.label}</T> : null}
+        {query.isError ? <T role="bodySm">Couldn’t refresh this request. Showing the last update.</T> : null}
+        {live.open ? (
+          <>
+            {owner ? (
+              local ? (
+                <T role="bodySm">Local request. Set a reachable web preview address to share.</T>
+              ) : (
+                <>
+                  <QR url={url} />
+                  <CopyButton text={url} label="Copy link" />
+                </>
+              )
+            ) : null}
+            <Panel>
+              <Line label={'Fixed until ' + timeOnly(bill.expiresAt, LOCALE)}>
+                <T role="mono">{live.countdown}</T>
+              </Line>
+              <View style={{ backgroundColor: p.inset, height: 5, borderRadius: 3 }}>
+                <View
+                  style={{ backgroundColor: p.ember, width: (live.progress * 100 + '%') as `${number}%`, height: 5, borderRadius: 3 }}
+                />
+              </View>
+            </Panel>
+          </>
+        ) : null}
+        <PriceCredit at={bill.rateSourceAt} locale={LOCALE} />
+        {owner && signed && live.open ? (
+          <Button
+            kind="secondary"
+            busy={live.busy}
+            onPress={() =>
+              Alert.alert('Cancel this ' + kind + '?', 'The link will no longer accept a payment.', [
+                { text: 'Keep open', style: 'cancel' },
+                { text: 'Cancel ' + kind, style: 'destructive', onPress: () => void live.cancel() },
+              ])
+            }
+          >
+            Cancel {kind}
+          </Button>
+        ) : null}
+        {owner && ['expired', 'cancelled'].includes(bill.status) ? <Button onPress={renew}>New {kind} at today’s rate</Button> : null}
+        {!owner && live.open ? (
+          cluster !== bill.cluster ? (
+            <Button onPress={() => setPrefs({ cluster: bill.cluster })}>
+              Switch to {bill.cluster === 'devnet' ? 'Devnet' : 'Mainnet'}
+            </Button>
+          ) : !address ? (
+            <Button href={{ pathname: '/connect', params: { then: '/r/' + id } }}>Choose a paying wallet</Button>
+          ) : (
+            <T role="bodySm">Payment approval is unavailable in this build. No money has been sent.</T>
+          )
+        ) : null}
+        {live.error ? <T role="bodySm">{live.error}</T> : null}
+      </View>
+    </Screen>
+  )
+}

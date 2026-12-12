@@ -10,6 +10,10 @@ const Env = z.object({
   DATABASE_URL: z.string().url(),
   /** Public origin of the web app, the one host for share links and the SIWS domain. */
   APP_ORIGIN: z.string().url(),
+  REQUEST_SIGNING_SECRET: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/)
+    .optional(),
   /** CoinGecko Pro (Analyst) key: REST, on-chain and the WebSocket stream. */
   COINGECKO_PRO_API_KEY: z.string().min(10),
   /** Jupiter's free plan: 1 request a second for the whole organisation. */

@@ -28,6 +28,7 @@ import { Route as SendRouteImport } from './routes/send'
 import { Route as TestFundsRouteImport } from './routes/test-funds'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as YouRouteImport } from './routes/you'
+import { Route as RIdRouteImport } from './routes/r.$id'
 import { Route as TokenRefRouteImport } from './routes/token.$ref'
 
 const IndexRoute = IndexRouteImport.update({
@@ -125,6 +126,11 @@ const YouRoute = YouRouteImport.update({
   path: '/you',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RIdRoute = RIdRouteImport.update({
+  id: '/r/$id',
+  path: '/r/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TokenRefRoute = TokenRefRouteImport.update({
   id: '/token/$ref',
   path: '/token/$ref',
@@ -151,6 +157,7 @@ export interface FileRoutesByFullPath {
   '/test-funds': typeof TestFundsRoute
   '/welcome': typeof WelcomeRoute
   '/you': typeof YouRoute
+  '/r/$id': typeof RIdRoute
   '/token/$ref': typeof TokenRefRoute
 }
 export interface FileRoutesByTo {
@@ -173,6 +180,7 @@ export interface FileRoutesByTo {
   '/test-funds': typeof TestFundsRoute
   '/welcome': typeof WelcomeRoute
   '/you': typeof YouRoute
+  '/r/$id': typeof RIdRoute
   '/token/$ref': typeof TokenRefRoute
 }
 export interface FileRoutesById {
@@ -196,6 +204,7 @@ export interface FileRoutesById {
   '/test-funds': typeof TestFundsRoute
   '/welcome': typeof WelcomeRoute
   '/you': typeof YouRoute
+  '/r/$id': typeof RIdRoute
   '/token/$ref': typeof TokenRefRoute
 }
 export interface FileRouteTypes {
@@ -220,6 +229,7 @@ export interface FileRouteTypes {
     | '/test-funds'
     | '/welcome'
     | '/you'
+    | '/r/$id'
     | '/token/$ref'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -242,6 +252,7 @@ export interface FileRouteTypes {
     | '/test-funds'
     | '/welcome'
     | '/you'
+    | '/r/$id'
     | '/token/$ref'
   id:
     | '__root__'
@@ -264,6 +275,7 @@ export interface FileRouteTypes {
     | '/test-funds'
     | '/welcome'
     | '/you'
+    | '/r/$id'
     | '/token/$ref'
   fileRoutesById: FileRoutesById
 }
@@ -287,6 +299,7 @@ export interface RootRouteChildren {
   TestFundsRoute: typeof TestFundsRoute
   WelcomeRoute: typeof WelcomeRoute
   YouRoute: typeof YouRoute
+  RIdRoute: typeof RIdRoute
   TokenRefRoute: typeof TokenRefRoute
 }
 
@@ -425,6 +438,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof YouRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/r/$id': {
+      id: '/r/$id'
+      path: '/r/$id'
+      fullPath: '/r/$id'
+      preLoaderRoute: typeof RIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/token/$ref': {
       id: '/token/$ref'
       path: '/token/$ref'
@@ -455,6 +475,7 @@ const rootRouteChildren: RootRouteChildren = {
   TestFundsRoute: TestFundsRoute,
   WelcomeRoute: WelcomeRoute,
   YouRoute: YouRoute,
+  RIdRoute: RIdRoute,
   TokenRefRoute: TokenRefRoute,
 }
 export const routeTree = rootRouteImport

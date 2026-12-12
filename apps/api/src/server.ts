@@ -10,6 +10,7 @@ import { WebSocketServer } from 'ws'
 import { createApp } from './app'
 import type { Config } from './config'
 import { createDb } from './db/client'
+import { expireRequests } from './routes/requests'
 import { OUTBOX } from './jobs/outbox'
 import { createServices } from './services'
 
@@ -24,8 +25,18 @@ export async function startServer(config: Config) {
   s.hub.start()
 
   const timers: NodeJS.Timeout[] = []
-  const every = (ms: number, task: () => unknown) => timers.push(setInterval(() => void Promise.resolve().then(task).catch(() => {}), ms))
+  const every = (ms: number, task: () => unknown) =>
+    timers.push(
+      setInterval(
+        () =>
+          void Promise.resolve()
+            .then(task)
+            .catch(() => {}),
+        ms,
+      ),
+    )
 
+  every(2_000, () => expireRequests(s).catch(() => console.error('Request expiry sweep failed')))
   // Budget: counts to Postgres and the pace every minute; `/key` every hour.
   every(60_000, () => {
     s.budget.tick()
@@ -53,7 +64,8 @@ export async function startServer(config: Config) {
         for (const [id, price] of Object.entries(answer.value)) {
           const previous = s.restPrices.get(id)
           s.restPrices.set(id, price)
-          if (previous?.at !== price.at) s.hub.publish(`price:${id}`, { id: `${id}@${price.at}`, version: Date.parse(price.at), at: price.at, data: price })
+          if (previous?.at !== price.at)
+            s.hub.publish(`price:${id}`, { id: `${id}@${price.at}`, version: Date.parse(price.at), at: price.at, data: price })
         }
       } catch {
         // CoinGecko down: viewers keep the last price with its time

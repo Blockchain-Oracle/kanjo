@@ -1,0 +1,341 @@
+import { useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
+import {
+  FIAT_CURRENCIES,
+  lockedFiat,
+  formatUnits,
+  isFiatCurrency,
+  money,
+  qrPath,
+  usdcAmount,
+  statusText,
+  timeOnly,
+  blankDraft,
+  type BillKind,
+} from '@kanjo/domain'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { useMemo, useState } from 'react'
+import { api, queries, API_URL } from '@/lib/api'
+import { billStore } from '@/lib/bills'
+import { useActiveWallet, LOCALE, usePrefs, setPrefs } from '@/lib/prefs'
+import { useSession, isSignedIn } from '@/lib/session'
+import { useNow, useOnline } from '@/lib/view'
+import { Flag } from './marks'
+import { ClusterChip, PriceCredit } from './parts'
+import { Screen } from './screen'
+
+function useEntry(kind: BillKind) {
+  const { cluster } = usePrefs(),
+    address = useActiveWallet()?.address
+  const session = useSession()
+  const now = useNow(5000)
+  const verified = isSignedIn(address, session) && Date.parse(session?.expiresAt ?? '') > now
+  const b = useBillEntry({
+    api,
+    queries,
+    store: billStore(cluster, kind),
+    cluster,
+    kind,
+    address,
+    verified,
+    online: useOnline(),
+    now,
+  })
+  return { ...b, cluster, address }
+}
+export function ReceivingSummary({ kind }: { kind: BillKind }) {
+  const b = useEntry(kind)
+  return (
+    <>
+      <div className="bill-card">
+        <div className="spread">
+          <span>{kind === 'request' ? 'Request' : 'Charge'}</span>
+          <strong>
+            <Flag currency={b.draft.currency} size={18} />{' '}
+            {money(Number(b.draft.amount.replace(',', '.')), b.draft.currency, LOCALE, { currencyDisplay: 'narrowSymbol' })}{' '}
+            {b.draft.currency}
+          </strong>
+        </div>
+        <div className="spread">
+          <span>Receive</span>
+          <strong>{b.quote ? b.quote + ' USDC' : 'Estimate unavailable'}</strong>
+        </div>
+        <div className="credit">
+          Estimated amount
+          <PriceCredit at={b.at} locale={LOCALE} />
+        </div>
+      </div>
+      <h2 className="title">Choose a wallet</h2>
+      <p className="body-sm">Sign in with the wallet that will receive this payment. Connecting won’t send money.</p>
+    </>
+  )
+}
+export function BillEntry({ kind }: { kind: BillKind }) {
+  const navigate = useNavigate()
+  const b = useEntry(kind)
+  const charge = kind === 'charge',
+    route = charge ? '/charge' : '/request'
+  const open = (id: string) => void navigate({ to: '/r/$id', params: { id } })
+  const setup = () => void navigate({ to: '/connect', search: { then: route } })
+  const { amount, currency, label } = b.draft
+  return (
+    <Screen
+      kind="pushed"
+      title={b.ready ? 'Receiving wallet' : charge ? 'Charge' : 'Request'}
+      actions={<ClusterChip cluster={b.cluster} short />}
+      narrow
+      dock={
+        <button className="button" disabled={b.disabled} onClick={() => void b.submit(setup, open)}>
+          {b.busy ? 'Creating…' : b.action}
+        </button>
+      }
+    >
+      <div className="stack-sm desk-narrow bill">
+        <div className="segmented">
+          {(['request', 'charge'] as const).map((k) => (
+            <Link key={k} className="segment" aria-pressed={k === kind} to={k === 'request' ? '/request' : '/charge'} replace>
+              {k === 'request' ? 'Request' : 'Charge'}
+            </Link>
+          ))}
+        </div>
+        <div className="spread">
+          <label className="body-sm" htmlFor="bill-amount">
+            {charge ? 'Customer pays' : 'You ask for'}
+          </label>
+          <label className="bill-select">
+            <Flag currency={currency} size={22} />
+            <select
+              aria-label="Request currency"
+              value={currency}
+              disabled={b.busy}
+              onChange={(e) => {
+                const c = e.target.value
+                if (isFiatCurrency(c)) b.edit({ currency: c })
+              }}
+            >
+              {FIAT_CURRENCIES.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <input
+          id="bill-amount"
+          className="bill-amount"
+          data-long={amount.length > 8}
+          placeholder="0"
+          inputMode="decimal"
+          autoComplete="off"
+          value={amount}
+          disabled={b.busy}
+          onChange={(e) => b.edit({ amount: e.target.value })}
+        />
+        <div aria-live="polite" className="bill-rate">
+          {b.message ? (
+            <div>
+              {b.message}{' '}
+              {!b.price.isFetching ? (
+                <button className="text-button" onClick={() => void b.price.refetch()}>
+                  Retry
+                </button>
+              ) : null}
+            </div>
+          ) : b.quote ? (
+            <>
+              <strong>≈ {b.quote} USDC</strong>
+              <p>Fixed for 15 minutes once created</p>
+            </>
+          ) : (
+            <span>
+              1 USDC ≈ {b.rate ? money(Number(b.rate), currency, LOCALE) : '—'} {currency}
+            </span>
+          )}
+          <div className="credit">
+            <PriceCredit at={b.at} stale={!b.available} locale={LOCALE} />
+          </div>
+        </div>
+        <input
+          className="bill-note"
+          aria-label={charge ? 'Order or table' : 'Add a note'}
+          placeholder={charge ? 'Order or table (optional)' : 'Add a note (optional)'}
+          maxLength={100}
+          value={label}
+          disabled={b.busy}
+          onChange={(e) => b.edit({ label: e.target.value })}
+        />
+        {label ? <p className="body-sm">This note is public.</p> : null}
+        {b.ready ? (
+          <div className="bill-card">
+            <strong>Receive USDC in this wallet</strong>
+            <span className="bill-address">{b.address}</span>
+            <Link className="text-button" to="/connect" search={{ then: route }}>
+              Use another wallet
+            </Link>
+          </div>
+        ) : (
+          <>
+            <div className="spread body-sm">{b.address ? 'Pays into ' + b.destination : b.destination}</div>
+            <div className="keypad">
+              {Array.from('123456789.0⌫').map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className="key"
+                  aria-label={n === '⌫' ? 'Delete last digit' : n}
+                  disabled={b.busy}
+                  onClick={() => b.digit(n)}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {b.problem ? <p role="alert">{b.problem}</p> : null}
+        {b.previous ? (
+          <Link className="text-button" to="/r/$id" params={{ id: b.previous }}>
+            View last {kind}
+          </Link>
+        ) : null}
+      </div>
+    </Screen>
+  )
+}
+function QR({ url }: { url: string }) {
+  const { path, size } = useMemo(() => qrPath(url), [url])
+  return (
+    <svg
+      className="bill-qr"
+      viewBox={'0 0 ' + size + ' ' + size}
+      role="img"
+      aria-label="Scan to open this request"
+      shapeRendering="crispEdges"
+    >
+      <rect width={size} height={size} fill="white" />
+      <path d={path} fill="black" />
+    </svg>
+  )
+}
+export function LiveBill({ id }: { id: string }) {
+  const address = useActiveWallet()?.address
+  const signed = isSignedIn(address, useSession())
+  const live = useLiveBill(api, API_URL, id, useNow(1000), useOnline(), signed ? address : undefined)
+  const { bill, query } = live
+  const navigate = useNavigate()
+  const [shareText, setShareText] = useState('')
+  const [confirm, setConfirm] = useState(false)
+  const { cluster } = usePrefs()
+  const url = location.origin + '/r/' + id
+  if (!bill)
+    return (
+      <Screen kind="pushed" title="Request" narrow>
+        <div className="stack-sm desk-narrow">
+          <p>
+            {!live.valid
+              ? 'This link is incomplete.'
+              : query.isPending
+                ? 'Opening request…'
+                : sayProblem(query.error, 'Could not open this request.')}
+          </p>
+          {query.isError ? (
+            <button className="button" onClick={() => void query.refetch()}>
+              Retry
+            </button>
+          ) : null}
+        </div>
+      </Screen>
+    )
+  const kind = bill.kind === 'charge' ? 'charge' : 'request'
+  const store = billStore(bill.cluster, kind)
+  const last = store.get().last
+  const owner = live.owner || (!!address && last?.address === address && last.id === bill.id)
+  const renew = () => {
+    if (!isFiatCurrency(bill.fiatCurrency)) return
+    store.set({ ...blankDraft(bill.fiatCurrency), amount: formatUnits(BigInt(bill.fiatMinor), 2), label: bill.label ?? '', last })
+    setPrefs({ cluster: bill.cluster })
+    void navigate({ to: kind === 'charge' ? '/charge' : '/request' })
+  }
+  async function share() {
+    try {
+      if (navigator.share) await navigator.share({ url })
+      else {
+        await navigator.clipboard.writeText(url)
+        setShareText('Link copied')
+      }
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setShareText(url)
+    }
+  }
+  return (
+    <Screen
+      kind="pushed"
+      title={kind === 'charge' ? 'Charge' : 'Request'}
+      narrow
+      actions={<ClusterChip cluster={bill.cluster} short />}
+      dock={
+        owner && live.open ? (
+          <button className="button" onClick={() => void share()}>
+            {typeof navigator.share === 'function' ? 'Share link' : 'Copy link'}
+          </button>
+        ) : null
+      }
+    >
+      <div className="stack-sm desk-narrow bill">
+        <h2 className="title">{live.open || bill.status !== 'open' ? statusText[bill.status] : 'Checking status…'}</h2>
+        <div className="bill-total">{usdcAmount(bill.usdcBase)}</div>
+        <div className="spread body-sm">
+          <span>{lockedFiat(bill.fiatMinor, bill.fiatCurrency, LOCALE)}</span>
+          <span>To {bill.recipient}</span>
+        </div>
+        {bill.label ? <p className="bill-address">{bill.label}</p> : null}
+        {query.isError ? <p role="alert">Couldn’t refresh this request. Showing the last update.</p> : null}
+        {live.open ? (
+          <>
+            {owner ? <QR url={url} /> : null}
+            <div className="bill-card">
+              <div className="spread">
+                <span>Fixed until {timeOnly(bill.expiresAt, LOCALE)}</span>
+                <strong>{live.countdown}</strong>
+              </div>
+              <progress aria-label="Rate lock remaining" max={1} value={live.progress} />
+            </div>
+          </>
+        ) : null}
+        <div className="credit">
+          <PriceCredit at={bill.rateSourceAt} locale={LOCALE} />
+        </div>
+        {owner && signed && live.open ? (
+          <button className="button secondary" disabled={live.busy} onClick={() => (confirm ? void live.cancel() : setConfirm(true))}>
+            {confirm ? 'Confirm cancellation' : 'Cancel ' + kind}
+          </button>
+        ) : null}
+        {confirm && live.open ? (
+          <button className="button secondary" onClick={() => setConfirm(false)}>
+            Keep open
+          </button>
+        ) : null}
+        {owner && ['expired', 'cancelled'].includes(bill.status) ? (
+          <button className="button" onClick={renew}>
+            New {kind} at today’s rate
+          </button>
+        ) : null}
+        {!owner && live.open ? (
+          cluster !== bill.cluster ? (
+            <button className="button" onClick={() => setPrefs({ cluster: bill.cluster })}>
+              Switch to {bill.cluster === 'devnet' ? 'Devnet' : 'Mainnet'}
+            </button>
+          ) : !address ? (
+            <Link className="button" to="/connect" search={{ then: '/r/' + id }}>
+              Choose a paying wallet
+            </Link>
+          ) : (
+            <p className="body-sm">Payment approval is unavailable in this build. No money has been sent.</p>
+          )
+        ) : null}
+        {live.error ? <p role="alert">{live.error}</p> : null}
+        <span className="bill-address" role="status">
+          {shareText}
+        </span>
+      </div>
+    </Screen>
+  )
+}

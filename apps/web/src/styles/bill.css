@@ -1,0 +1,178 @@
+.bill,
+.bill-card {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.bill-card {
+  padding: 18px;
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--inset);
+}
+.bill-card strong {
+  text-align: end;
+}
+.bill-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 28px;
+  padding-inline: 12px;
+  background: var(--inset);
+}
+.bill-select select {
+  border: 0;
+  font: inherit;
+  background: transparent;
+  color: var(--text);
+  min-height: 48px;
+  cursor: pointer;
+}
+.bill-select option {
+  color: CanvasText;
+  background: Canvas;
+}
+.bill input {
+  width: 100%;
+  box-sizing: border-box;
+  color: var(--text);
+  font-family: inherit;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  min-height: 48px;
+  caret-color: var(--ember);
+}
+.bill .bill-amount,
+.bill-total {
+  font-size: clamp(44px, 12vw, 64px);
+  letter-spacing: -0.05em;
+  line-height: 1.15;
+  font-weight: 300;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.bill .bill-amount[data-long='true'] {
+  font-size: clamp(26px, 7vw, 40px);
+}
+.bill-total {
+  font-size: clamp(26px, 8vw, 40px);
+}
+.bill .bill-note {
+  padding-inline: 16px;
+  background: var(--inset);
+  font-size: 16px;
+  border-radius: 16px;
+}
+.bill-rate {
+  display: grid;
+  gap: 5px;
+  font-size: 15px;
+  color: var(--text-2);
+}
+.bill-rate strong {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 500;
+}
+.bill-address {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.bill-qr {
+  display: block;
+  width: min(100%, 242px);
+  border-radius: 12px;
+  margin-inline: auto;
+}
+.bill progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--ember);
+}
+.bill .key {
+  min-height: 48px;
+}
+.bill .segment {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bill :focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+@media (min-width: 810px) {
+  .bill .key {
+    background: var(--inset);
+  }
+  .bill .key:hover {
+    background: var(--line);
+  }
+}
+.bill-card .spread {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bill-card .spread strong {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.bill .segment {
+  text-decoration: none;
+}
+.bill-card .credit {
+  display: grid;
+  gap: 3px;
+}
+@media (max-height: 745px) and (max-width: 809px) {
+  .bill.stack-sm:has(> .keypad) {
+    gap: 5px;
+  }
+  .bill .keypad {
+    row-gap: 0;
+  }
+  .bill-rate {
+    gap: 2px;
+  }
+  .bill .bill-amount {
+    font-size: 38px;
+  }
+}
+.fund-balances {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: radial-gradient(ellipse 55% 45% at right top, color-mix(in srgb, var(--ember) 28%, transparent), transparent), var(--raised);
+  overflow-wrap: anywhere;
+}
+.fund-balances .spread {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fund-balances .spread > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fund-balances .spread:nth-child(3) {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 6px;
+}
+.fund-balances .bill-total small {
+  font-size: 16px;
+  letter-spacing: normal;
+}

@@ -1,3 +1,4 @@
+import { ReceivingSummary } from '@/ui/bill'
 /**
  * Connect a wallet (S02 checks 22, 26): the browser's wallets by name and icon, a phone wallet by QR,
  * a Seeker, or a new wallet from Google. Connecting signs in with SIWS in the same approval where the
@@ -16,7 +17,7 @@ import { queries } from '@/lib/api'
 import { prefs, usePrefs } from '@/lib/prefs'
 import { CometMark, Icon } from '@/ui/marks'
 import { clusterName } from '@/lib/format'
-import { Avatar, ClusterChip, Label, Problem, StatusBlock } from '@/ui/parts'
+import { Avatar, ClusterChip, Problem, StatusBlock } from '@/ui/parts'
 import { DockSlot, Screen } from '@/ui/screen'
 import { Sheet } from '@/ui/sheet'
 import { connectWallet, isMobileWallet } from '@/wallets/connect'
@@ -45,6 +46,7 @@ type Phase =
 
 function Connect() {
   const { then, step } = Route.useSearch()
+  const billKind = then === '/request' ? 'request' : then === '/charge' ? 'charge' : null
   const navigate = useNavigate()
   const { cluster } = usePrefs()
   const wallets = useStandardWallets(cluster)
@@ -187,7 +189,7 @@ function Connect() {
   const onThisPhone = phoneWallet?.name === SolanaMobileWalletAdapterWalletName
 
   return (
-    <Screen kind="pushed" title="Connect a wallet" back="/" narrow>
+    <Screen kind="pushed" title={billKind ? 'Receiving wallet' : 'Connect a wallet'} back="/" narrow>
       <div className="stack-sm desk-narrow">
         {phase.kind === 'rejected' ? (
           <Problem>
@@ -210,7 +212,11 @@ function Connect() {
             )}
           </Problem>
         ) : null}
-        <p className="body-sm">Use a Solana wallet you already have, or sign in to create or recover a Kanjo wallet.</p>
+        {billKind ? (
+          <ReceivingSummary kind={billKind} />
+        ) : (
+          <p className="body-sm">Use a Solana wallet you already have, or sign in to create or recover a Kanjo wallet.</p>
+        )}
         <div className="options">
           {browserWallets.length ? (
             browserWallets.map((wallet) => (
@@ -254,9 +260,14 @@ function Connect() {
           ) : null}
         </div>
         <div className="spread">
-          <Label>Network</Label>
+          <span className="body-sm">Network</span>
           <ClusterChip cluster={cluster} />
         </div>
+        {billKind ? (
+          <button type="button" className="button secondary" onClick={finish}>
+            Back to my draft
+          </button>
+        ) : null}
       </div>
       <ConnectingSheet
         open={phase.kind === 'connecting'}
