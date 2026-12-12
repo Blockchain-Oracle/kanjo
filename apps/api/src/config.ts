@@ -28,6 +28,12 @@ const Env = z.object({
   CDP_API_KEY_ID: z.string().min(8).optional(),
   CDP_API_KEY_SECRET: z.string().min(32).optional(),
   CDP_WEBHOOK_SECRET: z.string().min(10).optional(),
+  APNS_KEY_ID: z
+    .string()
+    .regex(/^[A-Z0-9]{10}$/)
+    .optional(),
+  APNS_PRIVATE_KEY: z.string().min(64).optional(),
+  APNS_ENVIRONMENT: z.enum(['sandbox', 'production']).default('sandbox'),
   CARD_RETURN_ENABLED: z.enum(['1', '0']).default('0'),
   CARD_PROXY_IP: z.string().optional(),
   PORT: z.coerce.number().int().positive().default(8787),

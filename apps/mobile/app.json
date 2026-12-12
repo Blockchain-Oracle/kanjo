@@ -78,6 +78,28 @@
         }
       ],
       "expo-router",
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            { "name": "KanjoBalance", "label": "Portfolio", "description": "Wallet, network, value and performance", "minWidth": "110dp", "minHeight": "110dp", "targetCellWidth": 2, "targetCellHeight": 2, "resizeMode": "horizontal|vertical", "updatePeriodMillis": 1800000 },
+            { "name": "KanjoWide", "label": "Portfolio and markets", "description": "Balance, market moves and Request", "minWidth": "250dp", "minHeight": "110dp", "targetCellWidth": 4, "targetCellHeight": 2, "resizeMode": "horizontal|vertical", "updatePeriodMillis": 1800000 },
+            { "name": "KanjoMarket", "label": "Pinned price", "description": "One public price with a link to its market", "minWidth": "110dp", "minHeight": "110dp", "targetCellWidth": 2, "targetCellHeight": 2, "updatePeriodMillis": 1800000 }
+          ]
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "xyz.kanjo.app.widgets",
+          "groupIdentifier": "group.xyz.kanjo.app",
+          "enablePushNotifications": true,
+          "widgets": [
+            { "name": "KanjoBalance", "displayName": "Portfolio", "description": "Balance, performance and last update", "ios": { "supportedFamilies": ["systemSmall", "systemMedium", "accessoryInline", "accessoryRectangular"], "initialLayout": "./src/widgets/Balance.ios.tsx" } },
+            { "name": "KanjoMarket", "displayName": "Pinned price", "description": "Open the market you follow", "ios": { "supportedFamilies": ["systemSmall", "systemMedium"], "initialLayout": "./src/widgets/Market.ios.tsx" } }
+          ]
+        }
+      ],
       ["expo-notifications", { "defaultChannel": "alerts", "color": "#FF5100" }],
       "./plugins/with-ios-build-config.js",
       "./plugins/with-android-nfc.js",

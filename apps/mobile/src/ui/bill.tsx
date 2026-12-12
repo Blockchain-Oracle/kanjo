@@ -1,3 +1,4 @@
+import { TrackRequest } from '@/widgets/live'
 import { useTransferWallet } from '@/lib/transfer-wallet'
 import { QR } from './qr'
 import { ShareRequest } from './tap'
@@ -542,6 +543,7 @@ export function LiveBill({ id }: { id: string }) {
           </>
         ) : null}
         <PriceCredit at={bill.rateSourceAt} locale={LOCALE} />
+        {live.owner && signed && live.open && bill.kind !== 'send' && cluster === bill.cluster ? <TrackRequest bill={bill} /> : null}
         {bill.kind !== 'send' && owner && signed && live.open ? (
           <Button
             kind="secondary"

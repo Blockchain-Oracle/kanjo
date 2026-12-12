@@ -1,3 +1,5 @@
+import { available } from '../alerts/live'
+import { livePayments as live, requests } from '../db/schema'
 import { ClusterSchema, AddressSchema, alertError, alertRule, alertTarget, PublicIdSchema } from '@kanjo/domain'
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
@@ -11,6 +13,7 @@ import type { Services } from '../services'
 import { requireSession } from './auth'
 
 const scope = z.object({ wallet: AddressSchema })
+const activity = scope.extend({ instance: z.uuid(), id: PublicIdSchema, cluster: ClusterSchema })
 const version = z.object({ id: z.uuid(), version: z.number().int().positive() })
 const manage = scope.extend(version.shape)
 const token = z.string().regex(/^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]{8,224}\]$/)
@@ -56,6 +59,35 @@ export function alertRoutes(s: Services) {
     .use('/alerts/*', async (c, next) => {
       c.header('Cache-Control', 'private, no-store')
       await next()
+    })
+    .post('/alerts/live', auth, valid('json', activity.extend({ token: z.string().regex(/^[a-fA-F0-9]{32,512}$/) })), async (c) => {
+      const { wallet, instance, id, cluster, token } = c.req.valid('json')
+      verify(wallet, c.var.session.wallets)
+      limit.take(clientIp(c))
+      const [bill] = await s.db
+        .select({ status: requests.status, kind: requests.kind })
+        .from(requests)
+        .where(and(eq(requests.id, id), eq(requests.cluster, cluster), eq(requests.ownerWallet, wallet)))
+      if (!bill || bill.kind === 'send') throw notFound('This request is unavailable for your wallet.')
+      if (!available(s) || !['open', 'paying'].includes(bill.status)) return c.json({ registered: false })
+      const [saved] = await s.db
+        .insert(live)
+        .values({ instance, requestId: id, wallet, cluster, token })
+        .onConflictDoUpdate({
+          target: live.instance,
+          set: { token, tries: 0, nextTry: new Date() },
+          setWhere: and(eq(live.requestId, id), eq(live.cluster, cluster), eq(live.wallet, wallet)),
+        })
+        .returning({ instance: live.instance })
+      return c.json({ registered: !!saved })
+    })
+    .post('/alerts/untrack', auth, valid('json', activity), async (c) => {
+      const { wallet, instance, id, cluster } = c.req.valid('json')
+      verify(wallet, c.var.session.wallets)
+      await s.db
+        .delete(live)
+        .where(and(eq(live.instance, instance), eq(live.requestId, id), eq(live.cluster, cluster), eq(live.wallet, wallet)))
+      return c.json({ removed: true })
     })
     .get('/alerts/list', auth, valid('query', scope.extend({ event: z.uuid().optional() })), async (c) => {
       const { wallet, event } = c.req.valid('query')

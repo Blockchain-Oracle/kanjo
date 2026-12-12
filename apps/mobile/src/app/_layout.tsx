@@ -18,6 +18,14 @@ import { ThemeContext, palette } from '@/lib/theme'
 import { NotificationLinks } from '@/lib/notifications'
 import { KanjoPrivy } from '@/wallets/privy'
 
+import { useWidgetSync } from '@/widgets/sync'
+import { LiveMonitor } from '@/widgets/live'
+
+function Widgets() {
+  useWidgetSync()
+  return <LiveMonitor />
+}
+
 export default function Root() {
   const { theme } = usePrefs()
   const system = useColorScheme()
@@ -34,6 +42,7 @@ export default function Root() {
         <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
           <KanjoPrivy>
             <NotificationLinks />
+            <Widgets />
             <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.surface } }}>
               <Stack.Screen name="(tabs)" />

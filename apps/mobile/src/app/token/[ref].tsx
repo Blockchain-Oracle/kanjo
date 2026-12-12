@@ -11,6 +11,7 @@ import {
   CLUSTERS,
   usdcNetwork,
 } from '@kanjo/domain'
+import { pinMarket } from '@/widgets/snapshot'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { Linking, Pressable, View } from 'react-native'
@@ -35,7 +36,8 @@ export default function AssetDetail() {
   const shown = point?.price ?? a.price
   const time = point?.time ?? a.at
   const [full, setFull] = useState(false)
-  const sections = marketPanels(a, view, pool, full)
+  const [order, setOrder] = useState<'price' | 'liquidity'>('liquidity')
+  const sections = marketPanels(a, view, pool, full, order)
   const value = point?.price ?? a.price
   const peg =
     (a.id === 'usd-coin' || a.mint === CLUSTERS.mainnet.usdcMint) && value != null
@@ -201,10 +203,23 @@ export default function AssetDetail() {
               Set alert
             </Button>
           ) : null}
+          {a.mint || a.id || a.security ? (
+            <Button
+              kind="secondary"
+              onPress={() => {
+                pinMarket(ref)
+                router.push({ pathname: '/widget', params: { price: '1' } })
+              }}
+            >
+              Pin price to widget
+            </Button>
+          ) : null}
           {a.mint ? <StockLoan mint={a.mint} /> : null}
           <Research
             key={ref}
             sections={sections}
+            order={order}
+            setOrder={setOrder}
             locale={view.locale}
             choice={a.choice}
             select={a.select}
@@ -232,6 +247,8 @@ function Figures({ items }: { items: [string, string][] }) {
   )
 }
 function Research({
+  order,
+  setOrder,
   sections,
   locale,
   choice,
@@ -239,6 +256,8 @@ function Research({
   full,
   toggleValues,
 }: {
+  order: 'price' | 'liquidity'
+  setOrder: (order: 'price' | 'liquidity') => void
   sections: ResearchSection[]
   locale: string
   choice: string
@@ -280,6 +299,33 @@ function Research({
               </T>
             </Pressable>
           ))}
+        </View>
+      ) : null}
+      {selected.name === 'Issuers' && selected.panels.length > 2 ? (
+        <View style={{ gap: 6 }}>
+          <T role="rowTitle">Compare issuers</T>
+          <View style={{ flexDirection: 'row', borderRadius: 24, backgroundColor: p.inset, padding: 3 }}>
+            {(['liquidity', 'price'] as const).map((name) => (
+              <Pressable
+                key={name}
+                accessibilityRole="button"
+                accessibilityState={{ selected: name === order }}
+                onPress={() => setOrder(name)}
+                style={{
+                  flex: 1,
+                  minHeight: 48,
+                  borderRadius: 23,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: name === order ? p.fg : p.inset,
+                }}
+              >
+                <T role="buttonSm" style={{ color: name === order ? p.surface : p.fg }}>
+                  {name === 'liquidity' ? 'Most liquid' : 'Lowest price'}
+                </T>
+              </Pressable>
+            ))}
+          </View>
         </View>
       ) : null}
       {selected.panels.map((item, i) => (

@@ -41,7 +41,8 @@ function Detail() {
   const point = cursor == null ? null : coords[cursor]
   const time = point?.time ?? a.at
   const [full, setFull] = useState(false)
-  const sections = marketPanels(a, view, pool, full)
+  const [order, setOrder] = useState<'price' | 'liquidity'>('liquidity')
+  const sections = marketPanels(a, view, pool, full, order)
   const value = point?.price ?? a.price
   const peg =
     (a.id === 'usd-coin' || a.mint === CLUSTERS.mainnet.usdcMint) && value != null
@@ -217,6 +218,8 @@ function Detail() {
           <Research
             key={ref}
             sections={sections}
+            order={order}
+            setOrder={setOrder}
             locale={view.locale}
             choice={a.choice}
             select={a.select}
@@ -242,6 +245,8 @@ function Figures({ items }: { items: [string, string][] }) {
   )
 }
 function Research({
+  order,
+  setOrder,
   sections,
   locale,
   choice,
@@ -249,6 +254,8 @@ function Research({
   full,
   toggleValues,
 }: {
+  order: 'price' | 'liquidity'
+  setOrder: (order: 'price' | 'liquidity') => void
   sections: ResearchSection[]
   locale: string
   choice: string
@@ -272,6 +279,18 @@ function Research({
               {t.name}
             </button>
           ))}
+        </div>
+      ) : null}
+      {selected.name === 'Issuers' && selected.panels.length > 2 ? (
+        <div className="stack-sm">
+          <h2 className="row-title">Compare issuers</h2>
+          <div className="research-picks" role="group" aria-label="Sort issuers">
+            {(['liquidity', 'price'] as const).map((name) => (
+              <button type="button" key={name} aria-pressed={order === name} onClick={() => setOrder(name)}>
+                {name === 'liquidity' ? 'Most liquid' : 'Lowest price'}
+              </button>
+            ))}
+          </div>
         </div>
       ) : null}
       {selected.panels.map((item, i) => (

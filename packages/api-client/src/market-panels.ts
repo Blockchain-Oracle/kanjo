@@ -24,7 +24,13 @@ export type ResearchPanel = {
 }
 export type ResearchSection = { name: string; panels: ResearchPanel[] }
 type View = { currency: FiatCurrency; locale: string; fxRate: number | null }
-export function marketPanels(a: Instrument, view: View, pool?: string, full = false): ResearchSection[] {
+export function marketPanels(
+  a: Instrument,
+  view: View,
+  pool?: string,
+  full = false,
+  sortBy: 'price' | 'liquidity' = 'liquidity',
+): ResearchSection[] {
   const { locale, currency, fxRate } = view
   const compact = (v?: number | null) => (full ? money : compactMoney)(v == null || fxRate == null ? null : v * fxRate, currency, locale)
   const number = (v?: number | null) => count(v, locale)
@@ -53,8 +59,14 @@ export function marketPanels(a: Instrument, view: View, pool?: string, full = fa
       },
     ]
     if (!security.solana.length) compare.push({ title: 'Solana issuers', note: 'No Solana issuer is listed for this asset.' })
-    for (const t of security.solana) {
-      const data = issuers.find((item) => item.mint === t.mint)
+    const markets = security.solana.map((t) => ({ t, data: issuers.find((item) => item.mint === t.mint) }))
+    markets.sort((a, b) => {
+      const first = a.data?.[sortBy],
+        second = b.data?.[sortBy]
+      if (first == null || second == null) return Number(first == null) - Number(second == null)
+      return sortBy === 'price' ? first - second : second - first
+    })
+    for (const { t, data } of markets) {
       const premium = data?.vsAverage
       compare.push({
         title: t.issuer ?? t.name ?? 'Issuer unavailable',

@@ -751,3 +751,18 @@ export const alertDeliveries=pgTable('alert_deliveries',{
  index('push_due').on(t.state,t.nextAt),
  check('delivery_state',oneOf(t.state,['queued','sending','accepted','delivered','unavailable','uncertain','failed','cancelled']))
 ])
+
+// ActivityKit tokens belong to a single activity. Never reuse one for a different request.
+export const livePayments = pgTable('live_payments', {
+  instance: text('instance').primaryKey(),
+  token: text('token').notNull().unique(),
+  wallet: text('wallet').notNull(),
+  cluster: cluster('cluster').notNull(),
+  requestId: text('request_id').notNull(),
+  createdAt: createdAt(),
+  nextTry: at('next_try').defaultNow().notNull(),
+  tries: integer('tries').default(0).notNull(),
+}, t=>[
+  foreignKey({ name: 'live_payment_request', columns:[t.requestId,t.cluster], foreignColumns:[requests.id,requests.cluster] }),
+  index('live_payment_due').on(t.nextTry),
+])
