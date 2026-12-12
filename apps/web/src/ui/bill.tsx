@@ -1,11 +1,10 @@
+import { useTransferWallet } from '@/lib/transfer-wallet'
 import { QR } from './qr'
-import { findWallet, standardWallet } from '@/wallets/standard'
 import { useQuery } from '@tanstack/react-query'
 import { Sheet } from './sheet'
 import {
   type Bill,
   type RefundPart,
-  type SignPayment,
   useRefundReceipt,
   refundDetails,
   useRefund,
@@ -21,7 +20,6 @@ import {
 import {
   CLUSTERS,
   shortAddress,
-  WalletProblem,
   FIAT_CURRENCIES,
   lockedFiat,
   formatUnits,
@@ -38,7 +36,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { lazy, Suspense, useState } from 'react'
 import { api, queries, API_URL } from '@/lib/api'
 import { billStore } from '@/lib/bills'
-import { prefs, useActiveWallet, LOCALE, usePrefs, setPrefs } from '@/lib/prefs'
+import { useActiveWallet, LOCALE, usePrefs, setPrefs } from '@/lib/prefs'
 import { useSession, isSignedIn } from '@/lib/session'
 import { useNow, useOnline } from '@/lib/view'
 import { Logo, Flag, Icon } from './marks'
@@ -564,33 +562,6 @@ export function LiveBill({ id }: { id: string }) {
       </div>
     </Screen>
   )
-}
-
-function useTransferWallet(cluster: Bill['cluster'], payer: string) {
-  const device = useActiveWallet()
-  const checkWallet = () => {
-    const state = prefs.get()
-    if (
-      !device ||
-      device.cluster !== cluster ||
-      state.cluster !== cluster ||
-      state.active !== payer ||
-      device.address !== payer ||
-      !isSignedIn(payer)
-    )
-      throw new WalletProblem('Your wallet changed. Review the request again.')
-  }
-
-  const signTransfer: SignPayment = async (bytes) => {
-    checkWallet()
-    const wallet = device?.name ? findWallet(device.name) : null
-    const account = wallet?.accounts.find((a) => a.address === payer)
-    if (!wallet || !account) throw new WalletProblem('Reconnect the paying wallet in this browser.')
-    const signed = await standardWallet(wallet, account, cluster).signTransaction(bytes)
-    checkWallet()
-    return signed
-  }
-  return { device, checkWallet, signTransfer }
 }
 
 function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {

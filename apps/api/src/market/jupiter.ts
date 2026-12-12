@@ -259,9 +259,13 @@ export class Jupiter {
     )
   }
   paymentBuild(mint: string, amount: string, taker: string) {
+    return this.tradeBuild(mint, MAINNET_USDC, amount, taker)
+  }
+
+  tradeBuild(inputMint: string, outputMint: string, amount: string, taker: string) {
     return this.call<unknown>('quote', '/swap/v2/build', {
-      inputMint: mint,
-      outputMint: MAINNET_USDC,
+      inputMint,
+      outputMint,
       amount,
       taker,
       slippageBps: String(SLIPPAGE_BPS),

@@ -1,5 +1,15 @@
 import { useInstrument, marketPanels, type ResearchSection } from '@kanjo/api-client'
-import { chartShape, nearestPoint, periodChange, PERIOD_LABELS, PERIODS, dateTime, shortAddress, CLUSTERS } from '@kanjo/domain'
+import {
+  chartShape,
+  nearestPoint,
+  periodChange,
+  PERIOD_LABELS,
+  PERIODS,
+  dateTime,
+  shortAddress,
+  CLUSTERS,
+  usdcNetwork,
+} from '@kanjo/domain'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { Linking, Pressable, View } from 'react-native'
@@ -8,7 +18,7 @@ import Svg, { Path, Circle, Line, Defs, LinearGradient, Stop } from 'react-nativ
 import { API_URL, queries } from '@/lib/api'
 import { useEmber } from '@/lib/theme'
 import { useView } from '@/lib/view'
-import { CopyButton, TerminalCredit, Logo, PriceCredit, SkeletonRows, StatusBlock, TextButton } from '@/ui/parts'
+import { Button, CopyButton, TerminalCredit, Logo, PriceCredit, SkeletonRows, StatusBlock, TextButton } from '@/ui/parts'
 import { Screen } from '@/ui/screen'
 import { T } from '@/ui/text'
 
@@ -175,6 +185,16 @@ export default function AssetDetail() {
               {a.mintChart && a.points.length ? <TerminalCredit at={a.chartAt} locale={view.locale} /> : null}
             </>
           )}
+          {a.mint && !usdcNetwork(a.mint) && a.facts?.found ? (
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <Button style={{ flex: 1 }} href={{ pathname: '/trade', params: { mint: a.mint, side: 'buy' } }}>
+                Buy
+              </Button>
+              <Button kind="secondary" style={{ flex: 1 }} href={{ pathname: '/trade', params: { mint: a.mint, side: 'sell' } }}>
+                Sell
+              </Button>
+            </View>
+          ) : null}
           <Research
             key={ref}
             sections={sections}

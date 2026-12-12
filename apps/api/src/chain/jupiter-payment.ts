@@ -41,7 +41,7 @@ const jup = address('JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4')
 const amount = z.string().regex(/^[1-9][0-9]{0,19}$/)
 const quoteSchema = z.object({
   inputMint: z.string(),
-  outputMint: z.literal(MAINNET_USDC),
+  outputMint: z.string(),
   inAmount: amount,
   outAmount: amount,
   otherAmountThreshold: amount,
@@ -61,7 +61,7 @@ const ixSchema = z.object({
     .max(80),
   data: z.string().max(1650),
 })
-const builtSchema = z.object({
+export const builtSchema = z.object({
   swapInstruction: ixSchema,
   addressLookupTableAddresses: z.array(z.string()).max(10).nullish(),
   addressesByLookupTableAddress: z.record(z.string(), z.array(z.string())).nullish(),
@@ -71,11 +71,12 @@ const builtSchema = z.object({
 })
 const ceiling = (v: bigint, d: bigint) => (v + d - 1n) / d
 type Price = z.infer<typeof quoteSchema>
-function validated(data: unknown, mint: string, mode: Price['swapMode'], size: bigint) {
+export function validated(data: unknown, mint: string, mode: Price['swapMode'], size: bigint, output: string = MAINNET_USDC) {
   const q = quoteSchema.safeParse(data)
   if (
     !q.success ||
     q.data.inputMint !== mint ||
+    q.data.outputMint !== output ||
     q.data.swapMode !== mode ||
     BigInt(mode === 'ExactOut' ? q.data.outAmount : q.data.inAmount) !== size
   )
@@ -123,7 +124,7 @@ async function route(s: Services, h: Holding, payer: string, target: string, due
 
 // Only Jupiter's swap instruction survives the provider response. Author the
 // account setup, wrapping, transfer, close, priority and reference locally.
-function swapIx(
+export function swapIx(
   raw: z.infer<typeof ixSchema>,
   q: Price,
   payer: string,
@@ -199,7 +200,7 @@ export interface JupiterReview {
   priceAt: string | null
   expiresAt: string
 }
-function info(account: unknown, expectedOwner: string, mint: string, program: string) {
+export function info(account: unknown, expectedOwner: string, mint: string, program: string) {
   const row = account as {
     owner?: string
     data?: { parsed?: { info?: { owner: string; mint: string; state: string; tokenAmount: { amount: string } } } }

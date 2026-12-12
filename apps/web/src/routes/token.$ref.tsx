@@ -1,5 +1,15 @@
 import { useInstrument, marketPanels, type ResearchSection } from '@kanjo/api-client'
-import { chartShape, nearestPoint, periodChange, PERIOD_LABELS, PERIODS, dateTime, shortAddress, CLUSTERS } from '@kanjo/domain'
+import {
+  chartShape,
+  nearestPoint,
+  periodChange,
+  PERIOD_LABELS,
+  PERIODS,
+  dateTime,
+  shortAddress,
+  CLUSTERS,
+  usdcNetwork,
+} from '@kanjo/domain'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { z } from 'zod'
@@ -186,6 +196,16 @@ function Detail() {
             )}
             <PriceCredit at={a.at} stale={a.stale} locale={view.locale} />
             {a.mintChart && a.points.length ? <TerminalCredit at={a.chartAt} locale={view.locale} /> : null}
+            {a.mint && !usdcNetwork(a.mint) && a.facts?.found ? (
+              <div className="trade-actions">
+                <Link className="button" to="/trade" search={{ mint: a.mint, side: 'buy' }}>
+                  Buy
+                </Link>
+                <Link className="button secondary" to="/trade" search={{ mint: a.mint, side: 'sell' }}>
+                  Sell
+                </Link>
+              </div>
+            ) : null}
           </section>
           <Research
             key={ref}

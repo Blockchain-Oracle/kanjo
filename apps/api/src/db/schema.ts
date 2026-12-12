@@ -631,3 +631,32 @@ export const callCounts = pgTable(
   },
   (t) => [primaryKey({ columns: [t.day, t.provider, t.endpoint] })],
 )
+
+/** Mainnet trades have a single-use approval and their own finalized balance proof. */
+export const trades = pgTable('trades', {
+  id: uuid('id').primaryKey(),
+  cluster: cluster('cluster').notNull(),
+  wallet: text('wallet').notNull(),
+  intent: text('intent').notNull(),
+  reference: text('reference').notNull(),
+  mint: text('mint').notNull(),
+  message: text('message').notNull(),
+  messageHash: text('message_hash').notNull(),
+  lastValidBlockHeight: bigint('last_valid_height', { mode: 'bigint' }).notNull(),
+  status: text('status').$type<'quoted'|'approving'|'sent'|'confirmed'|'expired'|'failed'|'checking'>().notNull(),
+  review: jsonb('review').$type<import('../chain/trade').TradeReview>().notNull(),
+  signature: text('signature'),
+  signedTransaction: text('signed_transaction'),
+  receipt: jsonb('receipt').$type<import('../chain/trade').TradeReceipt>(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, t => [
+  unique('trade_intent').on(t.cluster, t.wallet, t.intent),
+  unique('trade_signature').on(t.cluster, t.signature),
+  unique('trade_reference').on(t.cluster, t.reference),
+  check('trade_mainnet', sql`${t.cluster} = 'mainnet'`),
+  check('trade_stage', oneOf(t.status, ['quoted','approving','sent','confirmed','expired','failed','checking'])),
+  check('trade_receipt', sql`(${t.status} = 'confirmed') = (${t.receipt} is not null)`),
+  uniqueIndex('one_wallet_trade').on(t.cluster,t.wallet).where(sql`${t.status} in ('approving','sent','checking')`),
+  index('trade_wallet_history').on(t.cluster,t.wallet,t.createdAt)
+])

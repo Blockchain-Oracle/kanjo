@@ -1,13 +1,11 @@
+import { useTransferWallet } from '@/lib/transfer-wallet'
 import { QR } from './qr'
 import { ShareRequest } from './tap'
 import * as Clipboard from 'expo-clipboard'
-import { platformWallets } from '@/wallets/platform'
-import { useEmbeddedSolanaWallet } from '@privy-io/expo'
 import { useQuery } from '@tanstack/react-query'
 import {
   type Bill,
   type RefundPart,
-  type SignPayment,
   useRefundReceipt,
   refundDetails,
   useRefund,
@@ -23,7 +21,6 @@ import {
 import {
   CLUSTERS,
   shortAddress,
-  WalletProblem,
   FIAT_CURRENCIES,
   lockedFiat,
   CURRENCY_FLAG,
@@ -46,7 +43,7 @@ import Svg, { Defs, RadialGradient, Stop, Rect } from 'react-native-svg'
 import { api, queries, API_URL } from '@/lib/api'
 import { APP_ORIGIN } from '@/lib/config'
 import { billStore } from '@/lib/bills'
-import { prefs, useActiveWallet, LOCALE, usePrefs, setPrefs } from '@/lib/prefs'
+import { useActiveWallet, LOCALE, usePrefs, setPrefs } from '@/lib/prefs'
 import { useSession, isSignedIn } from '@/lib/session'
 import { useNow, useOnline } from '@/lib/view'
 import { useEmber } from '@/lib/theme'
@@ -615,39 +612,6 @@ export function LiveBill({ id }: { id: string }) {
       </View>
     </Screen>
   )
-}
-
-function useTransferWallet(cluster: Bill['cluster'], payer: string) {
-  const device = useActiveWallet()
-  const solana = useEmbeddedSolanaWallet()
-  const checkWallet = () => {
-    const state = prefs.get()
-    if (
-      !device ||
-      device.cluster !== cluster ||
-      state.cluster !== cluster ||
-      state.active !== payer ||
-      device.address !== payer ||
-      !isSignedIn(payer)
-    )
-      throw new WalletProblem('Your wallet changed. Review the request again.')
-  }
-
-  const signTransfer: SignPayment = async (bytes) => {
-    checkWallet()
-    if (!device) throw new WalletProblem('Choose the paying wallet again.')
-    if (device.via === 'privy') {
-      const wallet = solana.status === 'connected' ? solana.wallets.find((w) => w.address === payer) : null
-      if (!wallet) throw new WalletProblem('Sign in again with the account that owns this wallet.')
-      const provider = await wallet.getProvider()
-      checkWallet()
-      return (await provider.request({ method: 'signTransaction', params: { transaction: bytes } })).signedTransaction
-    }
-    const result = await platformWallets.signTransaction(device, bytes)
-    checkWallet()
-    return result
-  }
-  return { device, checkWallet, signTransfer }
 }
 
 function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {

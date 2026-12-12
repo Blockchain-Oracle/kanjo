@@ -374,3 +374,11 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+.trade-actions {
+  display: flex;
+  gap: 12px;
+}
+.trade-actions > .button {
+  flex: 1;
+}

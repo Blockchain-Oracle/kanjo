@@ -1,3 +1,4 @@
+import { tradeRoutes } from './routes/trades'
 import { cashOutRoutes } from './routes/cash-out'
 import { fundingRoutes } from './routes/funding'
 import { counterRoutes } from './routes/counters'
@@ -47,6 +48,7 @@ export function createApp(s: Services) {
     .route('/', paymentRoutes(s))
     .route('/', reviewRoutes(s))
     .route('/', activityRoutes(s))
+    .route('/', tradeRoutes(s))
     .route('/', marketRoutes(s))
     .route('/', chainRoutes(s))
     .route('/', imageRoutes())

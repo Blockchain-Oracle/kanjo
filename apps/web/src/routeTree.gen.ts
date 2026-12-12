@@ -26,6 +26,7 @@ import { Route as RequestRouteImport } from './routes/request'
 import { Route as ScanRouteImport } from './routes/scan'
 import { Route as SendRouteImport } from './routes/send'
 import { Route as TestFundsRouteImport } from './routes/test-funds'
+import { Route as TradeRouteImport } from './routes/trade'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as YouRouteImport } from './routes/you'
 import { Route as CIdRouteImport } from './routes/c.$id'
@@ -118,6 +119,11 @@ const TestFundsRoute = TestFundsRouteImport.update({
   path: '/test-funds',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TradeRoute = TradeRouteImport.update({
+  id: '/trade',
+  path: '/trade',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WelcomeRoute = WelcomeRouteImport.update({
   id: '/welcome',
   path: '/welcome',
@@ -167,6 +173,7 @@ export interface FileRoutesByFullPath {
   '/scan': typeof ScanRoute
   '/send': typeof SendRoute
   '/test-funds': typeof TestFundsRoute
+  '/trade': typeof TradeRoute
   '/welcome': typeof WelcomeRoute
   '/you': typeof YouRoute
   '/c/$id': typeof CIdRoute
@@ -192,6 +199,7 @@ export interface FileRoutesByTo {
   '/scan': typeof ScanRoute
   '/send': typeof SendRoute
   '/test-funds': typeof TestFundsRoute
+  '/trade': typeof TradeRoute
   '/welcome': typeof WelcomeRoute
   '/you': typeof YouRoute
   '/c/$id': typeof CIdRoute
@@ -218,6 +226,7 @@ export interface FileRoutesById {
   '/scan': typeof ScanRoute
   '/send': typeof SendRoute
   '/test-funds': typeof TestFundsRoute
+  '/trade': typeof TradeRoute
   '/welcome': typeof WelcomeRoute
   '/you': typeof YouRoute
   '/c/$id': typeof CIdRoute
@@ -245,6 +254,7 @@ export interface FileRouteTypes {
     | '/scan'
     | '/send'
     | '/test-funds'
+    | '/trade'
     | '/welcome'
     | '/you'
     | '/c/$id'
@@ -270,6 +280,7 @@ export interface FileRouteTypes {
     | '/scan'
     | '/send'
     | '/test-funds'
+    | '/trade'
     | '/welcome'
     | '/you'
     | '/c/$id'
@@ -295,6 +306,7 @@ export interface FileRouteTypes {
     | '/scan'
     | '/send'
     | '/test-funds'
+    | '/trade'
     | '/welcome'
     | '/you'
     | '/c/$id'
@@ -321,6 +333,7 @@ export interface RootRouteChildren {
   ScanRoute: typeof ScanRoute
   SendRoute: typeof SendRoute
   TestFundsRoute: typeof TestFundsRoute
+  TradeRoute: typeof TradeRoute
   WelcomeRoute: typeof WelcomeRoute
   YouRoute: typeof YouRoute
   CIdRoute: typeof CIdRoute
@@ -450,6 +463,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TestFundsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/trade': {
+      id: '/trade'
+      path: '/trade'
+      fullPath: '/trade'
+      preLoaderRoute: typeof TradeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/welcome': {
       id: '/welcome'
       path: '/welcome'
@@ -513,6 +533,7 @@ const rootRouteChildren: RootRouteChildren = {
   ScanRoute: ScanRoute,
   SendRoute: SendRoute,
   TestFundsRoute: TestFundsRoute,
+  TradeRoute: TradeRoute,
   WelcomeRoute: WelcomeRoute,
   YouRoute: YouRoute,
   CIdRoute: CIdRoute,
