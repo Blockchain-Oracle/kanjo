@@ -9,6 +9,7 @@ import type { ClusterId, SignInInput, SignInOutput } from '@kanjo/domain'
 import { api } from '@/lib/api'
 import { removeWallet, prefs } from '@/lib/prefs'
 import { isSignedIn, session } from '@/lib/session'
+import { whenVisible } from '@/lib/visible'
 
 import { disconnectStandard } from './standard'
 
@@ -23,6 +24,8 @@ export async function issueSignIn(cluster: ClusterId): Promise<IssuedSignIn> {
 
 /** Sends the signed output; starts a session, or adds the wallet to this browser's session. */
 export async function completeSignIn(issued: IssuedSignIn, output: SignInOutput) {
+  // A phone wallet answers while it is still in front of the browser; wait for the page to be back.
+  await whenVisible()
   const body = { json: { nonce: issued.input.nonce, output } }
   if (issued.purpose === 'link' && session.get()) {
     try {

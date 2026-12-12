@@ -28,6 +28,7 @@ import { createSignInMessageText } from '@solana/wallet-standard-util'
 import * as SecureStore from 'expo-secure-store'
 
 import { IDENTITY } from '@/lib/config'
+import { whenForeground } from '@/lib/foreground'
 import { addWallet } from '@/lib/prefs'
 
 import { completeSignIn, issueSignIn } from './auth'
@@ -94,6 +95,8 @@ async function finish(
   via: 'mwa' | 'seeker-connect',
   name: string | null,
 ): Promise<Connected> {
+  // The wallet is still in front when its session ends, and Android blocks a background app's network.
+  await whenForeground()
   let signedIn = false
   if (output) {
     await completeSignIn(issued, output)
