@@ -278,6 +278,9 @@ export default function Scanner() {
                     {s.switchLabel}
                   </Button>
                 )}
+                {s.counter && (
+                  <Button onPress={() => router.replace({ pathname: '/c/[id]', params: { id: s.counter! } })}>Open counter</Button>
+                )}
                 {bill && (
                   <Button
                     onPress={() => {

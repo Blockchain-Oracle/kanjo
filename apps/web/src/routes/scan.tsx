@@ -263,6 +263,11 @@ function Scan() {
                     {s.switchLabel}
                   </button>
                 )}
+                {s.counter && (
+                  <button className="button" onClick={() => void navigate({ to: '/c/$id', params: { id: s.counter! }, replace: true })}>
+                    Open counter
+                  </button>
+                )}
                 {bill && (
                   <button
                     className="button"

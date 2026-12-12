@@ -74,3 +74,27 @@ export function solanaPayLink(origin: string, id: string) {
     return null
   }
 }
+
+/** A self-contained print job. Never load the merchant’s text, a QR or fonts from a remote source. */
+export function counterSheet(url: string, name: string, instruction: string, destination: string) {
+  const escape = (value: string) =>
+    value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
+  const { size, path } = qrPath(url)
+  return (
+    '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kanjo</title><style>body{font:20px system-ui,sans-serif;text-align:center;color:#171613}article{margin:12mm auto 0;padding:10mm;max-width:118mm;border-radius:20px;border:1px solid #ddd;border-top:6px solid #ff5000;break-inside:avoid;overflow-wrap:anywhere}h1{font-size:30px}svg{width:96mm;max-width:100%;display:block;margin:auto}small{display:block;margin:6mm auto;font:14px monospace}</style></head><body><article><b>Kanjo</b><h1>' +
+    escape(name) +
+    '</h1><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' +
+    size +
+    ' ' +
+    size +
+    '"><path d="' +
+    path +
+    '"/></svg><p>' +
+    escape(instruction) +
+    '</p><small>' +
+    escape(destination) +
+    '</small><small>' +
+    escape(url) +
+    '</small></article></body></html>'
+  )
+}

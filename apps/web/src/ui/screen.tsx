@@ -63,7 +63,7 @@ export function Screen({
   /** The screen places the desktop dock itself, with `DockSlot`; otherwise it follows the content. */
   slotted?: boolean
   /** Where back goes when there is no in-app history (a page opened directly). */
-  back?: LinkProps['to']
+  back?: LinkProps['to'] | (() => void)
   onWallets?: () => void
   children: ReactNode
 }) {
@@ -146,7 +146,7 @@ export function Screen({
   )
 }
 
-function BackButton({ fallback }: { fallback: LinkProps['to'] }) {
+function BackButton({ fallback }: { fallback: LinkProps['to'] | (() => void) }) {
   const router = useRouter()
   const canGoBack = useCanGoBack()
   const navigate = useNavigate()
@@ -155,7 +155,7 @@ function BackButton({ fallback }: { fallback: LinkProps['to'] }) {
       type="button"
       className="icon-button"
       aria-label="Back"
-      onClick={() => (canGoBack ? router.history.back() : void navigate({ to: fallback }))}
+      onClick={() => (typeof fallback === 'function' ? fallback() : canGoBack ? router.history.back() : void navigate({ to: fallback }))}
     >
       <Icon name="arrow-left" size="lg" />
     </button>

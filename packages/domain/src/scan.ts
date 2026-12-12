@@ -14,6 +14,7 @@ import { fromBase58 } from './wallet'
 export type Scanned =
   /** One of our requests: open its pay review. */
   | { kind: 'request'; id: string }
+  | { kind: 'counter'; id: string }
   /** A Solana Pay transfer request from anyone. */
   | {
       kind: 'transfer'
@@ -55,7 +56,7 @@ export function resolveScan(text: string, appOrigins: readonly string[]): Scanne
   if (/^solana:/i.test(input)) return solanaPay(input.slice('solana:'.length), appOrigins)
   if (/^https?:\/\//i.test(input)) return ourRequest(input, appOrigins) ?? { kind: 'unsupported' }
   // A link pasted without its scheme ("app.kanjo.xyz/r/…").
-  if (/^[a-z0-9.-]+\.[a-z]{2,}\/r\//i.test(input)) return ourRequest(`https://${input}`, appOrigins) ?? { kind: 'unsupported' }
+  if (/^[a-z0-9.-]+\.[a-z]{2,}\/(?:r|c)\//i.test(input)) return ourRequest(`https://${input}`, appOrigins) ?? { kind: 'unsupported' }
   if (isBase58Address(input)) return { kind: 'key', address: input }
   return { kind: 'unsupported' }
 }
@@ -107,6 +108,8 @@ function ourRequest(link: string, appOrigins: readonly string[]): Scanned | null
     return null
   }
   if (url.username || url.password || !appOrigins.some((origin) => sameOrigin(origin, url))) return null
+  const counter = url.pathname.match(/^\/c\/([^/]+)\/?$/)?.[1]
+  if (counter && PublicIdSchema.safeParse(counter).success) return { kind: 'counter', id: counter }
   const match = url.pathname.match(/^\/r\/([^/]+)\/?$/) ?? url.pathname.match(/^\/v1\/requests\/([^/]+)\/solana-pay\/?$/)
   const id = match?.[1]
   return id && PublicIdSchema.safeParse(id).success ? { kind: 'request', id } : null

@@ -14,7 +14,7 @@ import {
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { fromDrizzle } from 'pg-boss'
 import type { Services } from '../services'
-import { attempts, requests, signatures } from '../db/schema'
+import { attempts, requests, signatures, charges, counters } from '../db/schema'
 import { ApiError, badRequest, notFound } from '../lib/errors'
 import { referenceSigner, publicBill } from '../routes/requests'
 import { quoteDirect, reserve, sponsorTransaction } from './cover'
@@ -29,6 +29,16 @@ export async function lockBill(tx: Tx, id: string) {
   const [row] = await tx.select().from(requests).where(eq(requests.id, id)).for('update')
   if (!row) throw notFound('This request could not be found.')
   return row
+}
+export async function checkCounter(tx: Tx, bill: Bill) {
+  if (bill.kind !== 'charge') return
+  const [tag] = await tx
+    .select({ paused: counters.paused })
+    .from(charges)
+    .innerJoin(counters, eq(counters.id, charges.counterId))
+    .where(eq(charges.requestId, bill.id))
+    .for('share', { of: counters })
+  if (tag?.paused) throw new ApiError(409, 'paused', 'This counter is paused. Ask the seller before paying.')
 }
 export async function changeBill(
   s: Services,
@@ -79,6 +89,7 @@ export type Approval = { sponsor?: string | null; feeLamports: string; rentLampo
 export async function prepare(s: Services, id: string, payer: string, cluster: ClusterId, approval: Approval | 'solana-pay') {
   return s.db.transaction(async (tx) => {
     const bill = await lockBill(tx, id)
+    await checkCounter(tx, bill)
     if (bill.cluster !== cluster || !['open', 'paying'].includes(bill.status) || bill.expiresAt.getTime() <= Date.now())
       throw conflict('Check the network and request status before paying.')
     if (approval !== 'solana-pay' && approval.usdcBase !== String(bill.usdcBase)) throw conflict('Review the requested amount again.')

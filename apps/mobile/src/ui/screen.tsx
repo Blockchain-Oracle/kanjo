@@ -76,7 +76,8 @@ export function GlowLayer({ glow }: { glow: Glow }) {
 
 export const useGutter = () => (useWindowDimensions().width <= 374 ? 16 : 20)
 
-function back(fallback: Href) {
+function back(fallback: Href | (() => void)) {
+  if (typeof fallback === 'function') return fallback()
   if (router.canGoBack()) router.back()
   else router.replace(fallback)
 }
@@ -107,7 +108,7 @@ export function Screen({
   /** Replaces the root title in the bar (Home's wallet chip). */
   lead?: ReactNode
   actions?: ReactNode
-  back?: Href
+  back?: Href | (() => void)
   /** The parent's title, for the iOS back label. */
   parent?: string
   /** A close (×) instead of back. */

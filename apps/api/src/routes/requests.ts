@@ -18,7 +18,7 @@ import { createKeyPairSignerFromPrivateKeyBytes } from '@solana/kit'
 import { and, desc, eq, inArray, lte } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { attempts, receipts, requests } from '../db/schema'
+import { attempts, charges, receipts, requests } from '../db/schema'
 import { ApiError, badRequest, notFound } from '../lib/errors'
 import { MissLimiter, clientIp } from '../lib/limits'
 import { valid } from '../lib/validate'
@@ -104,6 +104,64 @@ export async function expireRequests(s: Services) {
   })
 }
 
+// Price before the write lock. Recheck the rate in the transaction that owns
+// the ticket number. Issuing and publishing either both commit or both roll back.
+export async function priceRequest(s: Services, cluster: ClusterId, fiatCurrency: z.infer<typeof FiatCurrencySchema>, fiatMinor: string) {
+  const unavailable = () => new ApiError(503, 'rate-unavailable', 'A fresh USDC rate is unavailable. Try again shortly.')
+  const rates = await s.market.rates().catch(() => {
+    throw unavailable()
+  })
+  const rate = rates.value.usdc[fiatCurrency]
+  const at = rates.value.usdcUpdatedAt
+  if (!rate || !at || rates.stale || rateProblem({ value: rate, sourceAt: at })) throw unavailable()
+  const minor = BigInt(fiatMinor)
+  const due = fiatMinorToUsdcBase(minor, fiatCurrency, rate)
+  if (due > 18446744073709551615n) throw badRequest('This amount is too large for a USDC payment.')
+  const id = randomBytes(18).toString('base64url')
+  const reference = (await referenceSigner(s, cluster, id)).address
+
+  return async (
+    tx: Tx,
+    {
+      kind,
+      recipient,
+      label,
+      idempotencyKey,
+      payloadHash,
+    }: { kind: 'request' | 'charge'; recipient: string; label?: string; idempotencyKey: string; payloadHash: string },
+  ) => {
+    const now = new Date()
+    if (rateProblem({ value: rate, sourceAt: at }, now.getTime())) throw unavailable()
+    const [created] = await tx
+      .insert(requests)
+      .values({
+        id,
+        kind,
+        cluster,
+        reference,
+        recipient,
+        ownerWallet: recipient,
+        label: label || null,
+        fiatCurrency,
+        fiatMinor: minor,
+        usdcBase: due,
+        rate,
+        rateSource: 'CoinGecko',
+        rateSourceAt: new Date(at),
+        createdAt: now,
+        updatedAt: now,
+        expiresAt: new Date(now.getTime() + RATE_LOCK_MS),
+        idempotencyKey,
+        payloadHash,
+      })
+      .onConflictDoNothing({ target: [requests.ownerWallet, requests.cluster, requests.idempotencyKey] })
+      .returning()
+
+    if (created) await publish(s, tx, created)
+    return created
+  }
+}
+
 export function requestRoutes(s: Services) {
   const reads = new MissLimiter(180, 12000)
   const writes = new MissLimiter(30, 1200)
@@ -148,47 +206,11 @@ export function requestRoutes(s: Services) {
       }
       const [prior] = await s.db.select().from(requests).where(unique)
       if (prior) return c.json(reuse(prior))
-      const unavailable = () => new ApiError(503, 'rate-unavailable', 'A fresh USDC rate is unavailable. Try again shortly.')
-      const rates = await s.market.rates().catch(() => {
-        throw unavailable()
-      })
-      const rate = rates.value.usdc[fiatCurrency]
-      const at = rates.value.usdcUpdatedAt
-      if (!rate || !at || rates.stale || rateProblem({ value: rate, sourceAt: at })) throw unavailable()
-      const minor = BigInt(fiatMinor)
-      const due = fiatMinorToUsdcBase(minor, fiatCurrency, rate)
-      if (due > 18446744073709551615n) throw badRequest('This amount is too large for a USDC payment.')
-      const id = randomBytes(18).toString('base64url')
-      const reference = (await referenceSigner(s, cluster, id)).address
+      const issue = await priceRequest(s, cluster, fiatCurrency, fiatMinor)
       const result = await s.db.transaction(async (tx) => {
-        const now = new Date()
-        if (rateProblem({ value: rate, sourceAt: at }, now.getTime())) throw unavailable()
-        const [created] = await tx
-          .insert(requests)
-          .values({
-            id,
-            kind,
-            cluster,
-            reference,
-            recipient,
-            ownerWallet: recipient,
-            label: input.label || null,
-            fiatCurrency,
-            fiatMinor: minor,
-            usdcBase: due,
-            rate,
-            rateSource: 'CoinGecko',
-            rateSourceAt: new Date(at),
-            createdAt: now,
-            updatedAt: now,
-            expiresAt: new Date(now.getTime() + RATE_LOCK_MS),
-            idempotencyKey,
-            payloadHash,
-          })
-          .onConflictDoNothing({ target: [requests.ownerWallet, requests.cluster, requests.idempotencyKey] })
-          .returning()
+        const created = await issue(tx, { kind, recipient, label: input.label, idempotencyKey, payloadHash })
+        if (created && kind === 'charge') await tx.insert(charges).values({ cluster, requestId: created.id })
         if (!created) return reuse((await tx.select().from(requests).where(unique))[0])
-        await publish(s, tx, created)
         return publicBill(created)
       })
       return c.json(result)

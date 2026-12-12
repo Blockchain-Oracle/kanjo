@@ -289,6 +289,11 @@ export function BillEntry({ kind }: { kind: BillKind }) {
             Recent {kind}s
           </Button>
         ) : null}
+        {charge && (
+          <Button kind="tonal" href="/counters">
+            Counters and open charges
+          </Button>
+        )}
         {b.previous ? <TextButton onPress={() => open(b.previous!)}>View last {kind}</TextButton> : null}
       </View>
       <Sheet open={show} title="Request currency" onClose={() => setShow(false)}>

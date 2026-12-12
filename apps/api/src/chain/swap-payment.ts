@@ -5,7 +5,7 @@ import { and, eq, lte } from 'drizzle-orm'
 import { attempts, paymentQuotes, requests } from '../db/schema'
 import { ApiError, notFound } from '../lib/errors'
 import type { Services } from '../services'
-import { checkSigningWindow, changeBill, hash, live, lockBill, partial, queue } from './payment'
+import { checkCounter, checkSigningWindow, changeBill, hash, live, lockBill, partial, queue } from './payment'
 import { buildDevnetSwap, simulateRoute } from './raydium'
 import { SOL_MINT, TOKEN_PROGRAM } from './service'
 const stale = () => new ApiError(409, 'quote-expired', 'This swap quote changed or expired. Check a new quote before approving.')
@@ -43,6 +43,7 @@ export async function approveSwap(
 ) {
   return s.db.transaction(async (tx) => {
     const bill = await lockBill(tx, id)
+    await checkCounter(tx, bill)
     if (bill.cluster !== cluster || bill.recipient === payer || bill.expiresAt.getTime() <= Date.now()) throw stale()
     const [active] = await tx.select().from(attempts).where(live(id))
     if (active && (active.status !== 'open' || active.payer !== payer || active.swap?.quoteId !== quoteId || bill.status !== 'paying'))

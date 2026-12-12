@@ -217,6 +217,11 @@ export function BillEntry({ kind }: { kind: BillKind }) {
             Recent {kind}s
           </button>
         ) : null}
+        {charge && (
+          <Link className="button tonal" to="/counters">
+            Counters and open charges
+          </Link>
+        )}
         {b.previous ? (
           <Link className="text-button" to="/r/$id" params={{ id: b.previous }}>
             View last {kind}

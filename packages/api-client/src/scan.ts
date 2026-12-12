@@ -6,15 +6,17 @@ import type { ApiClient } from './index'
 import { sayProblem } from './problems'
 
 const titleFor = (code: Scanned | null) =>
-  code?.kind === 'request'
-    ? 'Payment request'
-    : code?.kind === 'key'
-      ? 'Solana address'
-      : code?.kind === 'transfer'
-        ? 'Solana Pay transfer'
-        : code?.kind === 'transaction-request'
-          ? 'External payment request'
-          : 'Unrecognized code'
+  code?.kind === 'counter'
+    ? 'Shop counter'
+    : code?.kind === 'request'
+      ? 'Payment request'
+      : code?.kind === 'key'
+        ? 'Solana address'
+        : code?.kind === 'transfer'
+          ? 'Solana Pay transfer'
+          : code?.kind === 'transaction-request'
+            ? 'External payment request'
+            : 'Unrecognized code'
 
 export function useScanner(api: ApiClient, cluster: ClusterId, locale: string, origins: readonly string[]) {
   const [input, setInput] = useState('')
@@ -58,25 +60,33 @@ export function useScanner(api: ApiClient, cluster: ClusterId, locale: string, o
         : titleFor(code)
   const network = CLUSTERS[cluster].label
   const wrongNetwork = !!bill && cluster !== bill.cluster
-  const caption = switchTo
-    ? 'This is the USDC mint on ' + CLUSTERS[switchTo].label + '. You’re on ' + network + '. Check the network before continuing.'
-    : code?.kind === 'unsupported'
-      ? 'Use a Kanjo request, a Solana Pay link, a wallet address or a token mint.'
-      : code?.kind === 'transaction-request'
-        ? 'Check this external address with the sender. Kanjo hasn’t opened the site or requested a signature.'
-        : info
-          ? info.kind === 'mint'
-            ? 'This address identifies a token on ' + network + '.'
-            : info.kind === 'wallet'
-              ? info.exists
-                ? 'Wallet on Solana ' + network + '.'
-                : 'No account exists at this address on ' + network + '. Check the address and network with the recipient.'
-              : 'This is a ' +
-                (info.kind === 'token-account' ? 'token account' : info.kind === 'program' ? 'program' : 'different account type') +
-                ', not a wallet address.'
-          : bill
-            ? 'To ' + bill.recipient + ' · ' + CLUSTERS[bill.cluster].label + ' · ' + lockedFiat(bill.fiatMinor, bill.fiatCurrency, locale)
-            : ''
+  const caption =
+    code?.kind === 'counter'
+      ? 'Open the counter to check the shop, amount and network before paying.'
+      : switchTo
+        ? 'This is the USDC mint on ' + CLUSTERS[switchTo].label + '. You’re on ' + network + '. Check the network before continuing.'
+        : code?.kind === 'unsupported'
+          ? 'Use a Kanjo request, a Solana Pay link, a wallet address or a token mint.'
+          : code?.kind === 'transaction-request'
+            ? 'Check this external address with the sender. Kanjo hasn’t opened the site or requested a signature.'
+            : info
+              ? info.kind === 'mint'
+                ? 'This address identifies a token on ' + network + '.'
+                : info.kind === 'wallet'
+                  ? info.exists
+                    ? 'Wallet on Solana ' + network + '.'
+                    : 'No account exists at this address on ' + network + '. Check the address and network with the recipient.'
+                  : 'This is a ' +
+                    (info.kind === 'token-account' ? 'token account' : info.kind === 'program' ? 'program' : 'different account type') +
+                    ', not a wallet address.'
+              : bill
+                ? 'To ' +
+                  bill.recipient +
+                  ' · ' +
+                  CLUSTERS[bill.cluster].label +
+                  ' · ' +
+                  lockedFiat(bill.fiatMinor, bill.fiatCurrency, locale)
+                : ''
   const action = bill
     ? wrongNetwork
       ? 'Switch to ' + CLUSTERS[bill.cluster].label + ' and review'
@@ -118,6 +128,7 @@ export function useScanner(api: ApiClient, cluster: ClusterId, locale: string, o
     input,
     setInput,
     code,
+    counter: code?.kind === 'counter' ? code.id : null,
     bill,
     amount,
     caption,

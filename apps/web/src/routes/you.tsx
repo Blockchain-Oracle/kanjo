@@ -138,7 +138,7 @@ function You() {
         </Group>
 
         <Group title="Getting paid">
-          <Row glyph="tag" title="Counter tags" sub="None yet" link={{ to: '/counters' }} />
+          <Row glyph="tag" title="Counters" sub="Reusable QR codes and charge history" link={{ to: '/counters' }} />
         </Group>
 
         <Group title="Data">
