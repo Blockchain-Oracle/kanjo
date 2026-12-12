@@ -67,3 +67,4 @@ export {
   type PendingShopAction,
 } from './counters'
 export { useSend } from './send'
+export { useFunding } from './funding'

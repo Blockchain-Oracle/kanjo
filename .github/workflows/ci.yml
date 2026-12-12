@@ -24,7 +24,7 @@ jobs:
         run: npm run typecheck
       - name: Lint (template lint setups)
         run: npm run lint
-      - name: Core tests (fiat to USDC rounding, Token-2022 multiplier)
+      - name: Core tests (fiat to USDC rounding, Token-2022 multiplier, funding signatures)
         run: npm test
       - name: Design tokens match DESIGN.md (web CSS, Uniwind theme, typed values)
         run: npm run check -w @kanjo/tokens

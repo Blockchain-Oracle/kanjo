@@ -1,3 +1,4 @@
+import { fundingRoutes } from './routes/funding'
 import { counterRoutes } from './routes/counters'
 import { reviewRoutes } from './routes/review'
 import { activityRoutes } from './routes/activity'
@@ -38,6 +39,7 @@ export function createApp(s: Services) {
   })
 
   const v1 = new Hono()
+    .route('/', fundingRoutes(s))
     .route('/', requestRoutes(s))
     .route('/', counterRoutes(s))
     .route('/', paymentRoutes(s))

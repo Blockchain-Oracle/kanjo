@@ -690,6 +690,10 @@
   }
 }
 @media (min-width: 1200px) {
+  [data-platform='web'] body[data-layout='narrow'] .content > .dock-inline {
+    max-width: 640px;
+    margin-inline: auto;
+  }
   [data-platform='web'] body[data-layout='narrow'] .content > .desk-narrow {
     margin-inline: auto;
   }

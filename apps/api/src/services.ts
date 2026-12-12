@@ -1,3 +1,4 @@
+import { Funding } from './funding/providers'
 /**
  * Builds every server part once and wires them together. Routes receive this container; nothing
  * reaches for a global.
@@ -29,7 +30,10 @@ export function createServices(config: Config, db: Db) {
   const cache = new SnapshotCache(db, () => budget.stretch)
   const hot = new HotSet(() => budget.stretch)
   const cg = new CoinGecko(config.COINGECKO_PRO_API_KEY, usage, budget)
-  const rpcs = Object.fromEntries(CLUSTER_IDS.map((cluster) => [cluster, createRpc(cluster, config.HELIUS_API_KEY, usage)])) as Record<ClusterId, SolanaRpc>
+  const rpcs = Object.fromEntries(CLUSTER_IDS.map((cluster) => [cluster, createRpc(cluster, config.HELIUS_API_KEY, usage)])) as Record<
+    ClusterId,
+    SolanaRpc
+  >
   const chain = new Chain(rpcs, cache)
   const market = new Market(cg, cache, hot, chain)
   const jupiter = new Jupiter(config.JUPITER_API_KEY, usage, db)
@@ -54,6 +58,7 @@ export function createServices(config: Config, db: Db) {
 
   return {
     config,
+    funding: new Funding(config),
     db,
     usage,
     budget,

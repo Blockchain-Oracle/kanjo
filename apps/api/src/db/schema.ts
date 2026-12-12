@@ -491,6 +491,9 @@ export const cardOrders = pgTable(
     wallet: text('wallet').notNull(),
     provider: text('provider').notNull(),
     providerOrderId: text('provider_order_id'),
+    intentKey: text('intent_key'),
+    deliverySignature: text('delivery_signature'),
+    nextCheckAt: at('next_check_at'),
     /** Set when the card pays a request (pay by card at a counter). */
     requestId: text('request_id'),
     status: text('status').notNull(),
@@ -504,6 +507,9 @@ export const cardOrders = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
+    unique('card_orders_intent').on(t.cluster, t.wallet, t.intentKey),
+    unique('card_orders_delivery').on(t.cluster, t.deliverySignature),
+    index('card_orders_check').on(t.nextCheckAt),
     unique('card_orders_provider_order').on(t.provider, t.providerOrderId),
     foreignKey({ name: 'card_orders_request', columns: [t.requestId, t.cluster], foreignColumns: [requests.id, requests.cluster] }),
     index('card_orders_wallet').on(t.wallet, t.createdAt),

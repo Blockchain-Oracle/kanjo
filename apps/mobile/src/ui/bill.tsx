@@ -753,6 +753,10 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
               {expanded ? 'Show fewer assets' : 'All assets (' + options.length + ')'}
             </Button>
           )}
+          <Button kind="secondary" disabled={busy} href={{ pathname: '/card', params: { request: id } }}>
+            Add money by card
+          </Button>
+          <T role="rowSub">Fund this wallet first, then return to approve payment.</T>
           {quote.pricesAt && <PriceCredit at={quote.pricesAt} locale={LOCALE} />}
         </>
       )}

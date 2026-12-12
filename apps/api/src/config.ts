@@ -22,6 +22,14 @@ const Env = z.object({
     .string()
     .regex(/^[0-9]{1,18}$/)
     .optional(),
+  MOONPAY_TEST_PUBLISHABLE_KEY: z.string().startsWith('pk_test_').optional(),
+  MOONPAY_TEST_SECRET_KEY: z.string().startsWith('sk_test_').optional(),
+  MOONPAY_WEBHOOK_SECRET: z.string().min(10).optional(),
+  CDP_API_KEY_ID: z.string().min(8).optional(),
+  CDP_API_KEY_SECRET: z.string().min(32).optional(),
+  CDP_WEBHOOK_SECRET: z.string().min(10).optional(),
+  CARD_RETURN_ENABLED: z.enum(['1', '0']).default('0'),
+  CARD_PROXY_IP: z.string().optional(),
   PORT: z.coerce.number().int().positive().default(8787),
   DATABASE_URL: z.string().url(),
   /** Public origin of the web app, the one host for share links and the SIWS domain. */
