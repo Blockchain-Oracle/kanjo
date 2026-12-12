@@ -1,0 +1,24 @@
+---
+title: Market data and precision
+description: See where CoinGecko affects a payment, how an asset is valued and what a time stamp means.
+---
+
+## Calculate a request
+
+The server requests the full precision USDC rate in the selected currency. Fiat inputs use integer minor units and USDC uses six decimals. Divide the requested fiat amount by the rate, then round up once at the USDC base unit.
+
+The [shop checkout](/demo) used **USD 0.01** and a rate of **0.9998728274032971 USD per USDC**. The result rounded up to **10,002** base units. The recorded source time was 12:39:45 UTC on 12 December 2026. The resulting 0.010002 USDC stayed fixed for the buyer, even as the SOL quote changed.
+
+[Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral) · [Simple price API](https://docs.coingecko.com/reference/simple-price)
+
+## Follow a market
+
+Kanjo uses CoinGecko for prices, asset history, discovery, issuer comparisons and treasury context. On-chain pool data supports liquidity, trades and holder checks. The API caches results and shares active market updates. Check both the source timestamp and the market before comparing two values.
+
+## Read a portfolio
+
+The wallet balance comes from the selected Solana network. Some Token-2022 mints use a multiplier for the amount shown. Kanjo applies the current scale to base units and checks it against the RPC reading. For interest-bearing mints it uses the RPC display amount.
+
+Partial price coverage can leave assets out of the valued total. A saved widget snapshot can be older than the open app. Open the wallet to inspect missing prices and the update time.
+
+[Explore markets](/docs/markets) · [GeckoTerminal](https://www.geckoterminal.com/?utm_source=kanjo&utm_medium=referral)

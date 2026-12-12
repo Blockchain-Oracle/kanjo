@@ -1,20 +1,16 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
 import { Provider } from '@/components/provider';
+import { siteUrl } from '@/lib/shared';
 import './global.css';
 
-const inter = Inter({
-  subsets: ['latin'],
-});
-
 export const metadata: Metadata = {
-  title: { default: 'Kanjo', template: '%s · Kanjo' },
-  description: 'Ask in your currency. Get paid in USDC on Solana.',
+  metadataBase: new URL(siteUrl),
+  title: { default: 'Kanjo · Solana wallet', template: '%s · Kanjo' },
+  description: 'Use Kanjo on Solana to request USDC, pay a shop, follow a portfolio and compare tokens and tokenized stocks.',
 };
-
-export default function Layout({ children }: LayoutProps<'/'>) {
+export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en" className={inter.className} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <body className="flex flex-col min-h-screen">
         <Provider>{children}</Provider>
       </body>

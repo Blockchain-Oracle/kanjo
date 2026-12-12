@@ -1,0 +1,28 @@
+---
+title: How Kanjo works
+description: Trace a request from a local currency through wallet approval to the recipient’s finalized USDC credit.
+---
+
+<Diagram name="system" />
+
+## Clients and services
+
+Android and iOS use Expo and React Native. The web client uses React and Vite. The clients share domain rules, money calculations and typed API operations. Each platform connects to wallets using its own supported methods.
+
+The API gets market prices and transaction costs, prepares signable messages and persists attempts in PostgreSQL. Workers reconcile transactions, update orders, evaluate alert rules and queue notifications. Client and server select the same network for the entire payment.
+
+## One recorded payment
+
+<Diagram name="payment" />
+
+On 12 December 2026, a buyer paid a Devnet shop charge in SOL. A Raydium swap spent **453,098 lamports**. A separate network fee used 10,400 lamports, with two account deposits of 754,475 lamports each. The receiving wallet gained **10,002 base units of USDC**.
+
+[See the receipt and Devnet transaction](/demo) · [Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral)
+
+## Settlement and recovery
+
+One request can have one unresolved payment attempt. The API checks the signed transaction against the approved message and reconciles the signature with Solana. The verifier checks the network, request reference, mint, receiving account and actual credit. A newly created token account starts with a zero balance for this calculation.
+
+A repeated callback for the same signature is different from a second transfer. The latter needs review. If the network response is lost after signing, reopen the original attempt. The receipt must match the settled payment.
+
+[Run locally](/docs/build/local) · [Market data and precision](/docs/build/data) · [Activity and refunds](/docs/payments/activity)

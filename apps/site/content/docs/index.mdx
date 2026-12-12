@@ -1,13 +1,31 @@
 ---
-title: Hello World
-description: Your first document
+title: Using Kanjo
+description: Request money in your currency, settle in USDC on Solana and follow your holdings from one wallet.
 ---
 
-Welcome to the docs! You can start writing documents in `/content/docs`.
+<Capture screen="wallet" caption="Home before wallet setup, with Devnet selected" />
 
-## What is Next?
+## Try a shop payment
 
-<Cards>
-  <Card title="Learn more about Next.js" href="https://nextjs.org/docs" />
-  <Card title="Learn more about Fumadocs" href="https://fumadocs.dev" />
-</Cards>
+A shop asked for USD 0.01. The buyer approved a swap on Android. Kanjo checked the finalized credit of **0.010002 USDC** before giving both wallets a receipt. [Follow this Devnet payment](/demo) or use the [local build](/docs/build/local) with [two test wallets](/docs/setup) to run your own.
+
+## Choose a starting point
+
+| I want to | Open |
+|---|---|
+| Try Kanjo without signing in | [Installation and access](/docs/install) |
+| Request money or pay an existing bill | [Requests and payments](/docs/payments) |
+| Accept sales and manage tickets | [Shop counters and tap](/docs/payments/shop) |
+| Send USDC, add money or check a payout | [Moving funds](/docs/payments/funding) |
+| Check a transfer or export receipts | [Activity and refunds](/docs/payments/activity) |
+| Compare pools, tokens or issuers | [Explore](/docs/markets) |
+| Build a basket or review a loan | [Stocks](/docs/markets/stocks) |
+| Track a balance or price | [Alerts and widgets](/docs/markets/alerts) |
+
+## What runs where
+
+Kanjo connects Android, iOS and web clients to a common API. CoinGecko prices the request. The wallet approves the exact transaction. A separate Solana check establishes what reached the recipient.
+
+<Diagram name="system" />
+
+The screens in this guide come from the development build on 12 December 2026. See [availability](/docs/install) before starting a device or payment check.

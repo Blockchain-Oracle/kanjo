@@ -1,0 +1,23 @@
+flowchart LR
+  Phone["Android · iOS<br/>Mobile and desktop web"]
+  Wallet["Seeker Connect · MWA<br/>Wallet links · Wallet Standard<br/>Privy"]
+  Server["Kanjo API"]
+  DB[("PostgreSQL")]
+  Worker["Background workers"]
+  Data["CoinGecko<br/>GeckoTerminal"]
+  Swap["Jupiter · Jupiter Lend<br/>Raydium on Devnet"]
+  Chain["Solana RPC · Helius<br/>Mainnet or Devnet"]
+  Cover["Kora"]
+  Ramp["MoonPay · Coinbase"]
+  Push["Expo · APNs"]
+  Phone <-->|Approval| Wallet
+  Phone <-->|Bills and receipts| Server
+  Server <-->|Quotes and markets| Data
+  Server <-->|Swap and loan routes| Swap
+  Server <-->|Eligible fees| Cover
+  Server <-->|Funding sessions| Ramp
+  Server <-->|Balances and credits| Chain
+  Server <-->|Attempts and events| DB
+  DB <-->|Checks and alerts| Worker
+  Worker -->|Finality| Chain
+  Worker -->|Notifications| Push

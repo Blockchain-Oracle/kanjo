@@ -11,6 +11,7 @@ COPY apps/site/package.json apps/site/
 COPY packages/domain/package.json packages/domain/
 COPY packages/solana/package.json packages/solana/
 COPY packages/api-client/package.json packages/api-client/
+COPY packages/tokens/package.json packages/tokens/
 RUN npm ci --workspace @kanjo/site --ignore-scripts
 COPY apps/site apps/site
 RUN npm run build --workspace @kanjo/site

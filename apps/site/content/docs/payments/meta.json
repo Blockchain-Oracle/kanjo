@@ -1,0 +1,10 @@
+{
+  "title": "Payments",
+  "pages": [
+    "index",
+    "shop",
+    "funding",
+    "activity"
+  ],
+  "defaultOpen": true
+}

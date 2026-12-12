@@ -1,0 +1,9 @@
+{
+  "title": "Markets",
+  "pages": [
+    "index",
+    "stocks",
+    "alerts"
+  ],
+  "defaultOpen": true
+}

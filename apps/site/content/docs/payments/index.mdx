@@ -1,0 +1,31 @@
+---
+title: Request and pay
+description: Make a USDC bill, review the cost in the paying wallet and check the same receipt on both sides.
+---
+
+<Capture screen="request" caption="Drafting a request before choosing a receiving wallet" />
+
+## Request money
+
+Choose **Request** for a personal payment or **Charge** for a sale. Select USD, EUR, GBP, CAD, AUD, MYR, NGN or PHP. Enter an amount and a short note that you are comfortable sharing. Check **Receiving wallet** and the network before creating the bill.
+
+Kanjo uses the CoinGecko price of one USDC in that currency, rounds the amount up to the next whole millionth of a USDC when necessary and locks it for 15 minutes. Changing your display currency later leaves the bill unchanged.
+
+Use **Share link** or show the QR. Reuse a template for a future request. If the price lock expires, choose **New request at today’s rate** and share the new link. You can cancel an open request when there is no unresolved payment.
+
+## Pay a bill
+
+1. Open the link, or use **Scan** with a camera, a saved image or a pasted code. Check that the result is the bill you expected.
+2. Check the network, receiving address, USDC amount and time left. Choose direct USDC or an available route from another holding.
+3. Check the maximum spend, network fee and account deposits. Request a fresh quote if the route expires. The bill can still be valid even when the swap price has expired.
+4. Approve in your wallet. If Kanjo is still checking the payment, reopen it in Activity before considering another attempt.
+
+<Capture screen="receipt" caption="The finalized shop payment on Devnet" />
+
+## Where the costs go
+
+On Devnet, an available SOL swap uses Raydium. Mainnet token routes use Jupiter when a quote and transaction check succeed. The shop receives the bill amount in USDC. The payer covers the review total unless the screen shows fee cover.
+
+Eligible direct USDC requests and shop charges may get network fees and account setup covered through Kora. Eligibility depends on the wallet's SOL, Seeker eligibility, network budget and daily usage. The per-wallet cap is 20 uses per network per UTC day. Check the current review before signing.
+
+[Follow a real checkout](/demo) · [Resolve a partial or second payment](/docs/payments/activity) · [Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral)

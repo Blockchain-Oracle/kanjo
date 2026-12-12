@@ -20,6 +20,7 @@ GoogleService-Info.plist
 node_modules/
 dist/
 build/
+!apps/site/content/docs/build/
 .expo/
 .next/
 out/

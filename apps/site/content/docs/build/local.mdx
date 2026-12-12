@@ -1,0 +1,73 @@
+---
+title: Run locally
+description: Start the API and clients against your own development database.
+---
+
+## Install the workspace
+
+Use Node 26, npm 11 and PostgreSQL 17. From the repository root, run this once in a new checkout.
+
+```sh
+npm ci
+cp apps/api/.env.example apps/api/.env
+```
+
+## Configure the API
+
+Use an isolated database and set `NODE_ENV=development` in the local API environment file.
+
+| Setting | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL database with permission to apply migrations |
+| `APP_ORIGIN` | Canonical wallet identity and web sharing origin |
+| `COINGECKO_PRO_API_KEY` and `JUPITER_API_KEY` | Server-side prices and routes |
+| `INTERNAL_STATUS_TOKEN` | Private access to internal operations, at least 32 characters |
+| `REQUEST_SIGNING_SECRET` | Stable private 32-byte hex value for issuing request references. Creation stays unavailable without it. |
+| `HELIUS_API_KEY` | Optional RPC provider in addition to public endpoints |
+| `PRIVY_APP_ID` | Provider availability for the matching client configuration |
+
+Uncomment `REQUEST_SIGNING_SECRET` and set its private value before creating any test request. Leave Helius and Privy commented out if unused.
+
+Set up the optional network-specific Kora, card provider, push and Live Activity groups in the example only when connecting those services. Keep provider secrets outside browser and mobile environment files.
+
+```sh
+npm run build -w @kanjo/api-client
+npm run dev -w @kanjo/api
+```
+
+Startup applies migrations before serving. Check `http://localhost:8787/health`. Start the web client in a second terminal.
+
+```sh
+VITE_API_URL=http://localhost:8787 npm run dev -w @kanjo/web
+```
+
+## Android and iOS
+
+Install Android Studio with SDK tooling and JDK 17 or Xcode with CocoaPods on macOS. Use a development build. A native wallet must support your test network.
+
+```sh
+cd apps/mobile
+adb reverse tcp:8787 tcp:8787
+adb reverse tcp:5173 tcp:5173
+EXPO_PUBLIC_SHARE_ORIGIN=http://localhost:5173 EXPO_PUBLIC_API_URL=http://localhost:8787 npx expo run:android
+```
+
+For an iOS simulator, run this separately from the repository root.
+
+```sh
+cd apps/mobile
+EXPO_PUBLIC_SHARE_ORIGIN=http://localhost:5173 EXPO_PUBLIC_API_URL=http://localhost:8787 npx expo run:ios
+```
+
+Use the port printed by Vite if it differs from 5173. The share origin lets the local app show a working link and QR. For a second physical device, use web and API origins reachable from both devices. Configure your own wallet identity, app links, provider callbacks and native signing before testing distribution. The Android release requires the matching private keystore. The iOS widget extension needs the app group provisioned for both targets.
+
+## Verify changes
+
+```sh
+npm test
+npm run typecheck
+npm run lint
+npm run build -w @kanjo/site
+```
+
+For a payment check, choose Devnet on two separate wallets and [walk the checkout](/docs/payments). Verify the same receiving account, network and transaction on both sides.

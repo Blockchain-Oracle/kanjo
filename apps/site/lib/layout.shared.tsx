@@ -1,12 +1,13 @@
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
-import { appName, gitConfig } from './shared';
+import { Brand } from '@/components/wordmark';
+import { appUrl } from './shared';
 
 export function baseOptions(): BaseLayoutProps {
   return {
-    nav: {
-      // JSX supported
-      title: appName,
-    },
-    githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
+    nav: { title: <Brand />, url: '/' },
+    links: [
+      { text: 'Demo', url: '/demo' },
+      { type: 'button', text: 'Open Kanjo', url: appUrl, external: true },
+    ],
   };
 }

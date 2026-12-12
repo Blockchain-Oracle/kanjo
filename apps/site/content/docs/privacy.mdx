@@ -1,0 +1,27 @@
+---
+title: Privacy and wallet data
+description: See what others can read, what stays on the device and which actions affect your wallet.
+---
+
+This page describes the development build. The final privacy notice and account deletion process are still in review.
+
+## Who sees what?
+
+| Action | Data involved |
+|---|---|
+| Connect a wallet | Kanjo uses the public address, network and sign-in proof to establish the session. A supported identity provider processes embedded wallet sign-in. |
+| Share a request | The link exposes the bill's note, amount, currency, recipient information, time and payment status. Keep sensitive details out of notes. |
+| Make a transfer | Solana records the signed transaction. Kanjo stores the request, attempts, verification result and receipt. A shared transaction link lets others inspect public activity. |
+| Enable notifications | A device delivery token is associated with the wallet and network. Rules and delivery history are stored on the server. |
+| Save a widget | Portfolio or market snapshots can appear outside the app. Hiding balances changes what the screen displays. |
+| Use a card provider | The selected provider handles its purchase, identity checks and payout details. Kanjo tracks the corresponding order and transfer state. |
+
+## Wallet access
+
+Before changing devices, confirm how to access the same wallet again. For a supported embedded wallet on the web, **You → Export recovery key** opens the provider's private export screen. Keep recovery material private. For a connected external wallet, use its own recovery controls.
+
+## Manage your data
+
+Use **You → Export activity** for a CSV. Check the file before sharing. Pause alerts, disable notifications or remove widgets you no longer want. **Disconnect wallet** ends the connection on this device. It leaves past transfers and server records in place. Self-service deletion is still in development.
+
+[Wallet setup](/docs/setup) · [Use of this build](/docs/terms)

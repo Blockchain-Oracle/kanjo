@@ -1,0 +1,22 @@
+sequenceDiagram
+    autonumber
+    participant Shop
+    participant K as Kanjo
+    participant CG as CoinGecko
+    participant Buyer as Android buyer
+    participant S as Solana Devnet
+    Shop->>K: Charge USD 0.01
+    K->>CG: USDC price in USD
+    CG-->>K: 0.9998728274032971
+    K-->>Shop: Lock 0.010002 USDC
+    Shop->>Buyer: Share the charge
+    Buyer->>K: Choose SOL
+    K-->>Buyer: Review swap, fee and account setup
+    Buyer->>K: Approve with the wallet
+    K->>S: Submit signed transaction
+    Note over Buyer,S: Swap spent 0.000453098 SOL
+    K->>S: Check finalized credit
+    S-->>K: Shop received 0.010002 USDC
+    K-->>Shop: Verified receipt
+    K-->>Buyer: Same receipt
+    Note over Shop,Buyer: Open the payment again in Activity
