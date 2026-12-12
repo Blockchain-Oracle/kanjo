@@ -10,7 +10,7 @@ import { isAvailableAsync } from 'expo-apple-authentication'
 import { addWallet } from '@/lib/prefs'
 
 import { completeSignIn, issueSignIn } from './auth'
-import { WALLET_APPS, WalletReplyError, connectApp, forgetSession, signTransactionWith, signMessageWith } from './deeplink'
+import { WALLET_APPS, WalletReplyError, connectApp, forgetSession, signTransactionsWith, signMessageWith } from './deeplink'
 import { isRejection } from './errors'
 import { Declined, type Connected, type Method, type MethodId, type PlatformWallets, type WalletAppId } from './types'
 
@@ -46,9 +46,14 @@ async function connectWalletApp(app: WalletAppId, cluster: ClusterId): Promise<C
 export const platformWallets: PlatformWallets = {
   methods: METHODS,
   async signTransaction(device, transaction) {
+    const [signed] = await platformWallets.signTransactions(device, [transaction])
+    if (!signed) throw new WalletProblem('The wallet returned no transaction.')
+    return signed
+  },
+  async signTransactions(device, transactions) {
     if (device.via !== 'deeplink') throw new WalletProblem('Reconnect this wallet on your iPhone.')
     try {
-      return await signTransactionWith(device.cluster, device.address, transaction)
+      return await signTransactionsWith(device.cluster, device.address, transactions)
     } catch (error) {
       if (isRejection(error)) throw new WalletProblem('Payment declined. Nothing was submitted.')
       throw error

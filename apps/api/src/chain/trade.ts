@@ -234,29 +234,7 @@ export async function buildTrade(s: Services, wallet: string, req: TradeInput) {
     if (plan.swapInstruction.accounts.some((a) => a.pubkey === reference.address)) throw changed()
     for (const account of plan.swapInstruction.accounts) if (account.pubkey === wrapped) account.pubkey = String(reference.address)
   }
-  // Check just the writable accounts supplied by the route. Enumerating a large
-  // wallet can time out and misses its zero-balance accounts.
-  const deny = new Set([wrapped ?? String(reference.address)])
-  const extras = [
-    ...new Set(
-      plan.swapInstruction.accounts.filter((a) => a.isWritable && ![wallet, source, target].includes(a.pubkey)).map((a) => a.pubkey),
-    ),
-  ]
-  if (extras.length) {
-    const other = await rpc
-      .getMultipleAccounts(
-        extras.map((k) => address(k)),
-        { encoding: 'jsonParsed', commitment: 'confirmed' },
-      )
-      .send()
-    other.value.forEach((a, i) => {
-      if (!a || ![TOKEN_PROGRAM, TOKEN_2022_PROGRAM].includes(String(a.owner))) return
-      const data = a.data as { parsed?: { type: string; info?: { owner?: string; delegate?: string; closeAuthority?: string } } }
-      const fields = data.parsed?.info
-      if (!fields || [fields.owner, fields.delegate, fields.closeAuthority].includes(wallet)) deny.add(extras[i]!)
-    })
-  }
-  const swap = swapIx(plan.swapInstruction, q, wallet, source, target, deny)
+  const swap = await checkedSwap(s, plan, q, wallet, source, target, new Set([wrapped ?? String(reference.address)]))
   const keys = plan.addressLookupTableAddresses ?? Object.keys(plan.addressesByLookupTableAddress ?? {})
   if (keys.length > 10) throw changed()
   const [tables, bh] = await Promise.all([
@@ -367,4 +345,38 @@ export async function buildTrade(s: Services, wallet: string, req: TradeInput) {
     lastValidBlockHeight: bh.value.lastValidBlockHeight,
     review,
   }
+}
+
+export async function checkedSwap(
+  s: Services,
+  plan: import('zod').infer<typeof builtSchema>,
+  q: ReturnType<typeof validated>,
+  wallet: string,
+  source: string,
+  target: string,
+  deny: Set<string>,
+) {
+  const rpc = s.chain.rpc('mainnet')
+  // Check just the writable accounts supplied by the route. Enumerating a large
+  // wallet can time out and misses its zero-balance accounts.
+  const extras = [
+    ...new Set(
+      plan.swapInstruction.accounts.filter((a) => a.isWritable && ![wallet, source, target].includes(a.pubkey)).map((a) => a.pubkey),
+    ),
+  ]
+  if (extras.length) {
+    const other = await rpc
+      .getMultipleAccounts(
+        extras.map((k) => address(k)),
+        { encoding: 'jsonParsed', commitment: 'confirmed' },
+      )
+      .send()
+    other.value.forEach((a, i) => {
+      if (!a || ![TOKEN_PROGRAM, TOKEN_2022_PROGRAM].includes(String(a.owner))) return
+      const data = a.data as { parsed?: { type: string; info?: { owner?: string; delegate?: string; closeAuthority?: string } } }
+      const fields = data.parsed?.info
+      if (!fields || [fields.owner, fields.delegate, fields.closeAuthority].includes(wallet)) deny.add(extras[i]!)
+    })
+  }
+  return swapIx(plan.swapInstruction, q, wallet, source, target, deny)
 }

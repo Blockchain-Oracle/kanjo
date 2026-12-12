@@ -1,0 +1,1 @@
+ALTER TABLE "basket_orders" ADD COLUMN "retry_of" uuid;

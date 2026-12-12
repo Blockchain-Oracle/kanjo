@@ -128,3 +128,37 @@
 .basket-summary .market-tabs button:not([aria-pressed='true']) {
   background: var(--bg);
 }
+.basket-order {
+  overflow-wrap: anywhere;
+}
+.basket-order .market-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.basket-order .market-tabs button {
+  min-height: 48px;
+  flex: 1 1 auto;
+  white-space: nowrap;
+  min-width: 48px;
+  padding: 8px;
+}
+.basket-order summary {
+  min-height: 48px;
+  cursor: pointer;
+  align-content: center;
+}
+.basket-order input {
+  background: var(--bg);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.basket-group {
+  background: var(--bg);
+  padding: 14px;
+  border-radius: 16px;
+}
+.basket-group a {
+  display: flex;
+  align-items: center;
+}

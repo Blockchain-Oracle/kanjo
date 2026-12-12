@@ -662,3 +662,26 @@ export const trades = pgTable('trades', {
   uniqueIndex('one_wallet_trade').on(t.cluster,t.wallet).where(sql`${t.status} in ('approving','sent','checking')`),
   index('trade_wallet_history').on(t.cluster,t.wallet,t.createdAt)
 ])
+
+export const basketOrders = pgTable('basket_orders', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  cluster: cluster('cluster').notNull(),
+  wallet: text('wallet').notNull().references(()=>wallets.address),
+  basketId: text('basket_id').notNull().references(()=>baskets.id),
+  retryOf: uuid('retry_of'),
+  intent: text('intent').notNull(),
+  action: text('action').$type<'buy'|'sell'|'rebalance'>().notNull(),
+  amount: text('amount').notNull(),
+  status: text('status').$type<'quoted'|'approving'|'sent'|'confirmed'|'expired'|'failed'|'checking'|'partial'>().notNull(),
+  groups: jsonb('groups').$type<import('../chain/basket').BatchPart[]>().notNull(),
+  expiresAt: at('expires_at').notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, t=>[
+  unique('basket_order_intent').on(t.cluster,t.wallet,t.intent),
+  check('basket_order_mainnet', sql`${t.cluster} = 'mainnet'`),
+  check('basket_order_action',oneOf(t.action,['buy','sell','rebalance'])),
+  check('basket_order_status',oneOf(t.status,['quoted','approving','sent','confirmed','expired','failed','checking','partial'])),
+  uniqueIndex('one_wallet_basket_order').on(t.cluster,t.wallet).where(sql`${t.status} in ('approving','sent','checking')`),
+  index('basket_order_history').on(t.cluster,t.wallet,t.basketId,t.createdAt),
+])

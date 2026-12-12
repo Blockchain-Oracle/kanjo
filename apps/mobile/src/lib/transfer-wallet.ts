@@ -35,5 +35,19 @@ export function useTransferWallet(cluster: ClusterId, payer: string) {
     checkWallet()
     return result
   }
-  return { device, checkWallet, signTransfer }
+  async function signMany(transactions: Uint8Array[]) {
+    checkWallet()
+    if (transactions.length === 1) return [await signTransfer(transactions[0]!)]
+    if (!device) throw new WalletProblem('Choose the wallet again.')
+    if (device.via === 'privy') {
+      const all: Uint8Array[] = []
+      for (const tx of transactions) all.push(await signTransfer(tx))
+      checkWallet()
+      return all
+    }
+    const all = await platformWallets.signTransactions(device, transactions)
+    checkWallet()
+    return all
+  }
+  return { device, checkWallet, signTransfer, signMany }
 }

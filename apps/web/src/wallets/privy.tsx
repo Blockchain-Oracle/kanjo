@@ -267,7 +267,8 @@ type PaymentProps = {
   cluster: ClusterId
   busy: boolean
   label: string
-  approve: (sign: (bytes: Uint8Array) => Promise<Uint8Array>) => Promise<void>
+  approve?: (sign: (bytes: Uint8Array) => Promise<Uint8Array>) => Promise<void>
+  approveMany?: (sign: (bytes: Uint8Array[]) => Promise<Uint8Array[]>) => Promise<void>
 }
 export function PrivyPayment(props: PaymentProps) {
   return (
@@ -276,7 +277,7 @@ export function PrivyPayment(props: PaymentProps) {
     </KanjoPrivy>
   )
 }
-function EmbeddedPayment({ payer, cluster, busy, label, approve }: PaymentProps) {
+function EmbeddedPayment({ payer, cluster, busy, label, approve, approveMany }: PaymentProps) {
   const { user, ready } = usePrivy()
   const { wallets, ready: available } = useWallets()
   const { signTransaction } = useSignTransaction()
@@ -291,10 +292,17 @@ function EmbeddedPayment({ payer, cluster, busy, label, approve }: PaymentProps)
       className="button"
       disabled={busy}
       onClick={() =>
-        void approve(async (transaction) => {
-          if (wallet.address !== payer) throw new WalletProblem('Your wallet changed. Review again.')
-          return (await signTransaction({ wallet, chain: CLUSTERS[cluster].chain, transaction })).signedTransaction
-        })
+        approveMany
+          ? void approveMany(async (transactions) => {
+              if (wallet.address !== payer) throw new WalletProblem('Your wallet changed. Review again.')
+              const args = transactions.map((transaction) => ({ wallet, chain: CLUSTERS[cluster].chain, transaction }))
+              const signed = args.length === 1 ? [await signTransaction(args[0]!)] : await signTransaction(...args)
+              return signed.map((t) => t.signedTransaction)
+            })
+          : void approve?.(async (transaction) => {
+              if (wallet.address !== payer) throw new WalletProblem('Your wallet changed. Review again.')
+              return (await signTransaction({ wallet, chain: CLUSTERS[cluster].chain, transaction })).signedTransaction
+            })
       }
     >
       {label}

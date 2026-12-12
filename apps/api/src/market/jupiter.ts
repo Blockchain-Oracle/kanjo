@@ -262,14 +262,14 @@ export class Jupiter {
     return this.tradeBuild(mint, MAINNET_USDC, amount, taker)
   }
 
-  tradeBuild(inputMint: string, outputMint: string, amount: string, taker: string) {
+  tradeBuild(inputMint: string, outputMint: string, amount: string, taker: string, maxAccounts = 24) {
     return this.call<unknown>('quote', '/swap/v2/build', {
       inputMint,
       outputMint,
       amount,
       taker,
       slippageBps: String(SLIPPAGE_BPS),
-      maxAccounts: '24',
+      maxAccounts: String(maxAccounts),
     })
   }
 

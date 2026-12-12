@@ -206,12 +206,17 @@ async function connectSeedVault(cluster: ClusterId): Promise<Connected> {
 export const platformWallets: PlatformWallets = {
   methods: METHODS,
   async signTransaction(device, transaction) {
+    const [signed] = await platformWallets.signTransactions(device, [transaction])
+    if (!signed) throw new WalletProblem('The wallet returned no transaction.')
+    return signed
+  },
+  async signTransactions(device, transactions) {
     const { cluster, address, via } = device
     try {
       if (via === 'seeker-connect') {
         await SeekerConnect.configure({ identity: IDENTITY, chain: CLUSTERS[cluster].chain })
-        const [signed] = await SeekerConnect.signTransactions([transaction])
-        if (!signed) throw new WalletProblem('The wallet returned no transaction.')
+        const signed = await SeekerConnect.signTransactions(transactions)
+        if (signed.length !== transactions.length) throw new WalletProblem('The wallet did not sign the entire order.')
         return signed
       }
       if (via !== 'mwa') throw new WalletProblem('Reconnect the paying wallet on this phone.')
@@ -224,9 +229,9 @@ export const platformWallets: PlatformWallets = {
         if (!auth.accounts.some((a) => base58(fromBase64(a.address)) === address))
           throw new WalletProblem('Choose the wallet shown on the payment screen.')
         await SecureStore.setItemAsync(key, JSON.stringify({ authToken: auth.auth_token, walletUriBase: auth.wallet_uri_base }))
-        const { signed_payloads } = await wallet.signTransactions({ payloads: [toBase64(transaction)] })
-        if (!signed_payloads[0]) throw new WalletProblem('The wallet returned no signed payment.')
-        return fromBase64(signed_payloads[0])
+        const { signed_payloads } = await wallet.signTransactions({ payloads: transactions.map((t) => toBase64(t)) })
+        if (signed_payloads.length !== transactions.length) throw new WalletProblem('The wallet did not sign the entire order.')
+        return signed_payloads.map((t) => fromBase64(t))
       })
       return bytes
     } catch (error) {

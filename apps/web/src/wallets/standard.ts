@@ -3,15 +3,7 @@
  * Sign In With Solana in one approval where the wallet offers `solana:signIn`, otherwise connecting and
  * then signing the SIWS text, and adapting a connected account to Kanjo's one wallet interface.
  */
-import {
-  CLUSTERS,
-  WalletProblem,
-  signInOutput,
-  type ClusterId,
-  type KanjoWallet,
-  type SignInInput,
-  type SignInOutput,
-} from '@kanjo/domain'
+import { CLUSTERS, WalletProblem, signInOutput, type ClusterId, type KanjoWallet, type SignInInput, type SignInOutput } from '@kanjo/domain'
 import {
   SolanaSignAndSendTransaction,
   SolanaSignIn,
@@ -24,12 +16,7 @@ import {
 import { createSignInMessageText } from '@solana/wallet-standard-util'
 import { getWallets } from '@wallet-standard/app'
 import type { Wallet, WalletAccount } from '@wallet-standard/base'
-import {
-  StandardConnect,
-  StandardDisconnect,
-  type StandardConnectFeature,
-  type StandardDisconnectFeature,
-} from '@wallet-standard/features'
+import { StandardConnect, StandardDisconnect, type StandardConnectFeature, type StandardDisconnectFeature } from '@wallet-standard/features'
 import { useMemo, useSyncExternalStore } from 'react'
 
 const registry = getWallets()
@@ -58,10 +45,7 @@ export const isUsable = (wallet: Wallet, cluster: ClusterId) =>
 /** Every Solana wallet in this browser for the cluster, sorted by name so the list never reshuffles. */
 export function useStandardWallets(cluster: ClusterId) {
   const all = useSyncExternalStore(subscribe, () => snapshot)
-  return useMemo(
-    () => all.filter((wallet) => isUsable(wallet, cluster)).sort((a, b) => a.name.localeCompare(b.name)),
-    [all, cluster],
-  )
+  return useMemo(() => all.filter((wallet) => isUsable(wallet, cluster)).sort((a, b) => a.name.localeCompare(b.name)), [all, cluster])
 }
 
 export const findWallet = (name: string) => snapshot.find((wallet) => wallet.name === name) ?? null
@@ -146,11 +130,7 @@ export async function connectAndSignIn(wallet: Wallet, cluster: ClusterId, input
 }
 
 /** Signs a SIWS input with an account that is already connected (linking or a renewed session). */
-export async function signInWithAccount(
-  wallet: Wallet,
-  account: WalletAccount,
-  input: SignInInput,
-): Promise<SignInOutput> {
+export async function signInWithAccount(wallet: Wallet, account: WalletAccount, input: SignInInput): Promise<SignInOutput> {
   const signMessage = (wallet.features as Partial<SolanaSignMessageFeature>)[SolanaSignMessage]
   if (!signMessage) throw new WalletProblem(`${wallet.name} can't sign messages.`)
   const message = new TextEncoder().encode(createSignInMessageText({ ...input, address: account.address }))
@@ -167,9 +147,7 @@ export async function signInWithAccount(
 /** Kanjo's wallet interface over a connected Wallet Standard account (check 24a). */
 export function standardWallet(wallet: Wallet, account: WalletAccount, cluster: ClusterId): KanjoWallet {
   const chain = CLUSTERS[cluster].chain
-  const features = wallet.features as Partial<
-    SolanaSignMessageFeature & SolanaSignTransactionFeature & SolanaSignInFeature
-  >
+  const features = wallet.features as Partial<SolanaSignMessageFeature & SolanaSignTransactionFeature & SolanaSignInFeature>
   return {
     address: account.address,
     cluster,
@@ -197,6 +175,16 @@ export function standardWallet(wallet: Wallet, account: WalletAccount, cluster: 
       return signed.signedTransaction
     },
   }
+}
+
+export async function signStandardBatch(wallet: Wallet, account: WalletAccount, cluster: ClusterId, transactions: Uint8Array[]) {
+  const feature = (wallet.features as Partial<SolanaSignTransactionFeature>)[SolanaSignTransaction]
+  if (!feature) throw new WalletProblem('This wallet cannot sign transactions.')
+  const signed = await feature.signTransaction(
+    ...transactions.map((transaction) => ({ account, transaction, chain: CLUSTERS[cluster].chain })),
+  )
+  if (signed.length !== transactions.length) throw new WalletProblem('The wallet did not sign the entire order.')
+  return signed.map((t) => t.signedTransaction)
 }
 
 /** Ends the wallet's own connection, where it has one to end. */

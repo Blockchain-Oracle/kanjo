@@ -1,3 +1,4 @@
+import { BasketOrder } from './basket-order'
 import { useBaskets } from '@kanjo/api-client'
 import { chartShape, price, shortAddress } from '@kanjo/domain'
 import { useNavigate, Link } from '@tanstack/react-router'
@@ -161,6 +162,7 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
                     {sharedId ? <p className="body-sm">This link only shares the stocks and their weights.</p> : null}
                   </>
                 )}
+                {b.opened && wallet && !sharedId ? <BasketOrder key={b.opened.id} wallet={wallet} basket={b.opened} /> : null}
                 <div className="basket-bar">
                   {b.rows.map((l, i) => (
                     <span

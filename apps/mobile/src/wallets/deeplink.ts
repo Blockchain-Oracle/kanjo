@@ -176,21 +176,27 @@ export async function signMessageWith(cluster: ClusterId, address: string, messa
   return fromBase58(signature)
 }
 
-export async function signTransactionWith(cluster: ClusterId, address: string, transaction: Uint8Array): Promise<Uint8Array> {
+export async function signTransactionsWith(cluster: ClusterId, address: string, transactions: Uint8Array[]): Promise<Uint8Array[]> {
   const saved = await readSession(cluster, address)
   if (!saved) throw new WalletProblem('This wallet is no longer connected on this phone.')
   const secret = fromBase58(saved.sharedSecret)
-  const { nonce, payload } = encrypt({ transaction: toBase58(transaction), session: saved.session }, secret)
+  const many = transactions.length > 1
+  const method = many ? 'signAllTransactions' : 'signTransaction'
+  const content = many ? { transactions: transactions.map(toBase58) } : { transaction: toBase58(transactions[0]!) }
+  const { nonce, payload } = encrypt({ ...content, session: saved.session }, secret)
   const query = new URLSearchParams({
     dapp_encryption_public_key: saved.dappPublicKey,
     nonce,
     redirect_link: `${REPLY}/sign-transaction`,
     payload,
   })
-  const params = await open(`${WALLET_APPS[saved.app].base}/signTransaction?${query.toString()}`)
+  const params = await open(`${WALLET_APPS[saved.app].base}/${method}?${query.toString()}`)
   const replyNonce = params.get('nonce')
   const data = params.get('data')
   if (!replyNonce || !data) throw new WalletProblem(`${WALLET_APPS[saved.app].name} answered without a signed transaction.`)
-  const { transaction: signed } = decrypt(data, replyNonce, secret) as { transaction: string }
-  return fromBase58(signed)
+  const response = decrypt(data, replyNonce, secret) as { transaction?: string; transactions?: string[] }
+  const signed = many ? response.transactions : [response.transaction]
+  if (!Array.isArray(signed) || signed.length !== transactions.length || signed.some((t) => !t || typeof t !== 'string'))
+    throw new WalletProblem('The wallet did not sign the entire order.')
+  return signed.map((t) => fromBase58(t!))
 }

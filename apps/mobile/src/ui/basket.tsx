@@ -1,3 +1,4 @@
+import { BasketOrder } from './basket-order'
 import { useBaskets } from '@kanjo/api-client'
 import { chartShape, shortAddress, price } from '@kanjo/domain'
 import { router } from 'expo-router'
@@ -177,6 +178,7 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
                   {sharedId ? <T role="bodySm">This link only shares the stocks and their weights.</T> : null}
                 </>
               )}
+              {b.opened && wallet && !sharedId ? <BasketOrder key={b.opened.id} wallet={wallet} basket={b.opened} /> : null}
               <View style={{ height: 10, borderRadius: 8, overflow: 'hidden', flexDirection: 'row', backgroundColor: p.inset }}>
                 {b.rows.map((l, i) => (
                   <View

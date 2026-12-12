@@ -5,7 +5,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { checkedTransaction, partial, type Tx } from '../chain/payment'
 import { assetUnits, buildTrade, changed, marketEstimate, previewDeltas, tradeIntent, type TradeInput } from '../chain/trade'
-import { trades } from '../db/schema'
+import { basketOrders, trades } from '../db/schema'
 import { ApiError, notFound } from '../lib/errors'
 import { clientIp, MissLimiter } from '../lib/limits'
 import { valid } from '../lib/validate'
@@ -42,6 +42,11 @@ function present(r: Trade) {
 }
 const lock = async (tx: Tx, wallet: string) => {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'trade:' + wallet},0))`)
+  const [current] = await tx
+    .select({ id: basketOrders.id })
+    .from(basketOrders)
+    .where(and(eq(basketOrders.wallet, wallet), inArray(basketOrders.status, ['approving', 'sent', 'checking'])))
+  if (current) throw new ApiError(409, 'basket-open', 'Check your open basket order before trading again.')
 }
 const active = (wallet: string) =>
   and(eq(trades.cluster, 'mainnet'), eq(trades.wallet, wallet), inArray(trades.status, ['approving', 'sent', 'checking']))
