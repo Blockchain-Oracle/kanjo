@@ -1,7 +1,7 @@
 import { findWallet, standardWallet } from '@/wallets/standard'
 import { useQuery } from '@tanstack/react-query'
 import { Sheet } from './sheet'
-import { type Bill, receiptDetails, usePayment, useReceipt, useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
+import { type Bill, useCredits, receiptDetails, usePayment, useReceipt, useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
 import {
   CLUSTERS,
   shortAddress,
@@ -341,7 +341,9 @@ export function LiveBill({ id }: { id: string }) {
                 : live.open && !owner && !checkingOwner
                   ? 'Review payment'
                   : live.open || bill.status !== 'open'
-                    ? statusText[bill.status]
+                    ? bill.status === 'underpaid'
+                      ? 'Partial payment · Amount requested'
+                      : statusText[bill.status]
                     : 'Checking status…'}
             </h2>
             <div className="bill-transfer">
@@ -439,6 +441,9 @@ export function LiveBill({ id }: { id: string }) {
               </div>
             </Sheet>
           </>
+        )}
+        {live.owner && address && signed && cluster === bill.cluster && (
+          <PaymentReview key={id + address + cluster} bill={bill} address={address} />
         )}
         {live.error ? <p role="alert">{live.error}</p> : null}
         <span className="bill-address" role="status">
@@ -608,6 +613,12 @@ function Receipt({ logo, address, bill, share }: { logo?: string | null; address
           </div>
         ))}
         <div className="receipt-cut" />
+        {proof.parts.length > 1 &&
+          proof.parts.map((part, i) => (
+            <a className="button secondary" key={part.signature} href={part.link} target="_blank" rel="noreferrer">
+              Transfer {i + 1} · {part.amount}
+            </a>
+          ))}
         {proof.proof.map((row) => (
           <div key={row.label} className="spread">
             <span>{row.label}</span>
@@ -653,5 +664,84 @@ function CopyProof({ label, value, copy }: { label: string; value: string; copy:
       {copied ? 'Copied' : value}
       <Icon name={copied ? 'check' : 'copy'} />
     </button>
+  )
+}
+
+function PaymentReview({ bill, address }: { bill: Bill; address: string }) {
+  const review = useCredits(api, bill, address, LOCALE)
+  const [show, setShow] = useState(false)
+  if (review.loading || bill.status === 'paying' || bill.status === 'checking') return null
+  const visible = review.held > 0 || show
+  return (
+    <section className="stack-sm payment-review">
+      {review.held > 0 ? (
+        <h2 className="title">Needs a look</h2>
+      ) : (
+        <button className="button secondary" aria-expanded={visible} onClick={() => setShow(!show)}>
+          {show ? 'Hide transfer checks' : review.rows.length ? 'Transfer history' : 'Check for another transfer'}
+        </button>
+      )}
+      {visible && (
+        <>
+          <div className="bill-card">
+            <div className="spread">
+              <span>Requested</span>
+              <strong>{review.requested}</strong>
+            </div>
+            {review.extra && (
+              <div className="spread">
+                <span>{bill.status === 'paid' ? 'Extra received' : 'To review'}</span>
+                <strong>{review.extra}</strong>
+              </div>
+            )}
+            <span className="body-sm">
+              {review.network} · {review.checked ? 'Checked ' + review.checked : 'Awaiting the first check'}
+            </span>
+            <button className="button secondary" disabled={review.waiting} onClick={review.refresh}>
+              {review.refreshing ? 'Checking…' : 'Check now'}
+            </button>
+          </div>
+          {review.rows.map((row) => (
+            <div className="bill-card" key={row.id}>
+              <h3 className="title">{row.amount}</h3>
+              <span className="row-title">{row.text}</span>
+              <div className="spread">
+                <span>From</span>
+                <span className="mono">{row.from}</span>
+              </div>
+              {row.parts.map((part, i) => (
+                <a
+                  className="spread"
+                  key={part.id}
+                  href={part.link}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={'View transfer ' + (i + 1) + ' in Explorer'}
+                >
+                  <span>{part.date}</span>
+                  <strong>{part.amount} ↗</strong>
+                </a>
+              ))}
+              {row.status === 'held' ? (
+                <>
+                  {row.selected && <p>{row.note}</p>}
+                  <button className="button" disabled={row.disabled} onClick={row.select}>
+                    {row.busy ? 'Saving…' : row.selected ? 'Confirm decision' : row.action}
+                  </button>
+                  {row.selected && (
+                    <button className="button secondary" onClick={row.cancel}>
+                      Cancel
+                    </button>
+                  )}
+                </>
+              ) : (
+                <span className="row-title">{row.status === 'kept' ? 'Kept by recipient' : 'Refunded'}</span>
+              )}
+            </div>
+          ))}
+        </>
+      )}
+      {review.error && <p role="alert">{review.error}</p>}
+    </section>
   )
 }

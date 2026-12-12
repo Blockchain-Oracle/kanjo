@@ -134,6 +134,9 @@ export const requests = pgTable(
     /** The reference public key added to every payment, so `getSignaturesForAddress` finds it. */
     reference: text('reference').notNull().unique(),
     status: text('status').notNull().default('open'),
+    /** Last successfully inspected finalized signature. Advanced only after every prior page succeeded. */
+    reviewCursor: text('review_cursor'),
+    reviewedAt: at('reviewed_at'),
     /** Goes up on every change; realtime events carry it so a client drops an older one. */
     version: integer('version').notNull().default(1),
     idempotencyKey: text('idempotency_key'),
@@ -278,7 +281,8 @@ export const duplicates = pgTable(
     unique('duplicates_id_cluster').on(t.id, t.cluster),
     foreignKey({ name: 'duplicates_request', columns: [t.requestId, t.cluster], foreignColumns: [requests.id, requests.cluster] }),
     foreignKey({ name: 'duplicates_signature', columns: [t.signatureId, t.cluster], foreignColumns: [signatures.id, signatures.cluster] }),
-    check('duplicates_kind', oneOf(t.kind, ['paid-twice', 'short'])),
+    index('duplicates_request_status').on(t.requestId, t.status),
+    check('duplicates_kind', oneOf(t.kind, ['paid-twice', 'short', 'over', 'late', 'unmatched'])),
     check('duplicates_status', oneOf(t.status, ['held', 'refunded', 'kept'])),
   ],
 )

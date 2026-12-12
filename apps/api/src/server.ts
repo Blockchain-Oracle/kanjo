@@ -1,3 +1,4 @@
+import { creditSweep } from './chain/review'
 import { startPayments } from './jobs/payments'
 /**
  * Starts the API: services, pg-boss and the outbox worker, the hub, the timers, then the HTTP and
@@ -39,6 +40,7 @@ export async function startServer(config: Config) {
 
   const checkPayments = await startPayments(s)
   every(4000, checkPayments)
+  every(20000, creditSweep(s))
   every(2_000, () => expireRequests(s).catch(() => console.error('Request expiry sweep failed')))
   // Budget: counts to Postgres and the pace every minute; `/key` every hour.
   every(60_000, () => {

@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard'
 import { platformWallets } from '@/wallets/platform'
 import { useEmbeddedSolanaWallet } from '@privy-io/expo'
 import { useQuery } from '@tanstack/react-query'
-import { type Bill, receiptDetails, usePayment, useReceipt, useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
+import { type Bill, useCredits, receiptDetails, usePayment, useReceipt, useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
 import {
   CLUSTERS,
   shortAddress,
@@ -411,7 +411,9 @@ export function LiveBill({ id }: { id: string }) {
                 : live.open && !owner && !checkingOwner
                   ? 'Review payment'
                   : live.open || bill.status !== 'open'
-                    ? statusText[bill.status]
+                    ? bill.status === 'underpaid'
+                      ? 'Partial payment · Amount requested'
+                      : statusText[bill.status]
                     : 'Checking status…'}
             </T>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -524,6 +526,9 @@ export function LiveBill({ id }: { id: string }) {
               </View>
             </Sheet>
           </>
+        )}
+        {live.owner && address && signed && cluster === bill.cluster && (
+          <PaymentReview key={id + address + cluster} bill={bill} address={address} />
         )}
         {live.error ? <T role="bodySm">{live.error}</T> : null}
       </View>
@@ -709,6 +714,16 @@ function Receipt({ logo, address, bill, url }: { logo?: string | null; address?:
         ))}
         <View style={{ borderTopWidth: 1, borderStyle: 'dashed', borderColor: p.line }} />
         <View>
+          {proof.parts.length > 1 &&
+            proof.parts.map((part, i) => (
+              <Button
+                kind="secondary"
+                key={part.signature}
+                onPress={() => void Linking.openURL(part.link).catch(() => Alert.alert('Could not open Explorer'))}
+              >
+                Transfer {i + 1} · {part.amount}
+              </Button>
+            ))}
           {proof.proof.map((row) => (
             <CopyProof key={row.label} {...row} />
           ))}
@@ -747,5 +762,86 @@ function CopyProof({ label, value, copy }: { label: string; value: string; copy:
         <Icon name={copied ? 'check' : 'copy'} size={16} color={p.fg2} />
       </Line>
     </Pressable>
+  )
+}
+
+function PaymentReview({ bill, address }: { bill: Bill; address: string }) {
+  const review = useCredits(api, bill, address, LOCALE)
+  const [show, setShow] = useState(false)
+  if (review.loading || bill.status === 'paying' || bill.status === 'checking') return null
+  const visible = review.held > 0 || show
+  return (
+    <View style={{ gap: 12 }}>
+      {review.held > 0 ? (
+        <T role="title">Needs a look</T>
+      ) : (
+        <Button kind="secondary" small onPress={() => setShow(!show)}>
+          {show ? 'Hide transfer checks' : review.rows.length ? 'Transfer history' : 'Check for another transfer'}
+        </Button>
+      )}
+      {visible && (
+        <>
+          <Panel>
+            <Line label="Requested">
+              <T role="rowTitle">{review.requested}</T>
+            </Line>
+            {review.extra ? (
+              <Line label={bill.status === 'paid' ? 'Extra received' : 'To review'}>
+                <T role="rowTitle">{review.extra}</T>
+              </Line>
+            ) : null}
+            <T role="rowSub">
+              {review.network} · {review.checked ? 'Checked ' + review.checked : 'Awaiting the first check'}
+            </T>
+            {!!review.error && (
+              <T tone="fail" accessibilityLiveRegion="polite">
+                {review.error}
+              </T>
+            )}
+            <Button kind="secondary" busy={review.refreshing} disabled={review.waiting} onPress={review.refresh}>
+              Check now
+            </Button>
+          </Panel>
+          {review.rows.map((row) => (
+            <Panel key={row.id}>
+              <T role="title">{row.amount}</T>
+              <T role="rowTitle">{row.text}</T>
+              <Line label="From">
+                <T role="mono">{row.from}</T>
+              </Line>
+              {row.parts.map((part, i) => (
+                <Pressable
+                  key={part.id}
+                  accessibilityRole="link"
+                  accessibilityLabel={'View transfer ' + (i + 1) + ' in Explorer'}
+                  onPress={() => void Linking.openURL(part.link).catch(() => Alert.alert('Could not open Explorer'))}
+                  style={{ minHeight: 48, justifyContent: 'center' }}
+                >
+                  <Line label={part.date}>
+                    <T role="buttonSm">{part.amount} ↗</T>
+                  </Line>
+                </Pressable>
+              ))}
+              {row.status === 'held' ? (
+                <>
+                  {row.selected && <T role="bodySm">{row.note}</T>}
+                  <Button busy={row.busy} disabled={row.disabled} onPress={row.select}>
+                    {row.selected ? 'Confirm decision' : row.action}
+                  </Button>
+                  {row.selected && (
+                    <Button kind="secondary" onPress={row.cancel}>
+                      Cancel
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <T role="rowTitle">{row.status === 'kept' ? 'Kept by recipient' : 'Refunded'}</T>
+              )}
+            </Panel>
+          ))}
+        </>
+      )}
+      {!visible && review.error ? <T role="bodySm">{review.error}</T> : null}
+    </View>
   )
 }

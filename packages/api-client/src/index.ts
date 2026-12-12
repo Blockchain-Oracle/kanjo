@@ -50,3 +50,5 @@ export { useRequestCosts } from './bills'
 export { usePayment, useReceipt, receiptDetails, type SignPayment } from './payments'
 export { ACTIVITY_FILTERS, EXPORT_RANGES, useActivity, paymentCsv } from './activity'
 export { useScanner } from './scan'
+
+export { useCredits } from './review'

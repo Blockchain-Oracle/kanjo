@@ -4,11 +4,20 @@ import { readCredit, type ParsedTransaction, type Credit } from '@kanjo/solana'
 import { finalizedReferences } from '../chain/reference'
 import { getTransactionDecoder, signature, type Base64EncodedWireTransaction } from '@solana/kit'
 import { and, eq, inArray, asc } from 'drizzle-orm'
-import { VERIFY_PAYMENT, changeBill, lockBill, type Attempt, type Bill } from '../chain/payment'
+import { VERIFY_PAYMENT, changeBill, lockBill, type Attempt, type Bill, type Tx } from '../chain/payment'
 import { attempts, requests, signatures, fulfillments, receipts } from '../db/schema'
 import type { Services } from '../services'
 
+export interface TransferPart {
+  signature: string
+  creditedBase: string
+  feeLamports: string
+  slot: string
+  blockTime: string | null
+}
 export interface Receipt {
+  acceptedByRecipient?: boolean
+  parts?: TransferPart[]
   requestId: string
   cluster: ClusterId
   payer: string
@@ -90,37 +99,55 @@ async function advance(s: Services, a: Attempt, status: 'expired' | 'confirmed' 
     }
     if (!['paying', 'checking'].includes(bill.status) || credit.credited !== bill.usdcBase || credit.from !== a.payer || !credit.succeeded)
       throw new Error('Credit does not match the direct transfer')
-    const [fulfilled] = await tx
-      .insert(fulfillments)
-      .values({ cluster: a.cluster, requestId: a.requestId, signatureId: record.id, creditedBase: credit.credited, finalizedAt: now })
-      .returning()
-    if (!fulfilled) throw new Error('Could not record fulfillment')
-    const id = randomBytes(18).toString('base64url')
-    const body: Receipt = {
-      requestId: bill.id,
-      kind: bill.kind,
-      cluster: bill.cluster,
-      signature: credit.signature,
-      payer: a.payer,
-      recipient: bill.recipient,
-      slot: String(credit.slot),
-      feePayer: credit.feePayer,
-      feeLamports: String(credit.feeLamports),
-      fiatMinor: String(bill.fiatMinor),
-      fiatCurrency: bill.fiatCurrency,
-      rate: bill.rate,
-      rateSource: bill.rateSource,
-      rateSourceAt: bill.rateSourceAt.toISOString(),
-      rounding: bill.rounding,
-      requestedBase: String(bill.usdcBase),
-      creditedBase: String(credit.credited),
-      blockTime: blockTime?.toISOString() ?? null,
-      finalizedAt: now.toISOString(),
-      mint: evidence.mint,
-    }
-    await tx.insert(receipts).values({ id, requestId: a.requestId, cluster: a.cluster, fulfillmentId: fulfilled.id, body })
-    await changeBill(s, tx, bill, 'paid', id)
+    await issueReceipt(s, tx, bill, record.id, a.payer, credit, blockTime, now)
   })
+}
+
+// Both the automatic verifier and an explicit owner decision hold the request
+// lock. One fulfillment and one immutable receipt describe the actual credit.
+export async function issueReceipt(
+  s: Services,
+  tx: Tx,
+  bill: Bill,
+  signatureId: string,
+  payer: string,
+  credit: Pick<Credit, 'signature' | 'slot' | 'credited' | 'feePayer' | 'feeLamports'>,
+  blockTime: Date | null,
+  now: Date,
+  parts?: TransferPart[],
+) {
+  const [fulfilled] = await tx
+    .insert(fulfillments)
+    .values({ cluster: bill.cluster, requestId: bill.id, signatureId: signatureId, creditedBase: credit.credited, finalizedAt: now })
+    .returning()
+  if (!fulfilled) throw new Error('Could not record fulfillment')
+  const id = randomBytes(18).toString('base64url')
+  const body: Receipt = {
+    requestId: bill.id,
+    kind: bill.kind,
+    cluster: bill.cluster,
+    signature: credit.signature,
+    payer: payer,
+    recipient: bill.recipient,
+    slot: String(credit.slot),
+    feePayer: credit.feePayer,
+    feeLamports: String(credit.feeLamports),
+    fiatMinor: String(bill.fiatMinor),
+    fiatCurrency: bill.fiatCurrency,
+    rate: bill.rate,
+    rateSource: bill.rateSource,
+    rateSourceAt: bill.rateSourceAt.toISOString(),
+    rounding: bill.rounding,
+    requestedBase: String(bill.usdcBase),
+    creditedBase: String(credit.credited),
+    blockTime: blockTime?.toISOString() ?? null,
+    finalizedAt: now.toISOString(),
+    mint: CLUSTERS[bill.cluster].usdcMint,
+    ...(parts ? { acceptedByRecipient: true, parts } : {}),
+  }
+  await tx.insert(receipts).values({ id, requestId: bill.id, cluster: bill.cluster, fulfillmentId: fulfilled.id, body })
+  await changeBill(s, tx, bill, 'paid', id)
+  return id
 }
 
 // For an external broadcast, a reference by itself is not evidence. Match the entire

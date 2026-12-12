@@ -18,34 +18,44 @@ function describe(item: Entry, locale: string, hidden: boolean) {
   const { receipt, incoming } = item
   const paid = !!receipt
   const charge = item.kind === 'charge'
-  const name = paid
-    ? incoming
-      ? charge
-        ? 'Sale received'
-        : 'Payment received'
-      : charge
-        ? 'Purchase'
-        : 'Payment sent'
-    : item.status === 'open'
-      ? charge
-        ? 'Charge open'
-        : 'Request open'
-      : item.status === 'expired'
+  const name = item.needsReview
+    ? paid
+      ? 'Extra payment'
+      : item.status === 'underpaid'
+        ? 'Partial payment'
+        : 'Transfer to review'
+    : paid
+      ? incoming
         ? charge
-          ? 'Charge expired'
-          : 'Request expired'
-        : item.status === 'cancelled'
+          ? 'Sale received'
+          : 'Payment received'
+        : charge
+          ? 'Purchase'
+          : 'Payment sent'
+      : item.status === 'open'
+        ? charge
+          ? 'Charge open'
+          : 'Request open'
+        : item.status === 'expired'
           ? charge
-            ? 'Charge cancelled'
-            : 'Request cancelled'
-          : statusText[item.status]
+            ? 'Charge expired'
+            : 'Request expired'
+          : item.status === 'cancelled'
+            ? charge
+              ? 'Charge cancelled'
+              : 'Request cancelled'
+            : statusText[item.status]
   const other = receipt ? (incoming ? receipt.payer : receipt.recipient) : null
   const detail = item.label || (other ? (incoming ? 'From ' : 'To ') + shortAddress(other) : charge ? 'Shop charge' : 'Payment request')
-  const amount = hidden ? '•••• USDC' : (paid ? (incoming ? '+' : '−') : '') + usdcAmount(receipt?.creditedBase ?? item.usdcBase)
+  const amount = hidden
+    ? '•••• USDC'
+    : (paid ? (incoming ? '+' : '−') : '') + usdcAmount(item.reviewBase ?? receipt?.creditedBase ?? item.usdcBase)
   const date = new Date(item.at)
-  const day = ['open', 'paying', 'checking'].includes(item.status)
-    ? 'Waiting'
-    : date.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })
+  const day = item.needsReview
+    ? 'Needs a look'
+    : ['open', 'paying', 'checking'].includes(item.status)
+      ? 'Waiting'
+      : date.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })
   return { id: item.id, name, detail, day, amount, positive: incoming && paid, time: timeOnly(date, locale) }
 }
 export function useActivity(api: ApiClient, scope: Scope, locale: string, hidden: boolean) {
@@ -139,7 +149,7 @@ export async function paymentCsv(api: ApiClient, scope: Scope, range: (typeof EX
         r.fiatCurrency,
         formatUnits(BigInt(r.feeLamports), 9),
         r.feePayer,
-        r.signature,
+        r.parts?.map((p) => p.signature).join(' ') ?? r.signature,
         item.id,
         item.receiptId,
       ])

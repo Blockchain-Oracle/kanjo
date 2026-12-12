@@ -1,3 +1,4 @@
+import { reviewRoutes } from './routes/review'
 import { activityRoutes } from './routes/activity'
 import { paymentRoutes } from './routes/payments'
 /**
@@ -38,6 +39,7 @@ export function createApp(s: Services) {
   const v1 = new Hono()
     .route('/', requestRoutes(s))
     .route('/', paymentRoutes(s))
+    .route('/', reviewRoutes(s))
     .route('/', activityRoutes(s))
     .route('/', marketRoutes(s))
     .route('/', chainRoutes(s))

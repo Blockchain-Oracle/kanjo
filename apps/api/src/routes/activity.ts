@@ -2,7 +2,7 @@ import { AddressSchema, ClusterSchema, PublicIdSchema, UNRESOLVED_ATTEMPT_STATUS
 import { and, eq, or, sql, desc, exists, inArray, gte, lt } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { attempts, requests, receipts } from '../db/schema'
+import { attempts, requests, receipts, duplicates } from '../db/schema'
 import { ApiError } from '../lib/errors'
 import { clientIp, MissLimiter } from '../lib/limits'
 import { valid } from '../lib/validate'
@@ -42,12 +42,21 @@ export function activityRoutes(s: Services) {
           ),
       )
       const visible = or(owner, and(paid, sender), active)
+      const needsReview = and(
+        owner,
+        exists(
+          s.db
+            .select({ id: duplicates.id })
+            .from(duplicates)
+            .where(and(eq(duplicates.requestId, requests.id), eq(duplicates.status, 'held'))),
+        ),
+      )
       const filtering = {
         All: undefined,
         Requests: owner,
         Received: and(owner, paid),
         Sent: and(sender, paid),
-        Pending: inArray(requests.status, ['open', 'paying', 'checking', 'underpaid']),
+        Pending: or(needsReview, inArray(requests.status, ['open', 'paying', 'checking', 'underpaid'])),
         Shop: and(owner, eq(requests.kind, 'charge')),
         Settled: paid,
       }
@@ -58,7 +67,14 @@ export function activityRoutes(s: Services) {
         ? sql`position(lower(${q}) in lower(concat_ws(' ',${requests.id},${requests.label},${requests.recipient},${requests.fiatCurrency},${requests.kind},${requests.status},'USDC',${receipts.body}->>'payer',${receipts.body}->>'signature',${requests.usdcBase}::numeric / 1000000,${requests.fiatMinor}::numeric / 100)))>0`
         : undefined
       const rows = await s.db
-        .select({ bill: requests, receipt: receipts })
+        .select({
+          bill: requests,
+          receipt: receipts,
+          needsReview: sql<boolean>`(${needsReview})`,
+          reviewBase: sql<string | null>`case when ${owner} then
+          (select sum(${duplicates.creditedBase})::text from ${duplicates} where ${duplicates.requestId} = ${requests.id} and ${duplicates.status} = 'held')
+          else null end`,
+        })
         .from(requests)
         .leftJoin(receipts, and(eq(requests.id, receipts.requestId), eq(requests.cluster, receipts.cluster)))
         .where(
@@ -73,12 +89,14 @@ export function activityRoutes(s: Services) {
         )
         .orderBy(desc(at), desc(requests.id))
         .limit(PAGE + 1)
-      const items = rows.slice(0, PAGE).map(({ bill, receipt }) => {
+      const items = rows.slice(0, PAGE).map(({ bill, receipt, needsReview, reviewBase }) => {
         const body = receipt?.body as Receipt | undefined
         return {
           ...publicBill(bill, receipt?.id ?? null),
           at: bill.updatedAt.toISOString(),
           incoming: bill.ownerWallet === address,
+          needsReview,
+          reviewBase,
           receipt: body ?? null,
         }
       })

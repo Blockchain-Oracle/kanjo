@@ -175,9 +175,11 @@ export function receiptDetails(r: NonNullable<ReturnType<typeof useReceipt>['dat
     { label: 'Network fee', value: formatUnits(BigInt(r.feeLamports), 9) + ' SOL' },
     { label: 'Fee payer', value: address === r.feePayer ? 'You' : shortAddress(r.feePayer), copy: r.feePayer },
   ]
+  if (r.acceptedByRecipient && r.creditedBase !== r.requestedBase)
+    rows.splice(1, 0, { label: 'Requested', value: usdcAmount(r.requestedBase) }, { label: 'Accepted', value: usdcAmount(r.creditedBase) })
   const proof = [
     { label: 'Request', value: shortAddress(r.reference), copy: r.reference },
-    { label: 'Transaction', value: shortAddress(r.signature), copy: r.signature },
+    { label: (r.parts?.length ?? 0) > 1 ? 'Last transfer' : 'Transaction', value: shortAddress(r.signature), copy: r.signature },
   ]
   return {
     primary,
@@ -187,7 +189,12 @@ export function receiptDetails(r: NonNullable<ReturnType<typeof useReceipt>['dat
     proof,
     incoming,
     amount: usdcAmount(r.creditedBase),
-    fiat: lockedFiat(r.fiatMinor, r.fiatCurrency, locale),
+    parts: (r.parts ?? []).map((part) => ({
+      signature: part.signature,
+      amount: usdcAmount(part.creditedBase),
+      link: CLUSTERS[r.cluster].explorerTx(part.signature),
+    })),
+    fiat: (r.acceptedByRecipient ? 'Requested · ' : '') + lockedFiat(r.fiatMinor, r.fiatCurrency, locale),
     network: CLUSTERS[r.cluster].label,
     explorer: CLUSTERS[r.cluster].explorerTx(r.signature),
   }

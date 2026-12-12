@@ -421,3 +421,18 @@
     min-height: 52px;
   }
 }
+.payment-review .button,
+.payment-review a.spread {
+  min-height: 48px;
+  height: auto;
+  padding: 12px 14px;
+  white-space: normal;
+}
+.payment-review a.spread {
+  padding-inline: 0;
+  color: var(--text);
+}
+.payment-review .spread {
+  flex-wrap: wrap;
+  gap: 7px;
+}
