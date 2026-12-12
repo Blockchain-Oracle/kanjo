@@ -63,12 +63,12 @@ async function partial(s: Services, bill: Bill, attempt: Attempt) {
   return partiallySignTransaction([signer.keyPair], raw)
 }
 export type Approval = { feeLamports: string; rentLamports: string; usdcBase: string }
-export async function prepare(s: Services, id: string, payer: string, cluster: ClusterId, approval: Approval) {
+export async function prepare(s: Services, id: string, payer: string, cluster: ClusterId, approval: Approval | 'solana-pay') {
   return s.db.transaction(async (tx) => {
     const bill = await lockBill(tx, id)
     if (bill.cluster !== cluster || !['open', 'paying'].includes(bill.status) || bill.expiresAt.getTime() <= Date.now())
       throw conflict('Check the network and request status before paying.')
-    if (approval.usdcBase !== String(bill.usdcBase)) throw conflict('Review the requested amount again.')
+    if (approval !== 'solana-pay' && approval.usdcBase !== String(bill.usdcBase)) throw conflict('Review the requested amount again.')
     const [existing] = await tx.select().from(attempts).where(live(id))
     const rpc = s.chain.rpc(cluster)
     if (existing && (existing.payer !== payer || existing.status !== 'open'))
@@ -79,7 +79,7 @@ export async function prepare(s: Services, id: string, payer: string, cluster: C
     )
       throw conflict('The previous approval window has closed. Checking for a payment before retrying.')
     const { costs, block, transaction, source } = await buildRequestMessage(s, { ...bill, status: 'open' }, payer, cluster)
-    if (costs.feeLamports !== approval.feeLamports || costs.rentLamports !== approval.rentLamports)
+    if (approval !== 'solana-pay' && (costs.feeLamports !== approval.feeLamports || costs.rentLamports !== approval.rentLamports))
       throw conflict('The fee or account setup cost changed. Review the new total first.')
     const [sol, account] = await Promise.all([
       rpc.getBalance(address(payer), { commitment: 'confirmed' }).send(),

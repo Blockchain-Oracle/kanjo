@@ -13,6 +13,7 @@ import {
   formatUnits,
   isFiatCurrency,
   money,
+  solanaPayLink,
   qrPath,
   usdcAmount,
   statusText,
@@ -326,12 +327,12 @@ export function BillEntry({ kind }: { kind: BillKind }) {
     </Screen>
   )
 }
-function QR({ url }: { url: string }) {
+function QR({ url, label }: { url: string; label: string }) {
   const { path, size } = useMemo(() => qrPath(url), [url])
   return (
     <View
       accessible
-      accessibilityLabel="Scan to open this request"
+      accessibilityLabel={label}
       style={{ alignSelf: 'center', maxWidth: '100%', width: 240, aspectRatio: 1, borderRadius: 12, overflow: 'hidden' }}
     >
       <Svg width="100%" height="100%" viewBox={'0 0 ' + size + ' ' + size}>
@@ -350,6 +351,8 @@ export function LiveBill({ id }: { id: string }) {
   const signed = isSignedIn(address, useSession())
   const live = useLiveBill(api, API_URL, id, useNow(1000), useOnline(), signed ? address : undefined)
   const { bill, query } = live
+  const [external, setExternal] = useState(false)
+  const payLink = solanaPayLink(API_URL, id)
   const { cluster } = usePrefs()
   const url = (process.env.EXPO_PUBLIC_SHARE_ORIGIN ?? APP_ORIGIN) + '/r/' + id
   const local = API_URL.startsWith('http://localhost') && !process.env.EXPO_PUBLIC_SHARE_ORIGIN
@@ -369,6 +372,7 @@ export function LiveBill({ id }: { id: string }) {
   const kind = bill.kind === 'charge' ? 'charge' : 'request'
   const store = billStore(bill.cluster, kind)
   const last = store.get().last
+  const qrLabel = 'Scan for ' + usdcAmount(bill.usdcBase) + ' on Solana ' + CLUSTERS[bill.cluster].label
   const owner = live.owner || (!!address && last?.address === address && last.id === bill.id)
   const checkingOwner = signed && live.ownership.isPending
   const settling = bill.status === 'checking' || (bill.status === 'paying' && bill.submitted)
@@ -435,7 +439,7 @@ export function LiveBill({ id }: { id: string }) {
                 <T role="bodySm">Local request. Set a reachable web preview address to share.</T>
               ) : (
                 <>
-                  <QR url={url} />
+                  <QR url={url} label={qrLabel} />
                   <CopyButton text={url} label="Copy link" />
                 </>
               )
@@ -481,6 +485,41 @@ export function LiveBill({ id }: { id: string }) {
             <ReviewCosts key={id + address + cluster} bill={bill} payer={address} />
           )
         ) : null}
+        {!owner && !checkingOwner && live.open && !query.isError && cluster === bill.cluster && (
+          <>
+            <Button kind="secondary" onPress={() => setExternal(true)}>
+              {payLink ? 'Pay from another wallet' : 'Open on another device'}
+            </Button>
+            <Sheet
+              open={external}
+              title={payLink ? 'Pay from another wallet' : 'Open on another device'}
+              onClose={() => setExternal(false)}
+            >
+              <View style={{ gap: 14 }}>
+                <T role="title">
+                  {usdcAmount(bill.usdcBase)} · {CLUSTERS[bill.cluster].label}
+                </T>
+                <QR url={payLink ?? url} label={qrLabel} />
+                <T role="bodySm">
+                  {payLink
+                    ? 'Scan with a Solana Pay wallet. Confirm the recipient and network before approving.'
+                    : 'Scan in Kanjo to open the request.'}
+                </T>
+                {payLink && (
+                  <Button
+                    onPress={() =>
+                      void Linking.openURL(payLink).catch(() =>
+                        Alert.alert('No compatible wallet opened', 'Scan the code from a Solana Pay wallet instead.'),
+                      )
+                    }
+                  >
+                    Open wallet
+                  </Button>
+                )}
+              </View>
+            </Sheet>
+          </>
+        )}
         {live.error ? <T role="bodySm">{live.error}</T> : null}
       </View>
     </Screen>

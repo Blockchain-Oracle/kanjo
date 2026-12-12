@@ -26,6 +26,8 @@ const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/
 export function createApp(s: Services) {
   const appOrigin = new URL(s.config.APP_ORIGIN).origin
   const allowed = (origin: string) => origin === appOrigin || (s.config.NODE_ENV !== 'production' && LOCAL_ORIGIN.test(origin))
+  // Wallets fetch the public Solana Pay instruction without cookies or a Kanjo session.
+  const walletCors = cors({ origin: '*', allowHeaders: ['Content-Type'], allowMethods: ['GET', 'POST', 'OPTIONS'], maxAge: 600 })
   const corsForV1 = cors({
     origin: (origin) => (allowed(origin) ? origin : null),
     allowHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key'],
@@ -52,7 +54,11 @@ export function createApp(s: Services) {
       }
     })
     // CORS for the web app's calls; the WebSocket upgrade has its own Origin check below.
-    .use('/v1/*', async (c, next) => (c.req.path === '/v1/ws' ? next() : corsForV1(c, next)))
+    .use('/v1/*', async (c, next) => {
+      if (c.req.path === '/v1/ws') return next()
+      if (/^\/v1\/requests\/[^/]+\/solana-pay$/.test(c.req.path)) return walletCors(c, next)
+      return corsForV1(c, next)
+    })
     .get(
       '/v1/ws',
       async (c, next) => {

@@ -1,8 +1,17 @@
-import { AddressSchema, ClusterSchema, PublicIdSchema, isBase58Address } from '@kanjo/domain'
+import {
+  CLUSTERS,
+  usdcAmount,
+  formatUnits,
+  shortAddress,
+  AddressSchema,
+  ClusterSchema,
+  PublicIdSchema,
+  isBase58Address,
+} from '@kanjo/domain'
 import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { receipts } from '../db/schema'
+import { receipts, requests } from '../db/schema'
 import type { Receipt } from '../jobs/payments'
 import { prepare, submit } from '../chain/payment'
 import { ApiError, notFound } from '../lib/errors'
@@ -26,7 +35,47 @@ export function paymentRoutes(s: Services) {
   const auth = requireSession(s)
   const perPayer = new MissLimiter(12, 240)
   const reads = new MissLimiter(120, 3600)
+  // The wallet receives a partially signed transaction and broadcasts it itself. Its
+  // account field is a proposed fee payer, never proof of identity or of payment.
+  async function payable(id: string) {
+    const [row] = await s.db
+      .select({ cluster: requests.cluster, status: requests.status, expiresAt: requests.expiresAt })
+      .from(requests)
+      .where(eq(requests.id, id))
+    if (!row) throw notFound('This request could not be found.')
+    if (row.status === 'paid') throw new ApiError(409, 'already-paid', 'This request has already been paid.')
+    if (!['open', 'paying'].includes(row.status) || row.expiresAt.getTime() <= Date.now())
+      throw new ApiError(409, 'request-closed', 'This request is no longer open.')
+    return row.cluster
+  }
   return new Hono()
+    .get('/requests/:id/solana-pay', idParam, async (c) => {
+      c.header('Cache-Control', 'no-store')
+      reads.take(clientIp(c))
+      const cluster = await payable(c.req.valid('param').id)
+      return c.json({ label: 'Kanjo · ' + CLUSTERS[cluster].label, icon: new URL('/icon-192.png', s.config.APP_ORIGIN).href })
+    })
+    .post('/requests/:id/solana-pay', idParam, valid('json', z.object({ account: AddressSchema.refine(isBase58Address) })), async (c) => {
+      c.header('Cache-Control', 'no-store')
+      const { account } = c.req.valid('json')
+      const { id } = c.req.valid('param')
+      perPayer.take(account)
+      s.rpcMisses.take(clientIp(c))
+      const cluster = await payable(id)
+      const order = await prepare(s, id, account, cluster, 'solana-pay')
+      const sol = (value: string) => formatUnits(BigInt(value), 9) + ' SOL'
+      const rent = order.costs.rentLamports === '0' ? '' : ' · Account setup ' + sol(order.costs.rentLamports)
+      const message =
+        CLUSTERS[cluster].label +
+        ' · Pay ' +
+        usdcAmount(order.usdcBase) +
+        ' to ' +
+        shortAddress(order.recipient) +
+        ' · Fee ' +
+        sol(order.costs.feeLamports) +
+        rent
+      return c.json({ transaction: order.transaction, message })
+    })
     .post('/requests/:id/attempts', auth, idParam, valid('json', approval), async (c) => {
       const input = c.req.valid('json')
       if (!c.var.session.wallets.includes(input.payer)) throw new ApiError(403, 'wallet-required', 'Verify this wallet before paying.')

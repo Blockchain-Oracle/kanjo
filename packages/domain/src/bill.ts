@@ -62,3 +62,15 @@ export function lockedFiat(minor: string, code: string, locale: string) {
   const formatter = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   return formatter.format(Number(exact)) + ' ' + code
 }
+
+/** Wallets require an HTTPS transaction request. Local HTTP builds share their ordinary Kanjo link. */
+export function solanaPayLink(origin: string, id: string) {
+  if (!PublicIdSchema.safeParse(id).success) return null
+  try {
+    const url = new URL('/v1/requests/' + id + '/solana-pay', origin)
+    if (url.protocol !== 'https:' || url.username || url.password) return null
+    return 'solana:' + url.href
+  } catch {
+    return null
+  }
+}
