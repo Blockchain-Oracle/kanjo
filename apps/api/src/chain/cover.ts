@@ -74,8 +74,13 @@ export async function quoteDirect(
   read: Tx | Services['db'] = s.db,
 ) {
   const request = { ...bill, status: bill.status === 'paying' ? 'open' : bill.status }
+  // A direct Send (including a cash-out deposit) always pays its own fees.
+  // Both review and approval use this boundary, including retries.
+  const eligible = bill.kind === 'request' || bill.kind === 'charge'
+  if (!eligible && existing?.sponsor) throw changed()
   const previous = existing?.sponsor
   const direct = await buildRequestMessage(s, request, payer, cluster, previous?.address)
+  if (!eligible) return { ...direct, cover: plan('self') }
   if (previous) {
     if (previous.feeLamports !== direct.costs.feeLamports || previous.rentLamports !== direct.costs.rentLamports) throw changed()
     return { ...direct, cover: plan(previous.reason, previous.address) }
