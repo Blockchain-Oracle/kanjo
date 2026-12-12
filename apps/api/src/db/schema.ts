@@ -160,7 +160,8 @@ export const requests = pgTable(
 )
 
 /** A reviewed route is never a live attempt. Unsigned candidates expire without blocking the request. */
-export type SwapReview = {
+export type SwapReview = RaydiumReview | import('../chain/jupiter-payment').JupiterReview
+export type RaydiumReview = {
   source: 'raydium'
   via: { mint: string; account: string }
   routeRentLamports: string

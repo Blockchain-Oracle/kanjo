@@ -21,6 +21,11 @@ import { valid } from '../lib/validate'
 import type { Services } from '../services'
 import { requireSession } from './auth'
 const amount = z.string().regex(/^\d{1,20}$/)
+const mainnetSwap = z.object({
+  cluster: z.literal('mainnet'),
+  payer: AddressSchema.refine(isBase58Address),
+  mint: AddressSchema.refine(isBase58Address),
+})
 const devnetSwap = z.object({ cluster: z.literal('devnet'), payer: AddressSchema.refine(isBase58Address) })
 const approval = z
   .object({
@@ -52,6 +57,28 @@ export function paymentRoutes(s: Services) {
     return row.cluster
   }
   return new Hono()
+    .post('/requests/:id/swap-quote', auth, idParam, valid('json', mainnetSwap.strict()), async (c) => {
+      const { payer, cluster, mint } = c.req.valid('json')
+      if (!c.var.session.wallets.includes(payer)) throw notFound('Sign in with the paying wallet.')
+      perPayer.take(payer)
+      s.rpcMisses.take(clientIp(c))
+      c.header('Cache-Control', 'private, no-store')
+      return c.json(await swapQuote(s, c.req.valid('param').id, payer, cluster, mint))
+    })
+    .post(
+      '/requests/:id/swap-approval',
+      auth,
+      idParam,
+      valid('json', mainnetSwap.extend({ quoteId: z.string().uuid() }).strict()),
+      async (c) => {
+        const { payer, quoteId, cluster, mint } = c.req.valid('json')
+        if (!c.var.session.wallets.includes(payer)) throw notFound('Sign in with the paying wallet.')
+        perPayer.take(payer)
+        s.rpcMisses.take(clientIp(c))
+        c.header('Cache-Control', 'private, no-store')
+        return c.json(await approveSwap(s, c.req.valid('param').id, payer, quoteId, cluster, mint))
+      },
+    )
     .post('/requests/:id/sol-quote', auth, idParam, valid('json', devnetSwap.strict()), async (c) => {
       const { payer } = c.req.valid('json')
       if (!c.var.session.wallets.includes(payer)) throw notFound('Sign in with the paying wallet.')

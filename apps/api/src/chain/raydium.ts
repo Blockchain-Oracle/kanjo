@@ -1,3 +1,4 @@
+import { simulateAtSnapshot } from './rpc'
 import { CLUSTERS } from '@kanjo/domain'
 import { getCreateAssociatedTokenIdempotentInstruction } from '@solana-program/token'
 import {
@@ -19,7 +20,7 @@ import { z } from 'zod'
 import { SOL_MINT, TOKEN_PROGRAM } from './service'
 import type { Services } from '../services'
 import type { Bill } from './payment'
-import type { SwapReview } from '../db/schema'
+import type { RaydiumReview } from '../db/schema'
 import { ApiError } from '../lib/errors'
 
 const base = 'https://transaction-v1-devnet.raydium.io'
@@ -58,7 +59,7 @@ async function read(endpoint: string, body?: object) {
   }
   throw new ApiError(503, 'route-offline', 'Couldn’t reach Raydium. Check again in a moment.')
 }
-function verifyRoute(instructions: readonly Instruction[], review: SwapReview) {
+function verifyRoute(instructions: readonly Instruction[], review: RaydiumReview) {
   const [wrap, swap, close] = instructions
   if (!wrap || !swap || !close || instructions.length !== 3 || instructions.some((ix) => String(ix.programAddress) !== router))
     throw unavailable()
@@ -107,7 +108,7 @@ const parsed = (data: unknown, expectedMint: string = mint) => {
 }
 // Verify the destination delta independently of the swap provider. Pin fees and
 // new account rent on both sides of the approval, and bound total SOL outflow.
-export async function simulateRoute(s: Services, tx: Transaction, review: SwapReview, approval: boolean) {
+export async function simulateRoute(s: Services, tx: Transaction, review: RaydiumReview, approval: boolean) {
   const rpc = s.chain.rpc('devnet'),
     payer = address(review.payer),
     target = address(review.target),
@@ -130,15 +131,17 @@ export async function simulateRoute(s: Services, tx: Transaction, review: SwapRe
     throw unavailable()
   if (wallet.lamports < BigInt(review.maximum) + fee.value + rent)
     throw new ApiError(409, 'need-sol', 'Not enough Devnet SOL for the swap, fee and account setup.')
-  const simulation = await rpc
-    .simulateTransaction(getBase64EncodedWireTransaction(tx), {
-      encoding: 'base64',
-      commitment: 'confirmed',
-      sigVerify: false,
-      minContextSlot: before.context.slot,
-      accounts: { encoding: 'jsonParsed', addresses: [payer, target, via] },
-    })
-    .send()
+  const simulation = await simulateAtSnapshot(() =>
+    rpc
+      .simulateTransaction(getBase64EncodedWireTransaction(tx), {
+        encoding: 'base64',
+        commitment: 'confirmed',
+        sigVerify: false,
+        minContextSlot: before.context.slot,
+        accounts: { encoding: 'jsonParsed', addresses: [payer, target, via] },
+      })
+      .send(),
+  )
   const [remaining, received, routed] = simulation.value.accounts ?? []
   if (
     simulation.value.err ||
@@ -225,7 +228,7 @@ export async function buildDevnetSwap(s: Services, bill: Bill, payer: string) {
   if (priority?.programAddress !== compute || limit?.programAddress !== compute || priority.data?.[0] !== 3 || limit.data?.[0] !== 2)
     throw unavailable()
   const expiresAt = new Date(Math.min(Date.now() + 30000, bill.expiresAt.getTime()))
-  const review: SwapReview = {
+  const review: RaydiumReview = {
     source: 'raydium',
     via,
     routeRentLamports: '',

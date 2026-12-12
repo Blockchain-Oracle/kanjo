@@ -130,7 +130,8 @@ export class Jupiter {
   /** Route state for a mint: true, false, or null before its first check or past its time. */
   route(mint: string): { route: boolean | null; routeCheckedAt: string | null } {
     const known = this.routes.get(mint)
-    if (!known || Date.now() - known.checkedAt > 2 * ROUTE_CHECK_TTL_MS) return { route: null, routeCheckedAt: known ? new Date(known.checkedAt).toISOString() : null }
+    if (!known || Date.now() - known.checkedAt > 2 * ROUTE_CHECK_TTL_MS)
+      return { route: null, routeCheckedAt: known ? new Date(known.checkedAt).toISOString() : null }
     return { route: known.ok, routeCheckedAt: new Date(known.checkedAt).toISOString() }
   }
 
@@ -208,21 +209,74 @@ export class Jupiter {
     try {
       await this.db
         .insert(marketSnapshots)
-        .values({ key: ROUTES_KEY, value, source: 'jupiter', updatedAt: now, sourceAt: now, expiresAt: new Date(now.getTime() + ROUTE_CHECK_TTL_MS) })
-        .onConflictDoUpdate({ target: marketSnapshots.key, set: { value, updatedAt: now, sourceAt: now, expiresAt: new Date(now.getTime() + ROUTE_CHECK_TTL_MS) } })
+        .values({
+          key: ROUTES_KEY,
+          value,
+          source: 'jupiter',
+          updatedAt: now,
+          sourceAt: now,
+          expiresAt: new Date(now.getTime() + ROUTE_CHECK_TTL_MS),
+        })
+        .onConflictDoUpdate({
+          target: marketSnapshots.key,
+          set: { value, updatedAt: now, sourceAt: now, expiresAt: new Date(now.getTime() + ROUTE_CHECK_TTL_MS) },
+        })
     } catch (error) {
       console.error('route save failed', (error as Error).message)
     }
   }
 
-  private call<T>(lane: Lane, path: string, params: Record<string, string>): Promise<T> {
+  // Payment builds share the same bounded lane and per-organisation budget as prices.
+  async paymentQuote(mint: string, amount: string, swapMode: 'ExactOut' | 'ExactIn') {
+    try {
+      return await this.call<unknown>('quote', '/swap/v1/quote', {
+        inputMint: mint,
+        outputMint: MAINNET_USDC,
+        amount,
+        slippageBps: String(SLIPPAGE_BPS),
+        swapMode,
+        maxAccounts: '30',
+        restrictIntermediateTokens: 'true',
+      })
+    } catch (e) {
+      if (noRouteCode(e)) return null
+      throw e
+    }
+  }
+  paymentInstructions(quoteResponse: object, userPublicKey: string, destinationTokenAccount: string) {
+    return this.call<unknown>(
+      'quote',
+      '/swap/v1/swap-instructions',
+      {},
+      {
+        quoteResponse,
+        userPublicKey,
+        destinationTokenAccount,
+        wrapAndUnwrapSol: true,
+        skipUserAccountsRpcCalls: false,
+        dynamicComputeUnitLimit: false,
+      },
+    )
+  }
+  paymentBuild(mint: string, amount: string, taker: string) {
+    return this.call<unknown>('quote', '/swap/v2/build', {
+      inputMint: mint,
+      outputMint: MAINNET_USDC,
+      amount,
+      taker,
+      slippageBps: String(SLIPPAGE_BPS),
+      maxAccounts: '24',
+    })
+  }
+
+  private call<T>(lane: Lane, path: string, params: Record<string, string>, body?: object): Promise<T> {
     if (this.lanes.quote.length + this.lanes.sweep.length >= JUPITER_QUEUE_MAX) {
       return Promise.reject(new ApiError(503, 'jupiter-busy', 'Quotes are busy; try again in a few seconds', 2))
     }
     const url = new URL(`${BASE}${path}`)
     for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value)
     return new Promise<T>((resolve, reject) => {
-      this.lanes[lane].push(() => this.fetchJson<T>(url, path).then(resolve, reject))
+      this.lanes[lane].push(() => this.fetchJson<T>(url, path, body).then(resolve, reject))
       void this.drain()
     })
   }
@@ -244,11 +298,17 @@ export class Jupiter {
     }
   }
 
-  private async fetchJson<T>(url: URL, endpoint: string): Promise<T> {
+  private async fetchJson<T>(url: URL, endpoint: string, body?: object): Promise<T> {
     this.usage.count('jupiter', endpoint)
     let response: Response
     try {
-      response = await fetch(url, { headers: { accept: 'application/json', 'x-api-key': this.apiKey }, signal: AbortSignal.timeout(TIMEOUT_MS) })
+      response = await fetch(url, {
+        method: body ? 'POST' : 'GET',
+        body: body ? JSON.stringify(body) : undefined,
+        redirect: 'error',
+        headers: { accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}), 'x-api-key': this.apiKey },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      })
     } catch (error) {
       throw new ProviderError('jupiter', null, `Jupiter unreachable: ${(error as Error).name}`)
     }

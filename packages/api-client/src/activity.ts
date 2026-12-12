@@ -48,13 +48,16 @@ function describe(item: Entry, locale: string, hidden: boolean) {
   const other = receipt ? (incoming ? receipt.payer : receipt.recipient) : null
   const detail = item.label || (other ? (incoming ? 'From ' : 'To ') + shortAddress(other) : charge ? 'Shop charge' : 'Payment request')
   const paidSol = !incoming && receipt?.paidSol
-  const amount = paidSol
-    ? hidden
-      ? '•••• SOL'
-      : '−' + formatUnits(BigInt(paidSol), 9) + ' SOL'
-    : hidden
-      ? '•••• USDC'
-      : (paid ? (incoming ? '+' : '−') : '') + usdcAmount(item.reviewBase ?? receipt?.creditedBase ?? item.usdcBase)
+  const input = incoming ? null : receipt?.jupiter
+  const amount = input
+    ? (hidden ? '•••• ' : '−' + input.shown + ' ') + input.symbol
+    : paidSol
+      ? hidden
+        ? '•••• SOL'
+        : '−' + formatUnits(BigInt(paidSol), 9) + ' SOL'
+      : hidden
+        ? '•••• USDC'
+        : (paid ? (incoming ? '+' : '−') : '') + usdcAmount(item.reviewBase ?? receipt?.creditedBase ?? item.usdcBase)
   const date = new Date(item.at)
   const day = item.needsReview
     ? 'Needs a look'
@@ -63,7 +66,8 @@ function describe(item: Entry, locale: string, hidden: boolean) {
       : date.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })
   return {
     id: item.id,
-    symbol: paidSol ? 'SOL' : 'USDC',
+    symbol: input?.symbol ?? (paidSol ? 'SOL' : 'USDC'),
+    image: input ? input.image : undefined,
     name,
     detail,
     day,
@@ -110,8 +114,9 @@ export function useActivity(api: ApiClient, scope: Scope, locale: string, hidden
     !q &&
     !week.isError &&
     week.data &&
-    (week.data.sent !== '0' || week.data.received !== '0' || (!!week.data.sentSol && week.data.sentSol !== '0'))
+    (week.data.assets?.length || week.data.sent !== '0' || week.data.received !== '0' || (!!week.data.sentSol && week.data.sentSol !== '0'))
       ? {
+          assets: hidden ? [] : (week.data.assets ?? []).map((a) => ['Paid with ' + a.symbol + ' · ' + shortAddress(a.mint), a.amount]),
           sentSol: hidden || !week.data.sentSol || week.data.sentSol === '0' ? null : formatUnits(BigInt(week.data.sentSol), 9) + ' SOL',
           sent: hidden ? '••••' : usdcAmount(week.data.sent),
           received: hidden ? '••••' : usdcAmount(week.data.received),
@@ -149,6 +154,11 @@ export async function paymentCsv(api: ApiClient, scope: Scope, range: (typeof EX
       'Receipt',
       'Swapped SOL',
       'Account setup SOL',
+      'Swap provider',
+      'Input mint',
+      'Input symbol',
+      'Input amount',
+      'USDC change',
     ],
   ]
   let position: Page | null = null
@@ -175,6 +185,11 @@ export async function paymentCsv(api: ApiClient, scope: Scope, range: (typeof EX
         item.receiptId,
         r.paidSol ? formatUnits(BigInt(r.paidSol), 9) : '',
         r.rentLamports ? formatUnits(BigInt(r.rentLamports), 9) : '',
+        r.jupiter ? 'Jupiter' : r.paidSol ? 'Raydium' : '',
+        r.jupiter?.mint ?? (r.paidSol ? 'So11111111111111111111111111111111111111112' : ''),
+        r.jupiter?.symbol ?? (r.paidSol ? 'SOL' : ''),
+        r.jupiter?.shown ?? (r.paidSol ? formatUnits(BigInt(r.paidSol), 9) : ''),
+        r.jupiter ? formatUnits(BigInt(r.jupiter.change), 6) : '',
       ])
     }
     position = result.next

@@ -89,6 +89,12 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
             <span>Sent</span>
             <strong>{summary.sent}</strong>
           </div>
+          {summary.assets.map(([label, value]) => (
+            <div key={label} className="spread">
+              <span>{label}</span>
+              <strong>{value}</strong>
+            </div>
+          ))}
           {summary.sentSol && (
             <div className="spread">
               <span>Paid with SOL</span>
@@ -128,7 +134,10 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
           <div className="list">
             {rows.map((row) => (
               <Link className="row activity-payment" key={row.id} to="/r/$id" params={{ id: row.id }}>
-                <Logo symbol={row.symbol} src={rates.data?.value.coins[row.symbol === 'SOL' ? 'solana' : 'usd-coin']?.image} />
+                <Logo
+                  symbol={row.symbol}
+                  src={row.image !== undefined ? row.image : rates.data?.value.coins[row.symbol === 'SOL' ? 'solana' : 'usd-coin']?.image}
+                />
                 <span className="row-main">
                   <span className="row-title">{row.name}</span>
                   <span className="row-sub">{row.detail}</span>

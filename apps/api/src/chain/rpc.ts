@@ -6,7 +6,13 @@
  * keyed URL never reaches a log or an error message.
  */
 import type { ClusterId } from '@kanjo/domain'
-import { createDefaultRpcTransport, createSolanaRpcFromTransport, type RpcTransport } from '@solana/kit'
+import {
+  isSolanaError,
+  SOLANA_ERROR__JSON_RPC__SERVER_ERROR_MIN_CONTEXT_SLOT_NOT_REACHED,
+  createDefaultRpcTransport,
+  createSolanaRpcFromTransport,
+  type RpcTransport,
+} from '@solana/kit'
 
 import { ProviderError } from '../lib/errors'
 import type { Provider, Usage } from '../lib/usage'
@@ -59,4 +65,17 @@ function describe(error: unknown): string {
   if (context?.statusCode) return `HTTP ${context.statusCode}`
   if (error instanceof Error && error.name === 'TimeoutError') return 'timeout'
   return error instanceof Error ? error.name : 'error'
+}
+
+// A load-balanced read can reach a node behind the account snapshot. Retain
+// the minimum slot and the identical bytes on every simulation retry.
+export async function simulateAtSnapshot<T>(simulate: () => Promise<T>): Promise<T> {
+  for (let retry = 0; ; retry++) {
+    try {
+      return await simulate()
+    } catch (e) {
+      if (retry >= 3 || !isSolanaError(e, SOLANA_ERROR__JSON_RPC__SERVER_ERROR_MIN_CONTEXT_SLOT_NOT_REACHED)) throw e
+      await new Promise((resolve) => setTimeout(resolve, 350 * (retry + 1)))
+    }
+  }
 }

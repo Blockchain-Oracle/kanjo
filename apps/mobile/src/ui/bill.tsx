@@ -584,7 +584,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
 
   const palette = useEmber()
   const [expanded, setExpanded] = useState(false)
-  const [swap, setSwap] = useState(false)
+  const [swap, setSwap] = useState<string | null>(null)
   const then = '/r/' + id
   const say = (amount: string) => formatUnits(BigInt(amount), 9) + ' SOL'
   const quote = costs.data
@@ -610,8 +610,18 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
         ) : null}
       </Panel>
     )
-  if (cluster === 'devnet' && (quote.activeRoute === 'swap' || (swap && !quote.activeRoute)))
-    return <SolReview bill={bill} payer={payer} recipient={quote.recipient} back={quote.activeRoute ? null : () => setSwap(false)} />
+  const input = quote.activeRoute === 'swap' ? quote.activeMint : quote.activeRoute ? null : swap
+  if (input)
+    return (
+      <SwapReview
+        key={input}
+        mint={input}
+        bill={bill}
+        payer={payer}
+        recipient={quote.recipient}
+        back={quote.activeRoute ? null : () => setSwap(null)}
+      />
+    )
   return (
     <Panel>
       {!quote.activeRoute && (
@@ -620,14 +630,14 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
           <View accessibilityRole="radiogroup" accessibilityLabel="Payment asset" style={{ gap: 6 }}>
             {options.slice(0, expanded ? undefined : 2).map((o) => {
               const selected = o.method === 'direct'
-              const disabled = busy || !o.enabled || o.method === 'jupiter'
+              const disabled = busy || !o.enabled
               return (
                 <Pressable
                   key={o.key}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: selected, disabled }}
                   disabled={disabled}
-                  onPress={() => setSwap(o.method === 'raydium')}
+                  onPress={() => setSwap(o.method === 'direct' ? null : o.mint)}
                   style={({ pressed }) => ({
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -649,7 +659,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
                       <T role="bodySm">{o.balance}</T>
                     </View>
                     <T role="rowSub" tone="fg2">
-                      {o.method === 'jupiter' ? 'Swap unavailable' : o.label}
+                      {o.label}
                     </T>
                   </View>
                   {selected && <Icon name="check-circle" size={21} color={palette.fg} />}
@@ -716,9 +726,21 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
   )
 }
 
-function SolReview({ bill, payer, recipient, back }: { bill: Bill; payer: string; recipient: string; back: (() => void) | null }) {
+function SwapReview({
+  bill,
+  payer,
+  recipient,
+  mint,
+  back,
+}: {
+  mint: string
+  bill: Bill
+  payer: string
+  recipient: string
+  back: (() => void) | null
+}) {
   const { checkWallet, signTransfer } = useTransferWallet(bill.cluster, payer)
-  const swap = useSwapPayment(api, bill, payer, recipient, queries, useNow(1000), checkWallet)
+  const swap = useSwapPayment(api, bill, payer, recipient, mint, queries, useNow(1000), checkWallet)
 
   return (
     <Panel>
@@ -731,15 +753,45 @@ function SolReview({ bill, payer, recipient, back }: { bill: Bill; payer: string
         <>
           <T role="rowTitle">{swap.route}</T>
           <T role="rowSub">{swap.countdown}</T>
+          {swap.details && (
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Logo src={swap.details.image} symbol={swap.details.symbol} size={32} />
+                <View style={{ flex: 1 }}>
+                  <T role="buttonSm">{swap.details.symbol}</T>
+                  <T role="rowSub" selectable>
+                    {swap.details.input}
+                  </T>
+                </View>
+              </View>
+              {swap.details.issuer && <T role="bodySm">Tokenized asset · Issued by {swap.details.issuer}</T>}
+              <T role="rowSub">{swap.details.venues.join(' · ')}</T>
+              {swap.details.marks.map((pool, i) => (
+                <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Logo src={pool.base} symbol={pool.name} size={22} />
+                  <Logo src={pool.quote} symbol="USDC" size={22} />
+                  <View style={{ flex: 1 }}>
+                    <T role="rowSub">
+                      {pool.name}
+                      {pool.liquidity != null ? ' · $' + Math.round(pool.liquidity).toLocaleString(LOCALE) + ' liquidity' : ''}
+                    </T>
+                  </View>
+                </View>
+              ))}
+            </>
+          )}
           {swap.lines.map(([label, value]) => (
             <Line key={label} label={label}>
               <T role="buttonSm">{value}</T>
             </Line>
           ))}
           {swap.impact ? <T role="bodySm">{swap.impact}</T> : null}
-          {swap.comparison ? (
+          {swap.comparison || swap.details ? (
             <>
-              <T role="bodySm">Test rate · {swap.comparison}</T>
+              <T role="bodySm">
+                {bill.cluster === 'devnet' ? 'Test rate · ' : ''}
+                {swap.comparison}
+              </T>
               <PriceCredit at={swap.at} locale={LOCALE} />
             </>
           ) : null}

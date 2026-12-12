@@ -68,6 +68,13 @@ export async function partial(s: Services, bill: Intent, attempt: Message) {
     throw conflict('The signing wallets have changed.')
   return partiallySignTransaction([signer.keyPair], raw)
 }
+// Leave time for the wallet handoff. An old signed message can still land
+// until expiry, so only the verification worker can release the attempt.
+export async function checkSigningWindow(s: Services, attempt: Attempt) {
+  const height = await s.chain.rpc(attempt.cluster).getBlockHeight({ commitment: 'confirmed' }).send()
+  if (!attempt.lastValidBlockHeight || attempt.lastValidBlockHeight - height < 32n)
+    throw new ApiError(409, 'closing-window', 'This approval is closing. Checking for a transfer before you can try again.')
+}
 export type Approval = { sponsor?: string | null; feeLamports: string; rentLamports: string; usdcBase: string }
 export async function prepare(s: Services, id: string, payer: string, cluster: ClusterId, approval: Approval | 'solana-pay') {
   return s.db.transaction(async (tx) => {
@@ -141,6 +148,7 @@ export async function prepare(s: Services, id: string, payer: string, cluster: C
     const simulation = await rpc.simulateTransaction(wire, { encoding: 'base64', sigVerify: false, commitment: 'confirmed' }).send()
     if (simulation.value.err !== null) throw conflict('Solana could not simulate this payment. Check your balances and try again.')
     if (bill.expiresAt.getTime() <= Date.now()) throw conflict('This request expired. Ask for a new one.')
+    if (existing) await checkSigningWindow(s, attempt)
     if (!existing) {
       await changeBill(s, tx, bill, 'paying')
       await queue(s, tx, attempt.id)

@@ -1,7 +1,8 @@
 import { reconcileCover } from '../chain/cover'
 import { randomBytes } from 'node:crypto'
 import { UNRESOLVED_ATTEMPT_STATUSES, CLUSTERS, type ClusterId } from '@kanjo/domain'
-import { readCredit, type ParsedTransaction, type Credit } from '@kanjo/solana'
+import { SOL_MINT } from '../chain/service'
+import { rawToShown, readCredit, type ParsedTransaction, type Credit } from '@kanjo/solana'
 import { finalizedReferences } from '../chain/reference'
 import { getTransactionDecoder, signature, type Base64EncodedWireTransaction } from '@solana/kit'
 import { and, eq, inArray, asc } from 'drizzle-orm'
@@ -16,7 +17,18 @@ export interface TransferPart {
   slot: string
   blockTime: string | null
 }
+export type SwapSpend = {
+  mint: string
+  symbol: string
+  image: string | null
+  raw: string
+  shown: string
+  change: string
+  mode: 'ExactOut' | 'ExactIn'
+  issuer: string | null
+}
 export interface Receipt {
+  jupiter?: SwapSpend
   paidSol?: string
   rentLamports?: string
   covered?: boolean
@@ -53,6 +65,7 @@ async function advance(
   credit?: Credit,
   networkDebit?: bigint,
   setupDebit?: bigint,
+  jupiter?: SwapSpend,
 ) {
   await s.db.transaction(async (tx) => {
     const bill = await lockBill(tx, a.requestId)
@@ -122,10 +135,12 @@ async function advance(
     if (networkDebit === undefined || networkDebit < credit.feeLamports) throw new Error('Network costs unavailable')
     const rent = setupDebit ?? networkDebit - credit.feeLamports
     const paidSol = networkDebit - credit.feeLamports - rent
-    if (a.swap && (!a.payMaxBase || paidSol <= 0n || paidSol > a.payMaxBase || rent < 0n || !credit.signers.includes(a.payer)))
+    const paidAmount = jupiter ? BigInt(jupiter.raw) : paidSol
+    if (a.swap && (!a.payMaxBase || paidAmount <= 0n || paidAmount > a.payMaxBase || rent < 0n || !credit.signers.includes(a.payer)))
       throw new Error('Swap debit did not match the reviewed limit')
     await issueReceipt(s, tx, bill, record.id, a.payer, credit, blockTime, now, undefined, {
-      ...(a.swap ? { paidSol: String(paidSol) } : {}),
+      ...(jupiter ? { jupiter } : {}),
+      ...(a.swap && a.payMint === SOL_MINT ? { paidSol: String(paidSol) } : {}),
       rentLamports: String(rent),
       covered: !!a.sponsor,
     })
@@ -144,7 +159,7 @@ export async function issueReceipt(
   blockTime: Date | null,
   now: Date,
   parts?: TransferPart[],
-  costs?: Pick<Receipt, 'rentLamports' | 'covered' | 'paidSol'>,
+  costs?: Pick<Receipt, 'rentLamports' | 'covered' | 'paidSol' | 'jupiter'>,
 ) {
   const [fulfilled] = await tx
     .insert(fulfillments)
@@ -205,7 +220,12 @@ async function verify(s: Services, id: string) {
   if (!item || !unresolved(item.a)) return
   const { a, bill } = item
   if (
-    (a.route !== 'usdc' && !(a.route === 'swap' && a.swap && a.cluster === 'devnet')) ||
+    (a.route !== 'usdc' &&
+      !(
+        a.route === 'swap' &&
+        a.swap &&
+        ((a.swap.source === 'raydium' && a.cluster === 'devnet') || (a.swap.source === 'jupiter' && a.cluster === 'mainnet'))
+      )) ||
     a.cluster !== bill.cluster ||
     !a.lastValidBlockHeight
   )
@@ -254,10 +274,13 @@ async function verify(s: Services, id: string) {
     if (credit.succeeded && (!parsed.meta.postTokenBalances || !parsed.meta.preTokenBalances)) return
     const debit = BigInt(parsed.meta.preBalances[0]!) - BigInt(parsed.meta.postBalances[0]!)
     let setup: bigint | undefined
+    let jupiter: SwapSpend | undefined
     if (a.swap && credit.succeeded) {
       const index = parsed.transaction.message.accountKeys.findIndex((key) => String(key.pubkey) === a.swap!.target)
       if (index < 0 || credit.account !== a.swap.target) throw new Error('Missing swap destination')
-      const via = parsed.transaction.message.accountKeys.findIndex((key) => String(key.pubkey) === a.swap!.via.account)
+      const swap = a.swap
+      const intermediary = swap.source === 'raydium' ? swap.via.account : swap.changeAccount
+      const via = parsed.transaction.message.accountKeys.findIndex((key) => String(key.pubkey) === intermediary)
       if (via < 0 || via === index) throw new Error('Missing intermediate swap account')
       const rentAt = (i: number) => BigInt(parsed.meta!.postBalances[i]!) - BigInt(parsed.meta!.preBalances[i]!)
       if (
@@ -269,8 +292,45 @@ async function verify(s: Services, id: string) {
       )
         throw new Error('Swap costs exceeded the review')
       setup = rentAt(index) + rentAt(via)
+      if (swap.source === 'jupiter') {
+        const net = (idx: number, mint: string, optionalBefore = false) => {
+          const lookup = (
+            rows: NonNullable<NonNullable<ParsedTransaction['meta']>['postTokenBalances']> | undefined | null,
+            optional: boolean,
+          ) => {
+            const found = rows?.find((t) => t.accountIndex === idx)
+            if (optional && !found) return 0n
+            if (!found || found.owner !== a.payer || found.mint !== mint) throw new Error('Unexpected swap token balance')
+            return BigInt(found.uiTokenAmount.amount)
+          }
+          return lookup(normalized.meta?.postTokenBalances, false) - lookup(normalized.meta?.preTokenBalances, optionalBefore)
+        }
+        const change = net(via, CLUSTERS.mainnet.usdcMint, true)
+        const inputIdx = parsed.transaction.message.accountKeys.findIndex((k) => String(k.pubkey) === swap.sourceAccount)
+        const sol = debit - credit.feeLamports - setup
+        const amount = swap.input === SOL_MINT ? sol : -net(inputIdx, swap.input)
+        if (
+          inputIdx < 0 ||
+          a.payMint !== swap.input ||
+          change < BigInt(swap.minimumChange) ||
+          (swap.input !== SOL_MINT && sol !== 0n) ||
+          (swap.mode === 'ExactIn' && amount !== BigInt(swap.maximum)) ||
+          (swap.mode === 'ExactOut' && change !== 0n)
+        )
+          throw new Error('Finalized swap change or input disagrees with the review')
+        jupiter = {
+          mint: swap.input,
+          symbol: swap.symbol,
+          image: swap.image,
+          raw: String(amount),
+          shown: rawToShown(amount, swap.decimals, swap.multiplier),
+          change: String(change),
+          mode: swap.mode,
+          issuer: swap.issuer,
+        }
+      }
     }
-    await advance(s, a, credit.succeeded ? 'finalized' : 'failed', credit, debit, setup)
+    await advance(s, a, credit.succeeded ? 'finalized' : 'failed', credit, debit, setup, jupiter)
     return
   }
   if (seen?.confirmationStatus === 'confirmed') {

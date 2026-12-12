@@ -115,7 +115,7 @@ export function activityRoutes(s: Services) {
       const [sums] = await s.db
         .select({
           received: sql<string>`coalesce(sum((${receipts.body}->>'creditedBase')::numeric) filter (where ${receipts.body}->>'recipient' = ${address}),0)::text`,
-          sent: sql<string>`coalesce(sum((${receipts.body}->>'creditedBase')::numeric) filter (where ${receipts.body}->>'payer' = ${address} and ${receipts.body}->>'paidSol' is null),0)::text`,
+          sent: sql<string>`coalesce(sum((${receipts.body}->>'creditedBase')::numeric) filter (where ${receipts.body}->>'payer' = ${address} and ${receipts.body}->>'paidSol' is null and ${receipts.body}->'jupiter' is null),0)::text`,
           sentSol: sql<string>`coalesce(sum((${receipts.body}->>'paidSol')::numeric) filter (where ${receipts.body}->>'payer' = ${address}),0)::text`,
         })
         .from(receipts)
@@ -126,6 +126,27 @@ export function activityRoutes(s: Services) {
             sql`(${receipts.body}->>'recipient' = ${address} or ${receipts.body}->>'payer' = ${address})`,
           ),
         )
-      return c.json({ since: since.toISOString(), received: sums?.received ?? '0', sent: sums?.sent ?? '0', sentSol: sums?.sentSol ?? '0' })
+      const assets = await s.db
+        .select({
+          mint: sql<string>`${receipts.body}->'jupiter'->>'mint'`,
+          symbol: sql<string>`max(${receipts.body}->'jupiter'->>'symbol')`,
+          amount: sql<string>`sum((${receipts.body}->'jupiter'->>'shown')::numeric)::text`,
+        })
+        .from(receipts)
+        .where(
+          and(
+            eq(receipts.cluster, cluster),
+            gte(receipts.createdAt, since),
+            sql`${receipts.body}->>'payer' = ${address} and ${receipts.body}->'jupiter'->>'mint' is not null and ${receipts.body}->>'paidSol' is null`,
+          ),
+        )
+        .groupBy(sql`${receipts.body}->'jupiter'->>'mint'`)
+      return c.json({
+        assets,
+        since: since.toISOString(),
+        received: sums?.received ?? '0',
+        sent: sums?.sent ?? '0',
+        sentSol: sums?.sentSol ?? '0',
+      })
     })
 }

@@ -1,4 +1,4 @@
-import { formatUnits, fromBase64, toBase64, shortAddress, usdcAmount, WalletProblem } from '@kanjo/domain'
+import { SOL_MINT, formatUnits, fromBase64, toBase64, shortAddress, usdcAmount, WalletProblem } from '@kanjo/domain'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { parseResponse } from 'hono/client'
@@ -15,31 +15,36 @@ export function useSwapPayment(
   bill: Bill,
   payer: string,
   recipient: string,
+  mint: string,
   queries: Queries,
   now: number,
   check: () => void,
 ) {
   const param = { id: bill.id }
   const endpoint = api.v1.requests[':id']
-  const json = { payer, cluster: 'devnet' as const }
+  const devnet = { payer, cluster: 'devnet' as const }
+  const mainnet = { payer, cluster: 'mainnet' as const, mint }
   const client = useQueryClient()
   const waiting = useRef(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [submitted, setSubmitted] = useState(false)
   const quote = useQuery({
-    queryKey: ['swap-review', bill.id, payer, bill.cluster, recipient],
-    enabled: bill.cluster === 'devnet',
+    queryKey: ['swap-review', bill.id, payer, bill.cluster, recipient, mint, bill.status],
+    enabled: !busy && !submitted,
     gcTime: 0,
     staleTime: Infinity,
+    refetchInterval: bill.status === 'paying' ? 10000 : false,
     retry: false,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      const q = await parseResponse(endpoint['sol-quote'].$post({ param, json }))
+      const q =
+        bill.cluster === 'mainnet'
+          ? await parseResponse(endpoint['swap-quote'].$post({ param, json: mainnet }))
+          : await parseResponse(endpoint['sol-quote'].$post({ param, json: devnet }))
       if (
         q.cluster !== bill.cluster ||
-        q.cluster !== 'devnet' ||
-        q.source !== 'raydium' ||
+        (q.source === 'jupiter' ? bill.cluster !== 'mainnet' || q.input !== mint : bill.cluster !== 'devnet' || mint !== SOL_MINT) ||
         q.payer !== payer ||
         q.requestId !== bill.id ||
         q.usdcBase !== bill.usdcBase ||
@@ -54,33 +59,50 @@ export function useSwapPayment(
   })
   const q = quote.isError ? undefined : quote.data
   const rates = useQuery(queries.rates())
-  const reference = rates.data?.value.coins.solana?.prices.USD
+  const jup = q?.source === 'jupiter' ? q : null
+  const symbol = jup?.symbol ?? 'SOL'
+  const reference = jup ? jup.priceUsd : rates.data?.value.coins.solana?.prices.USD
   const usdc = rates.data?.value.coins['usd-coin']?.prices.USD
-  const seconds = q ? Math.max(0, Math.ceil((Date.parse(q.expiresAt) - now) / 1000)) : 0
-  const expired = !!q && !q.resuming && seconds <= 0
+  const seconds = q ? Math.max(0, Math.ceil((Date.parse(q.expiresAt) - Math.max(Date.now(), now)) / 1000)) : 0
+  const expired = !!q && (q.resuming ? bill.status !== 'paying' : seconds <= 0)
   const blocked = !q || busy || submitted || expired || quote.isFetching
-  const total = q ? BigInt(q.maximum) + BigInt(q.feeLamports) + BigInt(q.rentLamports) : 0n
-  const implied = q ? (Number(q.usdcBase) * 1000) / Number(q.estimate) : 0
-  const difference = reference && usdc && !rates.data?.stale ? ((implied * usdc) / reference - 1) * 100 : null
-  const lines = q
-    ? ([
-        ['They receive', usdcAmount(q.usdcBase)],
-        ['Estimated swap', sol(q.estimate)],
-        ['Maximum swap', sol(q.maximum)],
-        ['Network fee', sol(q.feeLamports)],
-        ['Recipient setup', sol(BigInt(q.rentLamports) - BigInt(q.routeRentLamports))],
-        ['Swap account setup', sol(q.routeRentLamports)],
-        ['Maximum total', sol(total)],
-      ] as const)
-    : []
+  const setup = q ? BigInt(q.feeLamports) + BigInt(q.rentLamports) : 0n
+  const change = jup?.mode === 'ExactIn'
+  const expected = Number(q?.usdcBase ?? 0) + Number(jup?.change ?? 0)
+  const implied = q ? expected / 1e6 / (jup ? Number(jup.estimateShown) : Number(q.estimate) / 1e9) : 0
+  const difference = reference && usdc && !rates.data?.stale && Number.isFinite(implied) ? ((implied * usdc) / reference - 1) * 100 : null
+  const lines: [string, string][] = []
+  if (q) {
+    lines.push(['They receive', usdcAmount(q.usdcBase)])
+    if (change)
+      lines.push(
+        ['You swap', jup.estimateShown + ' ' + symbol],
+        ['Estimated change', usdcAmount(jup.change)],
+        ['Minimum change', usdcAmount(jup.minimumChange)],
+      )
+    else
+      lines.push(
+        ['Estimated swap', jup ? jup.estimateShown + ' ' + symbol : sol(q.estimate)],
+        ['Maximum swap', jup ? jup.maximumShown + ' ' + symbol : sol(q.maximum)],
+      )
+    lines.push(
+      ['Network fee', sol(q.feeLamports)],
+      ['Recipient setup', sol(BigInt(q.rentLamports) - BigInt(q.routeRentLamports))],
+      [jup ? 'Your USDC account' : 'Swap account setup', sol(q.routeRentLamports)],
+      mint === SOL_MINT ? ['Maximum total', sol(BigInt(q.maximum) + setup)] : ['Your network costs', sol(setup)],
+    )
+  }
   async function approve(sign: SignPayment) {
-    if (blocked || !q || waiting.current) return
+    if (blocked || !q || waiting.current || (!q.resuming && Date.parse(q.expiresAt) <= Date.now())) return
     waiting.current = true
     setBusy(true)
-    setMessage('Checking the SOL limit and recipient…')
+    setMessage('Checking the spend limit and recipient…')
     try {
       check()
-      const a = await parseResponse(endpoint['sol-approval'].$post({ param, json: { ...json, quoteId: q.quoteId } }))
+      const a =
+        bill.cluster === 'mainnet'
+          ? await parseResponse(endpoint['swap-approval'].$post({ param, json: { ...mainnet, quoteId: q.quoteId } }))
+          : await parseResponse(endpoint['sol-approval'].$post({ param, json: { ...devnet, quoteId: q.quoteId } }))
       const wire = fromBase64(a.transaction)
       // Only the reviewed message and its new reference signature may reach the wallet.
       if (
@@ -104,7 +126,7 @@ export function useSwapPayment(
       setMessage('Submitting this payment…')
       await deliverSigned(
         api,
-        { param: { id: a.id }, json: { cluster: 'devnet', requestId: bill.id, transaction: toBase64(bytes) } },
+        { param: { id: a.id }, json: { cluster: bill.cluster, requestId: bill.id, transaction: toBase64(bytes) } },
         check,
         () => setMessage('Rechecking the same signed payment…'),
       )
@@ -127,29 +149,31 @@ export function useSwapPayment(
     approve,
     recipient: q?.recipient,
     quote: q,
-    label: busy ? 'Checking payment…' : q?.resuming ? 'Resume SOL approval' : 'Pay with SOL',
+    label: busy ? 'Checking payment…' : q?.resuming ? 'Resume approval' : 'Pay with ' + symbol,
     countdown: q
       ? q.resuming
-        ? 'Existing approval · same SOL limit'
+        ? 'Existing approval · same spending limit'
         : expired
           ? 'Quote expired'
           : 'Quote valid for ' + seconds + 's'
       : '',
-    route: q ? 'Raydium · ' + q.pools.length + (q.pools.length === 1 ? ' pool' : ' pools') + ' · Devnet' : '',
-    comparison: difference == null ? null : (difference > 0 ? '+' : '') + difference.toFixed(2) + '% vs CoinGecko’s Mainnet SOL price',
+    details: jup,
+    route: jup
+      ? 'Jupiter · Mainnet · ' + (change ? 'Swap with change' : 'Exact USDC amount')
+      : q
+        ? 'Raydium · ' + q.pools.length + (q.pools.length === 1 ? ' pool' : ' pools') + ' · Devnet'
+        : '',
+    comparison:
+      difference == null ? null : (difference > 0 ? '+' : '') + difference.toFixed(2) + '% vs CoinGecko’s Mainnet ' + symbol + ' price',
     impact: q?.impact == null ? null : 'Price impact ' + q.impact.toFixed(2) + '%',
-    at: rates.data?.fetchedAt,
+    at: jup?.priceAt ?? rates.data?.fetchedAt,
     message:
-      message ||
-      (quote.isFetching
-        ? 'Checking the Devnet swap…'
-        : quote.isError
-          ? sayProblem(quote.error, 'Couldn’t check the SOL route. Try again.')
-          : ''),
+      (quote.isError ? sayProblem(quote.error, 'Couldn’t verify the route. Check again.') : message) ||
+      (quote.isFetching ? 'Checking the swap and fees…' : ''),
     refresh: () => {
       setMessage('')
       void quote.refetch()
     },
-    canRefresh: !submitted && !busy && !quote.isFetching,
+    canRefresh: !submitted && !busy && !quote.isFetching && (!q?.resuming || quote.isError),
   }
 }

@@ -230,7 +230,18 @@ export function receiptDetails(r: NonNullable<ReturnType<typeof useReceipt>['dat
     { label: 'Network fee', value: formatUnits(BigInt(r.feeLamports), 9) + ' SOL' },
     { label: 'Fee payer', value: r.covered ? 'Kanjo' : address === r.feePayer ? 'You' : shortAddress(r.feePayer), copy: r.feePayer },
   ]
-  if (r.paidSol)
+  if (r.jupiter) {
+    const paid = r.jupiter
+    rows.splice(
+      1,
+      0,
+      { label: 'Paid with', value: paid.shown + ' ' + paid.symbol },
+      { label: 'Swap', value: 'Jupiter' },
+      { label: 'Mint', value: shortAddress(paid.mint), copy: paid.mint },
+    )
+    if (paid.mode === 'ExactIn') rows.splice(2, 0, { label: 'Change to payer', value: usdcAmount(paid.change) })
+    if (paid.issuer) rows.splice(2, 0, { label: 'Issuer', value: paid.issuer })
+  } else if (r.paidSol)
     rows.splice(1, 0, { label: 'Paid with', value: formatUnits(BigInt(r.paidSol), 9) + ' SOL' }, { label: 'Swap', value: 'Raydium' })
   if (r.rentLamports && r.rentLamports !== '0')
     rows.splice(rows.length - 1, 0, { label: 'Account setup', value: formatUnits(BigInt(r.rentLamports), 9) + ' SOL' })

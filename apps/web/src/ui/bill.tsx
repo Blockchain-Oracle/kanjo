@@ -514,7 +514,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
   )
 
   const [expanded, setExpanded] = useState(false)
-  const [swap, setSwap] = useState(false)
+  const [swap, setSwap] = useState<string | null>(null)
   const then = '/r/' + id
   const say = (amount: string) => formatUnits(BigInt(amount), 9) + ' SOL'
   const quote = costs.data
@@ -535,8 +535,18 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
         ) : null}
       </div>
     )
-  if (cluster === 'devnet' && (quote.activeRoute === 'swap' || (swap && !quote.activeRoute)))
-    return <SolReview bill={bill} payer={payer} recipient={quote.recipient} back={quote.activeRoute ? null : () => setSwap(false)} />
+  const input = quote.activeRoute === 'swap' ? quote.activeMint : quote.activeRoute ? null : swap
+  if (input)
+    return (
+      <SwapReview
+        key={input}
+        mint={input}
+        bill={bill}
+        payer={payer}
+        recipient={quote.recipient}
+        back={quote.activeRoute ? null : () => setSwap(null)}
+      />
+    )
   return (
     <div className="bill-card">
       {!quote.activeRoute && (
@@ -552,8 +562,8 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
                   className="payment-asset"
                   role="radio"
                   aria-checked={selected}
-                  disabled={busy || !o.enabled || o.method === 'jupiter'}
-                  onClick={() => setSwap(o.method === 'raydium')}
+                  disabled={busy || !o.enabled}
+                  onClick={() => setSwap(o.method === 'direct' ? null : o.mint)}
                 >
                   <Logo src={o.symbolImage} symbol={o.symbol} size="sm" />
                   <span className="payment-asset-content">
@@ -561,7 +571,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
                       <strong>{o.symbol}</strong>
                       <span>{o.balance}</span>
                     </span>
-                    <span className="row-sub">{o.method === 'jupiter' ? 'Swap unavailable' : o.label}</span>
+                    <span className="row-sub">{o.label}</span>
                   </span>
                   {selected && <Icon name="check-circle" />}
                 </button>
@@ -647,9 +657,21 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
   )
 }
 
-function SolReview({ bill, payer, recipient, back }: { bill: Bill; payer: string; recipient: string; back: (() => void) | null }) {
+function SwapReview({
+  bill,
+  payer,
+  recipient,
+  mint,
+  back,
+}: {
+  mint: string
+  bill: Bill
+  payer: string
+  recipient: string
+  back: (() => void) | null
+}) {
   const { checkWallet, signTransfer, device } = useTransferWallet(bill.cluster, payer)
-  const swap = useSwapPayment(api, bill, payer, recipient, queries, useNow(1000), checkWallet)
+  const swap = useSwapPayment(api, bill, payer, recipient, mint, queries, useNow(1000), checkWallet)
 
   return (
     <div className="bill-card">
@@ -662,6 +684,27 @@ function SolReview({ bill, payer, recipient, back }: { bill: Bill; payer: string
         <>
           <p className="row-title">{swap.route}</p>
           <p className="row-sub">{swap.countdown}</p>
+          {swap.details && (
+            <>
+              <div className="spread">
+                <Logo src={swap.details.image} symbol={swap.details.symbol} size="sm" />
+                <strong>{swap.details.symbol}</strong>
+              </div>
+              <p className="row-sub">{swap.details.input}</p>
+              {swap.details.issuer && <p className="body-sm">Tokenized asset · Issued by {swap.details.issuer}</p>}
+              <p className="row-sub">{swap.details.venues.join(' · ')}</p>
+              {swap.details.marks.map((pool, i) => (
+                <div className="spread" key={i}>
+                  <Logo src={pool.base} symbol={pool.name} size="xs" />
+                  <Logo src={pool.quote} symbol="USDC" size="xs" />
+                  <span className="row-sub">
+                    {pool.name}
+                    {pool.liquidity != null ? ' · $' + Math.round(pool.liquidity).toLocaleString(LOCALE) + ' liquidity' : ''}
+                  </span>
+                </div>
+              ))}
+            </>
+          )}
           {swap.lines.map(([label, value]) => (
             <div className="spread" key={label}>
               <span>{label}</span>
@@ -669,9 +712,12 @@ function SolReview({ bill, payer, recipient, back }: { bill: Bill; payer: string
             </div>
           ))}
           {swap.impact && <p className="body-sm">{swap.impact}</p>}
-          {swap.comparison && (
+          {(swap.comparison || swap.details) && (
             <>
-              <p className="body-sm">Test rate · {swap.comparison}</p>
+              <p className="body-sm">
+                {bill.cluster === 'devnet' ? 'Test rate · ' : ''}
+                {swap.comparison}
+              </p>
               <div className="credit">
                 <PriceCredit at={swap.at} locale={LOCALE} />
               </div>
