@@ -63,12 +63,13 @@ export function usePayment(api: ApiClient, bill: Bill, payer: string, queries: Q
       ? BigInt(balances.find((t) => t.account === costs.data?.source && t.mint === CLUSTERS[cluster].usdcMint)?.raw ?? '0')
       : null
   const lamports = balances ? BigInt(balances.find((t) => t.program === 'native')?.raw ?? '0') : null
+  const needsSol = lamports !== null && !!costs.data && !costs.data.sponsor && lamports < BigInt(costs.data.totalLamports)
   const short =
     units === null || lamports === null || !costs.data
       ? ''
       : units < BigInt(usdcBase)
         ? 'Not enough USDC for this request.'
-        : !costs.data.sponsor && lamports < BigInt(costs.data.totalLamports)
+        : needsSol
           ? 'Not enough SOL to cover the total cost.'
           : ''
   const available = units == null ? (holdings.isPending ? 'Checking…' : 'Unavailable') : hidden ? '•••• USDC' : usdcAmount(String(units))
@@ -149,6 +150,7 @@ export function usePayment(api: ApiClient, bill: Bill, payer: string, queries: Q
     submitted,
     available,
     short,
+    needsSol,
     cover,
     refresh: () => {
       void holdings.refetch()

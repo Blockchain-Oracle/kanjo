@@ -1,3 +1,4 @@
+import { QR } from './qr'
 import { findWallet, standardWallet } from '@/wallets/standard'
 import { useQuery } from '@tanstack/react-query'
 import { Sheet } from './sheet'
@@ -26,7 +27,6 @@ import {
   isFiatCurrency,
   money,
   solanaPayLink,
-  qrPath,
   usdcAmount,
   statusText,
   timeOnly,
@@ -34,7 +34,7 @@ import {
   type BillKind,
 } from '@kanjo/domain'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { api, queries, API_URL } from '@/lib/api'
 import { billStore } from '@/lib/bills'
 import { prefs, useActiveWallet, LOCALE, usePrefs, setPrefs } from '@/lib/prefs'
@@ -261,15 +261,6 @@ export function BillEntry({ kind }: { kind: BillKind }) {
         </div>
       </Sheet>
     </Screen>
-  )
-}
-function QR({ url, label }: { url: string; label: string }) {
-  const { path, size } = useMemo(() => qrPath(url), [url])
-  return (
-    <svg className="bill-qr" viewBox={'0 0 ' + size + ' ' + size} role="img" aria-label={label} shapeRendering="crispEdges">
-      <rect width={size} height={size} fill="white" />
-      <path d={path} fill="black" />
-    </svg>
   )
 }
 export function LiveBill({ id }: { id: string }) {
@@ -500,7 +491,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
   const { hidden } = usePrefs()
   const label = bill.status === 'paying' ? 'Resume approval' : 'Pay ' + usdcAmount(bill.usdcBase)
   const { checkWallet, signTransfer, device } = useTransferWallet(cluster, payer)
-  const { costs, approve, busy, message, submitted, available, short, cover, refresh } = usePayment(
+  const { costs, approve, busy, message, submitted, available, short, needsSol, cover, refresh } = usePayment(
     api,
     bill,
     payer,
@@ -561,6 +552,11 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
       {short ? (
         <>
           <p role="status">{short}</p>
+          {needsSol && (
+            <Link className="button secondary" to="/receive">
+              Receive SOL
+            </Link>
+          )}
           <button className="button secondary" onClick={refresh}>
             Check balance
           </button>

@@ -1,3 +1,4 @@
+import { QR } from './qr'
 import * as Clipboard from 'expo-clipboard'
 import { platformWallets } from '@/wallets/platform'
 import { useEmbeddedSolanaWallet } from '@privy-io/expo'
@@ -29,7 +30,6 @@ import {
   isFiatCurrency,
   money,
   solanaPayLink,
-  qrPath,
   usdcAmount,
   statusText,
   timeOnly,
@@ -38,9 +38,9 @@ import {
 } from '@kanjo/domain'
 import type { FlagCode } from '@kanjo/tokens'
 import { router, type Href } from 'expo-router'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { View, Linking, Pressable, TextInput, Share, Alert } from 'react-native'
-import Svg, { Defs, RadialGradient, Stop, Path, Rect } from 'react-native-svg'
+import Svg, { Defs, RadialGradient, Stop, Rect } from 'react-native-svg'
 import { api, queries, API_URL } from '@/lib/api'
 import { APP_ORIGIN } from '@/lib/config'
 import { billStore } from '@/lib/bills'
@@ -342,21 +342,6 @@ export function BillEntry({ kind }: { kind: BillKind }) {
     </Screen>
   )
 }
-function QR({ url, label }: { url: string; label: string }) {
-  const { path, size } = useMemo(() => qrPath(url), [url])
-  return (
-    <View
-      accessible
-      accessibilityLabel={label}
-      style={{ alignSelf: 'center', maxWidth: '100%', width: 240, aspectRatio: 1, borderRadius: 12, overflow: 'hidden' }}
-    >
-      <Svg width="100%" height="100%" viewBox={'0 0 ' + size + ' ' + size}>
-        <Rect width={size} height={size} fill="white" />
-        <Path d={path} fill="black" />
-      </Svg>
-    </View>
-  )
-}
 export function LiveBill({ id }: { id: string }) {
   const p = useEmber()
   const device = useActiveWallet()
@@ -588,7 +573,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
   const { hidden } = usePrefs()
   const label = bill.status === 'paying' ? 'Resume approval' : 'Pay ' + usdcAmount(bill.usdcBase)
   const { checkWallet, signTransfer } = useTransferWallet(cluster, payer)
-  const { costs, approve, busy, message, submitted, available, short, cover, refresh } = usePayment(
+  const { costs, approve, busy, message, submitted, available, short, needsSol, cover, refresh } = usePayment(
     api,
     bill,
     payer,
@@ -655,6 +640,11 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
       {short ? (
         <>
           <T role="bodySm">{short}</T>
+          {needsSol && (
+            <Button kind="secondary" href="/receive">
+              Receive SOL
+            </Button>
+          )}
           <Button kind="secondary" onPress={refresh}>
             Check balance
           </Button>
