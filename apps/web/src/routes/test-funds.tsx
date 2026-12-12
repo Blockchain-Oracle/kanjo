@@ -12,7 +12,7 @@ import { prefs, useActiveWallet } from '@/lib/prefs'
 import { useNow, useView } from '@/lib/view'
 import { Icon } from '@/ui/marks'
 import { ClusterChip, Credits, Label, RpcCredit, Step } from '@/ui/parts'
-import { Screen } from '@/ui/screen'
+import { DockSlot, Screen } from '@/ui/screen'
 
 export const Route = createFileRoute('/test-funds')({
   beforeLoad: () => {
@@ -64,6 +64,7 @@ function TestFunds() {
       back="/"
       glow={done ? 'soft' : 'none'}
       narrow
+      slotted
       dock={
         done ? (
           // As on the board: Home, where Request is the first action.
@@ -144,11 +145,11 @@ function TestFunds() {
             }
           />
         </ol>
-        {holdings.data ? (
-          <Credits>
-            <RpcCredit cluster="devnet" at={holdings.data.fetchedAt} locale={view.locale} />
-          </Credits>
-        ) : null}
+        {/* The source shows from the first check; its time once Solana Devnet has answered. */}
+        <Credits>
+          <RpcCredit cluster="devnet" at={holdings.data?.fetchedAt} locale={view.locale} />
+        </Credits>
+        <DockSlot />
       </div>
     </Screen>
   )

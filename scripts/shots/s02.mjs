@@ -6,6 +6,7 @@
  */
 const PAYER = "EDFwu8tk2PDagfh6tPSURuwAdNbq6z4V1GKv2oMwQuTp";
 const EMPTY = "8C4xmPwzXr2CGa2uuMWxSkp8JDEdrLm4Gj7zQZ4ncAsX";
+const RECIPIENT = "Em87gMXGEWsaZ9kxM66cTUDW2WcbKWeBf9EN6Fz6eqAg";
 const TREASURY = "4HQy82s9CHTv1GsYKnANHMiHfhcqesYkK6sB3RDSYyqw";
 const TRADER = "9c5oYzDhWagxmmK4YnsrgkkhqUg2omQUYb1vh94oCE3e";
 
@@ -127,6 +128,11 @@ export default {
     { name: "test-funds-done", path: "/test-funds", prefs: on(PAYER) },
     { name: "portfolio-devnet", path: "/portfolio", prefs: on(PAYER) },
     {
+      name: "portfolio-hidden",
+      path: "/portfolio",
+      prefs: on(PAYER, "devnet", { hidden: true }),
+    },
+    {
       name: "portfolio-mainnet",
       path: "/portfolio",
       prefs: on(TRADER, "mainnet"),
@@ -145,6 +151,21 @@ export default {
       viewportOnly: true,
       path: "/you?sheet=currency",
       prefs: on(PAYER),
+    },
+    {
+      // The board lists three wallets on this device: the payer, the recipient and an empty one.
+      name: "you-wallets",
+      viewportOnly: true,
+      path: "/you?sheet=wallets",
+      prefs: {
+        cluster: "devnet",
+        active: PAYER,
+        wallets: [
+          wallet(PAYER),
+          wallet(RECIPIENT, "devnet", "Solflare"),
+          wallet(EMPTY, "devnet", "Backpack"),
+        ],
+      },
     },
     {
       name: "you-theme",

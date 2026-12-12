@@ -5,7 +5,7 @@
 const board =
   (s, st, extra = "") =>
   ({ theme }) =>
-    `/app.html?p=web&s=${s}${st ? `&st=${st}` : ""}&t=${theme}&cur=USD&motion=reduce${extra}`;
+    `/app.html?p=web&s=${s}${st ? `&st=${st}` : ""}&t=${theme}&cur=usd&motion=reduce${extra}`;
 
 export default {
   origin: "http://localhost:4174",

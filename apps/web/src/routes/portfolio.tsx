@@ -109,7 +109,8 @@ function Portfolio() {
             />
             {move ? (
               <p className={`value-sm ${up ? 'up' : 'down'}`}>
-                <Icon name={up ? 'trend-up' : 'trend-down'} size="sm" /> {up ? 'Up' : 'Down'}{' '}
+                {/* As on the board, the arrow and the sign carry the direction; the word is for screen readers. */}
+                <Icon name={up ? 'trend-up' : 'trend-down'} size="sm" /> <span className="sr-only">{up ? 'Up' : 'Down'} </span>
                 {view.hidden ? '••••' : money(Math.abs(move.value), view.currency, view.locale)} ·{' '}
                 {percent(Math.abs(move.percent), view.locale)}{' '}
                 <span className="dim">in 24 hours, from price moves</span>

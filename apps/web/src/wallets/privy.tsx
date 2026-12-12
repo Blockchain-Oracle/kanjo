@@ -14,7 +14,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { addWallet, resolveTheme, usePrefs } from '@/lib/prefs'
 import { Icon } from '@/ui/marks'
 import { ClusterChip, Label, Problem, StatusBlock } from '@/ui/parts'
-import { Screen } from '@/ui/screen'
+import { DockSlot, Screen } from '@/ui/screen'
 
 import { completeSignIn, issueSignIn } from './auth'
 import { EXPORT_MARK } from './pending'
@@ -163,6 +163,7 @@ function CreateFlow({ cluster, onConfirmed, onCancel }: CreateProps) {
       title="Your new wallet"
       back="/connect"
       narrow
+      slotted
       dock={
         <>
           <button type="button" className="button" disabled={signing} onClick={() => void confirm()}>
@@ -193,6 +194,7 @@ function CreateFlow({ cluster, onConfirmed, onCancel }: CreateProps) {
         <p className="body-sm">
           Only you can approve payments from it. You can export the recovery key from You at any time.
         </p>
+        <DockSlot />
       </div>
     </Screen>
   )

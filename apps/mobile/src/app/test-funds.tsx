@@ -132,11 +132,10 @@ function Funds({ address }: { address: string }) {
             }
           />
         </View>
-        {holdings.data ? (
-          <Credits>
-            <RpcCredit cluster="devnet" at={holdings.data.fetchedAt} locale={view.locale} />
-          </Credits>
-        ) : null}
+        {/* The source shows from the first check; its time once Solana Devnet has answered. */}
+        <Credits>
+          <RpcCredit cluster="devnet" at={holdings.data?.fetchedAt} locale={view.locale} />
+        </Credits>
       </View>
     </Screen>
   )

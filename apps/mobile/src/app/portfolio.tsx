@@ -86,10 +86,15 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
           <Label>{mainnet ? 'Balance · Mainnet' : 'Test value · Devnet'}</Label>
           <Amount value={summary.total} currency={view.currency} locale={view.locale} hidden={view.hidden} ariaPrefix={mainnet ? 'Balance ' : 'Test value '} />
           {move ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+            // As on the board, the arrow carries the direction; the word is in the label screen readers read.
+            <View
+              accessible
+              accessibilityLabel={`${up ? 'Up' : 'Down'} ${view.hidden ? 'hidden' : money(Math.abs(move.value), view.currency, view.locale)}, ${percent(Math.abs(move.percent), view.locale)} in 24 hours, from price moves`}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}
+            >
               <Icon name={up ? 'trend-up' : 'trend-down'} size={16} color={up ? p.up : p.down} />
               <T role="valueSm" tnum style={{ color: up ? p.up : p.down }}>
-                {up ? 'Up' : 'Down'} {view.hidden ? '••••' : money(Math.abs(move.value), view.currency, view.locale)} · {percent(Math.abs(move.percent), view.locale)}
+                {view.hidden ? '••••' : money(Math.abs(move.value), view.currency, view.locale)} · {percent(Math.abs(move.percent), view.locale)}
               </T>
               <T role="valueSm" tone="fg2">
                 in 24 hours, from price moves

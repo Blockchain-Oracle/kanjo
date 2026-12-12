@@ -5,7 +5,7 @@
  */
 import { CLUSTERS, shortAddress } from '@kanjo/domain'
 import { Link, useCanGoBack, useNavigate, useRouter, type LinkProps } from '@tanstack/react-router'
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 
 import { setPrefs, useActiveWallet, usePrefs, resolveTheme } from '@/lib/prefs'
 
@@ -13,6 +13,18 @@ import { CometMark, Icon } from './marks'
 import { WalletChip } from './parts'
 
 export type Glow = 'none' | 'soft' | 'full'
+
+/** The screen's dock, for `DockSlot` to place inside the screen's own column (the board's `<!--dock-->`). */
+const DockContext = createContext<ReactNode>(null)
+
+/**
+ * Where the dock's buttons sit from 810 px, when that is inside the screen's column rather than after
+ * it: a narrow screen puts this last in its `desk-narrow` column and passes `slotted` to `Screen`.
+ */
+export function DockSlot() {
+  const dock = useContext(DockContext)
+  return dock ? <div className="dock-inline">{dock}</div> : null
+}
 export type Tab = 'home' | 'explore' | 'scan' | 'activity' | 'you'
 
 const TABS: Array<{ tab: Tab; to: LinkProps['to']; text: string; glyph: Parameters<typeof Icon>[0]['name'] }> = [
@@ -32,6 +44,7 @@ export function Screen({
   glow = 'none',
   dock,
   narrow = false,
+  slotted = false,
   back = '/',
   onWallets,
   children,
@@ -47,6 +60,8 @@ export function Screen({
   dock?: ReactNode
   /** One 640 px column centred on desktop. */
   narrow?: boolean
+  /** The screen places the desktop dock itself, with `DockSlot`; otherwise it follows the content. */
+  slotted?: boolean
   /** Where back goes when there is no in-app history (a page opened directly). */
   back?: LinkProps['to']
   onWallets?: () => void
@@ -109,8 +124,8 @@ export function Screen({
         )}
       </header>
       <main id="main" className={`content ${bare ? 'full' : ''}`.trim()} tabIndex={-1}>
-        {children}
-        {dock ? <div className="dock-inline">{dock}</div> : null}
+        <DockContext.Provider value={dock}>{children}</DockContext.Provider>
+        {dock && !slotted ? <div className="dock-inline">{dock}</div> : null}
       </main>
       <footer ref={bottom} className={`chrome-bottom ${bare ? 'bare' : ''}`.trim()}>
         {dock ? (

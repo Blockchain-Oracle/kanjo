@@ -18,7 +18,7 @@ import { usePrefs } from '@/lib/prefs'
 import { CometMark, Icon } from '@/ui/marks'
 import { clusterName } from '@/lib/format'
 import { Avatar, ClusterChip, Label, Problem, StatusBlock } from '@/ui/parts'
-import { Screen } from '@/ui/screen'
+import { DockSlot, Screen } from '@/ui/screen'
 import { Sheet } from '@/ui/sheet'
 import { connectWallet, isMobileWallet } from '@/wallets/connect'
 import { cancelPhoneHandoff, usePhoneHandoff } from '@/wallets/phone-qr'
@@ -100,6 +100,7 @@ function Connect() {
         title="Connected"
         glow="soft"
         narrow
+        slotted
         dock={
           then === '/test-funds' ? (
             // Home's own words for the next step, and Home within reach.
@@ -138,6 +139,7 @@ function Connect() {
               it.
             </p>
           )}
+          <DockSlot />
         </div>
       </Screen>
     )
