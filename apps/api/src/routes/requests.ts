@@ -1,4 +1,4 @@
-import { buildRequestMessage } from '../chain/request-message'
+import { quoteDirect } from '../chain/cover'
 import { createHash, createHmac, randomBytes } from 'node:crypto'
 import {
   AddressSchema,
@@ -217,21 +217,25 @@ export function requestRoutes(s: Services) {
         const [bill] = await s.db.select().from(requests).where(eq(requests.id, id))
         if (!bill) throw notFound('This request could not be found.')
         c.header('Cache-Control', 'no-store')
+        let existing: typeof attempts.$inferSelect | undefined
         if (bill.status === 'paying') {
           const [active] = await s.db
             .select()
             .from(attempts)
             .where(and(eq(attempts.requestId, id), eq(attempts.payer, payer), eq(attempts.status, 'open')))
+          existing = active
           if (!active) throw new ApiError(409, 'in-progress', 'A payment is in progress. Wait for the result.')
         }
-        const { costs, source } = await buildRequestMessage(
-          s,
-          bill.status === 'paying' ? { ...bill, status: 'open' } : bill,
-          payer,
-          cluster,
-        )
+        const { costs, source, cover } = await quoteDirect(s, bill, payer, cluster, existing)
         if (bill.expiresAt.getTime() <= Date.now()) throw new ApiError(409, 'request-expired', 'This request has expired.')
-        return c.json({ ...costs, source, recipient: bill.recipient, reference: bill.reference })
+        return c.json({
+          ...costs,
+          source,
+          cover: cover.status,
+          sponsor: cover.sponsor,
+          recipient: bill.recipient,
+          reference: bill.reference,
+        })
       },
     )
     .get('/requests/:id/owner', signedIn, idParam, async (c) => {

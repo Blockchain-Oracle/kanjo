@@ -8,10 +8,10 @@ import {
   PublicIdSchema,
   isBase58Address,
 } from '@kanjo/domain'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { receipts, requests } from '../db/schema'
+import { coverUses, signatures, receipts, requests } from '../db/schema'
 import type { Receipt } from '../jobs/payments'
 import { prepare, submit } from '../chain/payment'
 import { ApiError, notFound } from '../lib/errors'
@@ -24,6 +24,7 @@ const approval = z
   .object({
     cluster: ClusterSchema,
     payer: AddressSchema.refine(isBase58Address),
+    sponsor: AddressSchema.nullable().optional(),
     feeLamports: amount,
     rentLamports: amount,
     usdcBase: amount,
@@ -73,7 +74,8 @@ export function paymentRoutes(s: Services) {
         shortAddress(order.recipient) +
         ' · Fee ' +
         sol(order.costs.feeLamports) +
-        rent
+        rent +
+        (order.sponsor ? ' · Covered by Kanjo' : '')
       return c.json({ transaction: order.transaction, message })
     })
     .post('/requests/:id/attempts', auth, idParam, valid('json', approval), async (c) => {
@@ -114,6 +116,26 @@ export function paymentRoutes(s: Services) {
         body.requestedBase !== String(row.due)
       )
         throw notFound('Receipt unavailable.')
+      // Older sponsored receipts still have a verified sponsor debit in the ledger.
+      if (body.covered === undefined && body.feePayer !== body.payer && !body.parts) {
+        const [use] = await s.db
+          .select({ spent: coverUses.lamportsSpent })
+          .from(coverUses)
+          .innerJoin(signatures, and(eq(signatures.attemptId, coverUses.attemptId), eq(signatures.cluster, coverUses.cluster)))
+          .where(
+            and(
+              eq(signatures.requestId, body.requestId),
+              eq(signatures.cluster, body.cluster),
+              eq(signatures.signature, body.signature),
+              eq(coverUses.wallet, body.payer),
+              eq(coverUses.status, 'spent'),
+            ),
+          )
+        if (use?.spent && use.spent >= BigInt(body.feeLamports)) {
+          body.covered = true
+          body.rentLamports = String(use.spent - BigInt(body.feeLamports))
+        }
+      }
       return c.json({ ...body, id: row.receipt.id, reference: row.reference })
     })
 }

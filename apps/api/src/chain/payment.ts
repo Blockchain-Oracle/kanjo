@@ -17,7 +17,7 @@ import type { Services } from '../services'
 import { attempts, requests, signatures } from '../db/schema'
 import { ApiError, badRequest, notFound } from '../lib/errors'
 import { referenceSigner, publicBill } from '../routes/requests'
-import { buildRequestMessage } from './request-message'
+import { quoteDirect, reserve, sponsorTransaction } from './cover'
 
 export const VERIFY_PAYMENT = 'verify-payment'
 export type Bill = typeof requests.$inferSelect
@@ -50,21 +50,25 @@ const conflict = (message: string) => new ApiError(409, 'payment-conflict', mess
 async function queue(s: Services, tx: Tx, id: string) {
   await s.jobs.boss.send(VERIFY_PAYMENT, { id }, { db: fromDrizzle(tx, sql) })
 }
-// The only accepted message is the server-compiled, two-signer direct transfer.
+// The server compiles every transfer. A covered one has a third signer, pinned at approval.
 // Recreate an unsigned transaction from its stored message, never from client instructions.
 type Intent = Pick<Bill, 'id' | 'cluster' | 'reference'>
-type Message = Pick<Attempt, 'message' | 'messageHash' | 'payer'>
+type Message = Pick<Attempt, 'message' | 'messageHash' | 'payer'> & Partial<Pick<Attempt, 'sponsor'>>
 export async function partial(s: Services, bill: Intent, attempt: Message) {
   const signer = await referenceSigner(s, bill.cluster, bill.id)
   const bytes = Buffer.from(attempt.message ?? '', 'base64')
   if (signer.address !== bill.reference || hash(bytes) !== attempt.messageHash)
     throw conflict('This request cannot be signed. Ask for a new request.')
-  const wire = Buffer.concat([Buffer.of(2), Buffer.alloc(128), bytes])
+  const cover = attempt.sponsor
+  const first = cover?.signature ? Buffer.from(cover.signature, 'base64') : Buffer.alloc(64)
+  const wire = Buffer.concat([Buffer.of(cover ? 3 : 2), first, Buffer.alloc(cover ? 128 : 64), bytes])
   const raw = getTransactionDecoder().decode(wire)
-  if (Object.keys(raw.signatures).join(',') !== attempt.payer + ',' + bill.reference) throw conflict('The signing wallets have changed.')
+  const keys = Object.keys(raw.signatures)
+  if (keys[0] !== (cover?.address ?? attempt.payer) || !keys.includes(attempt.payer) || !keys.includes(bill.reference))
+    throw conflict('The signing wallets have changed.')
   return partiallySignTransaction([signer.keyPair], raw)
 }
-export type Approval = { feeLamports: string; rentLamports: string; usdcBase: string }
+export type Approval = { sponsor?: string | null; feeLamports: string; rentLamports: string; usdcBase: string }
 export async function prepare(s: Services, id: string, payer: string, cluster: ClusterId, approval: Approval | 'solana-pay') {
   return s.db.transaction(async (tx) => {
     const bill = await lockBill(tx, id)
@@ -80,14 +84,17 @@ export async function prepare(s: Services, id: string, payer: string, cluster: C
       !(await rpc.isBlockhashValid(existing.blockhash as import('@solana/kit').Blockhash, { commitment: 'confirmed' }).send()).value
     )
       throw conflict('The previous approval window has closed. Checking for a payment before retrying.')
-    const { costs, block, transaction, source } = await buildRequestMessage(s, { ...bill, status: 'open' }, payer, cluster)
+    const { costs, block, transaction, source, cover, maximumLamports } = await quoteDirect(s, bill, payer, cluster, existing, tx)
+    if (approval !== 'solana-pay' && (approval.sponsor ?? null) !== cover.sponsor)
+      throw conflict('Fee cover changed. Review the new costs before signing.')
     if (approval !== 'solana-pay' && (costs.feeLamports !== approval.feeLamports || costs.rentLamports !== approval.rentLamports))
       throw conflict('The fee or account setup cost changed. Review the new total first.')
     const [sol, account] = await Promise.all([
       rpc.getBalance(address(payer), { commitment: 'confirmed' }).send(),
       rpc.getAccountInfo(address(source), { encoding: 'jsonParsed', commitment: 'confirmed' }).send(),
     ])
-    if (sol.value < BigInt(costs.totalLamports)) throw conflict('You need more SOL for the network fee and account setup.')
+    if (!cover.sponsor && sol.value < BigInt(costs.totalLamports))
+      throw conflict('You need more SOL for the network fee and account setup.')
     const info = (
       account.value?.data as { parsed?: { info?: { owner?: string; mint?: string; tokenAmount?: { amount: string } } } } | undefined
     )?.parsed?.info
@@ -115,6 +122,20 @@ export async function prepare(s: Services, id: string, payer: string, cluster: C
           .returning()
       )[0]
     if (!attempt) throw conflict('Could not start this payment.')
+    if (!existing && cover.sponsor && (cover.status === 'low-sol' || cover.status === 'seeker')) {
+      await reserve(s, tx, attempt, cover.status, maximumLamports)
+      const sponsor = {
+        address: cover.sponsor,
+        reason: cover.status,
+        signature: '',
+        feeLamports: costs.feeLamports,
+        rentLamports: costs.rentLamports,
+      } as const
+      const referenced = await partial(s, bill, { ...attempt, sponsor })
+      const signature = await sponsorTransaction(s, cluster, cover.sponsor, referenced)
+      attempt.sponsor = { ...sponsor, signature }
+      await tx.update(attempts).set({ sponsor: attempt.sponsor }).where(eq(attempts.id, attempt.id))
+    }
     const signed = await partial(s, bill, attempt)
     const wire = getBase64EncodedWireTransaction(signed)
     const simulation = await rpc.simulateTransaction(wire, { encoding: 'base64', sigVerify: false, commitment: 'confirmed' }).send()
@@ -130,6 +151,7 @@ export async function prepare(s: Services, id: string, payer: string, cluster: C
       payer,
       recipient: bill.recipient,
       cluster,
+      sponsor: cover.sponsor,
       transaction: wire as string,
       usdcBase: bill.usdcBase.toString(),
       costs,

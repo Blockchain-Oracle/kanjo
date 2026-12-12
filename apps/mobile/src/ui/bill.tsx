@@ -588,7 +588,14 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
   const { hidden } = usePrefs()
   const label = bill.status === 'paying' ? 'Resume approval' : 'Pay ' + usdcAmount(bill.usdcBase)
   const { checkWallet, signTransfer } = useTransferWallet(cluster, payer)
-  const { costs, approve, busy, message, submitted, available, short, refresh } = usePayment(api, bill, payer, queries, hidden, checkWallet)
+  const { costs, approve, busy, message, submitted, available, short, cover, refresh } = usePayment(
+    api,
+    bill,
+    payer,
+    queries,
+    hidden,
+    checkWallet,
+  )
 
   const then = '/r/' + id
   const say = (amount: string) => formatUnits(BigInt(amount), 9) + ' SOL'
@@ -622,8 +629,9 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
       <Line label="Account setup">
         <T role="buttonSm">{say(quote.rentLamports)}</T>
       </Line>
-      <Line label="Total in SOL">
-        <T role="buttonSm">{say(quote.totalLamports)}</T>
+      {!!cover && <T role="bodySm">{cover}</T>}
+      <Line label="You pay in SOL">
+        <T role="buttonSm">{say(quote.sponsor ? '0' : quote.totalLamports)}</T>
       </Line>
       <T role="bodySm">
         Checked on Solana {cluster === 'devnet' ? 'Devnet' : 'Mainnet'} at {timeOnly(quote.checkedAt, LOCALE)}.

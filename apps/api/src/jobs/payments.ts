@@ -1,3 +1,4 @@
+import { reconcileCover } from '../chain/cover'
 import { randomBytes } from 'node:crypto'
 import { UNRESOLVED_ATTEMPT_STATUSES, CLUSTERS, type ClusterId } from '@kanjo/domain'
 import { readCredit, type ParsedTransaction, type Credit } from '@kanjo/solana'
@@ -16,6 +17,8 @@ export interface TransferPart {
   blockTime: string | null
 }
 export interface Receipt {
+  rentLamports?: string
+  covered?: boolean
   acceptedByRecipient?: boolean
   parts?: TransferPart[]
   requestId: string
@@ -42,7 +45,13 @@ export interface Receipt {
 
 const unresolved = (a: Attempt) => UNRESOLVED_ATTEMPT_STATUSES.some((status) => status === a.status)
 // Always lock the parent first, just as cancel, approval and submission do.
-async function advance(s: Services, a: Attempt, status: 'expired' | 'confirmed' | 'submitted' | 'finalized' | 'failed', credit?: Credit) {
+async function advance(
+  s: Services,
+  a: Attempt,
+  status: 'expired' | 'confirmed' | 'submitted' | 'finalized' | 'failed',
+  credit?: Credit,
+  networkDebit?: bigint,
+) {
   await s.db.transaction(async (tx) => {
     const bill = await lockBill(tx, a.requestId)
     const [current] = await tx.select().from(attempts).where(eq(attempts.id, a.id)).for('update')
@@ -58,6 +67,10 @@ async function advance(s: Services, a: Attempt, status: 'expired' | 'confirmed' 
       await tx.update(signatures).set({ commitment: 'confirmed', updatedAt: now }).where(eq(signatures.attemptId, a.id))
       if (bill.status === 'paying') await changeBill(s, tx, bill, 'checking')
       return
+    }
+    if (a.sponsor) {
+      if (status !== 'expired' && networkDebit === undefined) throw new Error('Missing finalized cover debit')
+      await reconcileCover(tx, a, networkDebit)
     }
     if (status === 'expired') {
       if (['paying', 'checking'].includes(bill.status)) await changeBill(s, tx, bill, 'open')
@@ -99,7 +112,11 @@ async function advance(s: Services, a: Attempt, status: 'expired' | 'confirmed' 
     }
     if (!['paying', 'checking'].includes(bill.status) || credit.credited !== bill.usdcBase || credit.from !== a.payer || !credit.succeeded)
       throw new Error('Credit does not match the direct transfer')
-    await issueReceipt(s, tx, bill, record.id, a.payer, credit, blockTime, now)
+    if (networkDebit === undefined || networkDebit < credit.feeLamports) throw new Error('Network costs unavailable')
+    await issueReceipt(s, tx, bill, record.id, a.payer, credit, blockTime, now, undefined, {
+      rentLamports: String(networkDebit - credit.feeLamports),
+      covered: !!a.sponsor,
+    })
   })
 }
 
@@ -115,6 +132,7 @@ export async function issueReceipt(
   blockTime: Date | null,
   now: Date,
   parts?: TransferPart[],
+  costs?: Pick<Receipt, 'rentLamports' | 'covered'>,
 ) {
   const [fulfilled] = await tx
     .insert(fulfillments)
@@ -143,6 +161,7 @@ export async function issueReceipt(
     blockTime: blockTime?.toISOString() ?? null,
     finalizedAt: now.toISOString(),
     mint: CLUSTERS[bill.cluster].usdcMint,
+    ...costs,
     ...(parts ? { acceptedByRecipient: true, parts } : {}),
   }
   await tx.insert(receipts).values({ id, requestId: bill.id, cluster: bill.cluster, fulfillmentId: fulfilled.id, body })
@@ -208,10 +227,16 @@ async function verify(s: Services, id: string) {
     // Kit decodes RPC integers to bigint. Token quantities remain exact strings.
     const normalized = JSON.parse(JSON.stringify(parsed, (_, v: unknown) => (typeof v === 'bigint' ? Number(v) : v))) as ParsedTransaction
     const credit = readCredit(normalized, bill)
-    if (credit.signature !== sig || credit.feePayer !== a.payer || !credit.signers.includes(bill.reference))
+    if (
+      credit.signature !== sig ||
+      credit.feePayer !== (a.sponsor?.address ?? a.payer) ||
+      !credit.signers.includes(a.payer) ||
+      !credit.signers.includes(bill.reference)
+    )
       throw new Error('Unexpected transaction signers')
     if (credit.succeeded && (!parsed.meta.postTokenBalances || !parsed.meta.preTokenBalances)) return
-    await advance(s, a, credit.succeeded ? 'finalized' : 'failed', credit)
+    const debit = BigInt(parsed.meta.preBalances[0]!) - BigInt(parsed.meta.postBalances[0]!)
+    await advance(s, a, credit.succeeded ? 'finalized' : 'failed', credit, debit)
     return
   }
   if (seen?.confirmationStatus === 'confirmed') {

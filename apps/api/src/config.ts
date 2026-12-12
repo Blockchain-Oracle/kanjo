@@ -6,6 +6,22 @@ import { z } from 'zod'
 
 const Env = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  KORA_DEVNET_URL: z.string().url().optional(),
+  KORA_DEVNET_PAYER: z.string().min(32).max(44).optional(),
+  KORA_DEVNET_API_KEY: z.string().min(10).optional(),
+  KORA_DEVNET_HMAC_SECRET: z.string().min(10).optional(),
+  KORA_DEVNET_DAILY_LAMPORTS: z
+    .string()
+    .regex(/^[0-9]{1,18}$/)
+    .optional(),
+  KORA_MAINNET_URL: z.string().url().optional(),
+  KORA_MAINNET_PAYER: z.string().min(32).max(44).optional(),
+  KORA_MAINNET_API_KEY: z.string().min(10).optional(),
+  KORA_MAINNET_HMAC_SECRET: z.string().min(10).optional(),
+  KORA_MAINNET_DAILY_LAMPORTS: z
+    .string()
+    .regex(/^[0-9]{1,18}$/)
+    .optional(),
   PORT: z.coerce.number().int().positive().default(8787),
   DATABASE_URL: z.string().url(),
   /** Public origin of the web app, the one host for share links and the SIWS domain. */

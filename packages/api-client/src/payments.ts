@@ -68,7 +68,7 @@ export function usePayment(api: ApiClient, bill: Bill, payer: string, queries: Q
       ? ''
       : units < BigInt(usdcBase)
         ? 'Not enough USDC for this request.'
-        : lamports < BigInt(costs.data.totalLamports)
+        : !costs.data.sponsor && lamports < BigInt(costs.data.totalLamports)
           ? 'Not enough SOL to cover the total cost.'
           : ''
   const available = units == null ? (holdings.isPending ? 'Checking…' : 'Unavailable') : hidden ? '•••• USDC' : usdcAmount(String(units))
@@ -92,9 +92,9 @@ export function usePayment(api: ApiClient, bill: Bill, payer: string, queries: Q
     }
     try {
       assertCurrent()
-      const { feeLamports, rentLamports } = quote
+      const { feeLamports, rentLamports, sponsor } = quote
       const attempt = await parseResponse(
-        api.v1.requests[':id'].attempts.$post({ param: { id }, json: { payer, cluster, usdcBase, feeLamports, rentLamports } }),
+        api.v1.requests[':id'].attempts.$post({ param: { id }, json: { payer, cluster, usdcBase, feeLamports, rentLamports, sponsor } }),
       )
       assertCurrent()
       if (
@@ -104,6 +104,7 @@ export function usePayment(api: ApiClient, bill: Bill, payer: string, queries: Q
         attempt.usdcBase !== usdcBase ||
         attempt.recipient !== quote.recipient ||
         shortAddress(attempt.recipient) !== bill.recipient ||
+        attempt.sponsor !== sponsor ||
         attempt.costs.feeLamports !== feeLamports ||
         attempt.costs.rentLamports !== rentLamports
       )
@@ -127,7 +128,33 @@ export function usePayment(api: ApiClient, bill: Bill, payer: string, queries: Q
       paying.current = false
     }
   }
-  return { costs, message, approve, busy, submitted, available, short, refresh: () => void holdings.refetch() }
+  const status = costs.data?.cover
+  const cover =
+    status === 'seeker'
+      ? 'Seeker benefit · Kanjo covers the network fee and any account setup.'
+      : status === 'low-sol'
+        ? 'Kanjo covers the network fee and any account setup.'
+        : status === 'limit'
+          ? 'You’ve used all 20 covered payments for today. Cover resets at 00:00 UTC.'
+          : status === 'budget'
+            ? 'Today’s fee cover has been used up.'
+            : status === 'unavailable'
+              ? 'Fee cover is unavailable. Your wallet pays the costs shown.'
+              : ''
+  return {
+    costs,
+    message,
+    approve,
+    busy,
+    submitted,
+    available,
+    short,
+    cover,
+    refresh: () => {
+      void holdings.refetch()
+      void costs.refetch()
+    },
+  }
 }
 export function useReceipt(api: ApiClient, bill: Bill) {
   const id = bill.receiptId
@@ -173,8 +200,10 @@ export function receiptDetails(r: NonNullable<ReturnType<typeof useReceipt>['dat
     },
     { label: 'Date', value: dateTime(r.blockTime ?? r.finalizedAt, locale) },
     { label: 'Network fee', value: formatUnits(BigInt(r.feeLamports), 9) + ' SOL' },
-    { label: 'Fee payer', value: address === r.feePayer ? 'You' : shortAddress(r.feePayer), copy: r.feePayer },
+    { label: 'Fee payer', value: r.covered ? 'Kanjo' : address === r.feePayer ? 'You' : shortAddress(r.feePayer), copy: r.feePayer },
   ]
+  if (r.rentLamports && r.rentLamports !== '0')
+    rows.splice(rows.length - 1, 0, { label: 'Account setup', value: formatUnits(BigInt(r.rentLamports), 9) + ' SOL' })
   if (r.acceptedByRecipient && r.creditedBase !== r.requestedBase)
     rows.splice(1, 0, { label: 'Requested', value: usdcAmount(r.requestedBase) }, { label: 'Accepted', value: usdcAmount(r.creditedBase) })
   const proof = [

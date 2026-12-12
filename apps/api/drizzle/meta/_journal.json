@@ -36,6 +36,13 @@
       "when": 1797077331200,
       "tag": "0004_refund_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797078258447,
+      "tag": "0005_payment_sponsor",
+      "breakpoints": true
     }
   ]
 }

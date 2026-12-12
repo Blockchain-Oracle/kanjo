@@ -173,6 +173,14 @@ export const attempts = pgTable(
     /** The token the payer spends, and at most how much (base units). */
     payMint: text('pay_mint'),
     payMaxBase: u64('pay_max_base'),
+    /** Stored after Kora signs. Retrying or verifying a wallet signature never calls the node again. */
+    sponsor: jsonb('sponsor').$type<{
+      address: string
+      signature: string
+      reason: 'low-sol' | 'seeker'
+      feeLamports: string
+      rentLamports: string
+    }>(),
     /** USDC base units the recipient's account must gain. */
     expectedCreditBase: u64('expected_credit_base').notNull(),
     /** The compiled message (base64) and its SHA-256, so a signed copy can be checked against it. */

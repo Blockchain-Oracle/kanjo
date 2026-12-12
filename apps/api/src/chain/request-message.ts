@@ -22,13 +22,14 @@ type Request = Pick<typeof requests.$inferSelect, 'cluster' | 'recipient' | 'sta
 
 /** Compile the transfer for an RPC price check. A review has no signature and cannot be sent.
  * Build a new message with the latest blockhash and recheck all costs at approval time. */
-export async function buildRequestMessage(s: Services, bill: Request, payerAddress: string, cluster: ClusterId) {
+export async function buildRequestMessage(s: Services, bill: Request, payerAddress: string, cluster: ClusterId, sponsor?: string) {
   if (bill.cluster !== cluster) throw new ApiError(409, 'wrong-cluster', 'Switch to the network shown on this request first.')
   if (bill.status !== 'open' || bill.expiresAt.getTime() <= Date.now())
     throw new ApiError(409, 'request-closed', 'This request is no longer open.')
   if (payerAddress === bill.recipient) throw badRequest('Choose a different wallet to pay this request.')
   const rpc = s.chain.rpc(cluster)
   const payer = createNoopSigner(address(payerAddress))
+  const feePayer = sponsor ? createNoopSigner(address(sponsor)) : payer
   const recipient = address(bill.recipient)
   const mint = address(CLUSTERS[cluster].usdcMint)
   const [source, destination, block] = await Promise.all([
@@ -50,10 +51,10 @@ export async function buildRequestMessage(s: Services, bill: Request, payerAddre
     ...transfer,
     accounts: [...transfer.accounts, { address: address(bill.reference), role: AccountRole.READONLY_SIGNER }],
   }
-  const create = getCreateAssociatedTokenIdempotentInstruction({ payer, ata: target, owner: recipient, mint })
+  const create = getCreateAssociatedTokenIdempotentInstruction({ payer: feePayer, ata: target, owner: recipient, mint })
   const message = pipe(
     createTransactionMessage({ version: 0 }),
-    (m) => setTransactionMessageFeePayer(payer.address, m),
+    (m) => setTransactionMessageFeePayer(feePayer.address, m),
     (m) => setTransactionMessageLifetimeUsingBlockhash(block.value, m),
     (m) => appendTransactionMessageInstructions([create, referenced], m),
   )
@@ -79,6 +80,7 @@ export async function buildRequestMessage(s: Services, bill: Request, payerAddre
     block: block.value,
     source,
     target,
+    maximumLamports: fee.value + minimum,
     costs: {
       cluster,
       feeLamports: String(fee.value),
