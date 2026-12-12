@@ -54,29 +54,24 @@ export function PnlStrip({ pnl, failed, view }: { pnl: Pnl | undefined; failed: 
       </p>
     )
   }
+  // The board's strip: figures over the tokens with a buy on record; left-out tokens are said once in the note.
   const partial = state.kind === 'partial'
   return (
     <>
-      <div
-        className="pnl-strip"
-        role="group"
-        aria-label={`Profit and loss on Solana Mainnet${partial ? ', partial' : ''}`}
-      >
+      <div className="pnl-strip" role="group" aria-label="Profit and loss on Solana Mainnet">
         <div className="stack-xs">
-          <span className="label">/ Unrealised{partial ? ' · partial' : ''}</span>
+          <span className="label">/ Unrealised</span>
           {figure(partial ? state.unrealizedKnownUsd : state.unrealizedUsd)}
         </div>
         <div className="stack-xs">
-          <span className="label">/ Realised{partial ? ' · partial' : ''}</span>
+          <span className="label">/ Realised</span>
           {figure(partial ? state.realizedKnownUsd : state.realizedUsd)}
         </div>
       </div>
       <p className="body-sm dim">
-        {partial
-          ? `At average cost, from Solana trades CoinGecko tracks. Counts ${state.counted} of the ${state.traded} tokens you traded; the rest have no buy on record.`
-          : state.leftOut
-            ? 'At average cost, from Solana trades CoinGecko tracks. Tokens that came in by transfer are left out: their cost is unknown.'
-            : 'At average cost, from Solana trades CoinGecko tracks.'}
+        {partial || state.leftOut
+          ? 'At average cost, from Solana trades CoinGecko tracks. Tokens that came in by transfer are left out: their cost is unknown.'
+          : 'At average cost, from Solana trades CoinGecko tracks.'}
       </p>
     </>
   )

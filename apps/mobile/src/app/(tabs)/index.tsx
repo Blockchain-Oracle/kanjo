@@ -4,7 +4,7 @@
  * time of every figure. On Android a Seeker label shows on Mainnet when the wallet holds a Seeker
  * Genesis Token. Guests see how to start.
  */
-import { CLUSTERS, ago, summarizeWallet, timeOnly } from '@kanjo/domain'
+import { CLUSTERS, summarizeWallet, timeOnly } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
 import { Redirect } from 'expo-router'
 import { useState, type ReactNode } from 'react'
@@ -177,13 +177,13 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
   if (!online) {
     notes.push(
       <Banner key="offline" glyph="wifi-slash">
-        {`You're offline. Showing balances from ${ago(answer.fetchedAt, view.locale)}.`}
+        {`You're offline. Showing balances from ${timeOnly(answer.fetchedAt, view.locale)}.`}
       </Banner>,
     )
   } else if (holdings.isRefetchError) {
     notes.push(
       <Banner key="rpc" glyph="clock" action={retry}>
-        {`Couldn't refresh from Solana ${CLUSTERS[view.cluster].label}. Showing balances from ${ago(answer.fetchedAt, view.locale)}.`}
+        {`Couldn't refresh from Solana ${CLUSTERS[view.cluster].label}. Showing balances from ${timeOnly(answer.fetchedAt, view.locale)}.`}
       </Banner>,
     )
   }

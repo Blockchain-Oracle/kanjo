@@ -15,7 +15,7 @@ import { INTEREST_BEARING, SOL_MINT, uiMultiplier, type Chain, type MintConfig }
 export interface Holding {
   mint: string
   program: 'native' | 'token' | 'token-2022'
-  /** The token account (null for SOL). */
+  /** The token account (null for SOL, and for Devnet USDC before the wallet has its account). */
   account: string | null
   /** Base units, exact. */
   raw: string
@@ -151,6 +151,36 @@ export async function readHoldings(chain: Chain, market: Market, cluster: Cluste
           : tokenMeta?.priceUsd != null
             ? { usd: tokenMeta.priceUsd, at: null, source: 'coingecko-onchain' }
             : null,
+      ),
+    )
+  }
+
+  // On Devnet the USDC line stays even before the wallet has a USDC account (the board keeps it at
+  // zero), so Home shows the test USDC that requests are paid in is still to come.
+  const devnetUsdc = CLUSTERS.devnet.usdcMint
+  if (cluster === 'devnet' && !holdings.some((holding) => holding.mint === devnetUsdc)) {
+    const usdc = rates?.value.coins['usd-coin']
+    holdings.push(
+      priced(
+        {
+          mint: devnetUsdc,
+          program: 'token',
+          account: null,
+          raw: '0',
+          decimals: CLUSTERS.devnet.usdcDecimals,
+          shown: '0',
+          shownFrom: 'raw',
+          rpcShown: null,
+          matchesRpc: null,
+          multiplier: '1',
+          multiplierChangesAt: null,
+          symbol: usdc?.symbol ?? 'USDC',
+          name: usdc?.name ?? 'USDC',
+          image: usdc?.image ?? null,
+          coinId: 'usd-coin',
+          devnetToken: false,
+        },
+        usdc ? { usd: usdc.prices.USD, at: usdc.updatedAt, source: 'coingecko' } : null,
       ),
     )
   }

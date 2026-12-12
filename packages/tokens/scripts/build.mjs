@@ -2,6 +2,10 @@
 //   node scripts/build.mjs          write the files
 //   node scripts/build.mjs --check  fail if any committed file differs from what DESIGN.md gives (CI runs this)
 //
+// DESIGN.md lives in context/, which stays out of git. The inputs read from it are snapshotted to
+// packages/tokens/design-source.json: with DESIGN.md present the build writes the snapshot and --check
+// compares it too; without it (CI) the build reads the snapshot, so --check still catches hand edits.
+//
 // Outputs:
 //   packages/tokens/src/ember.ts        colours, glow, type roles, radii, spacing, motion for both apps
 //   packages/tokens/src/icons.ts        Phosphor regular paths for the icons the screens use
@@ -62,10 +66,14 @@ const NATIVE_FONTS = [
 // ---------- read DESIGN.md ----------
 
 const designPath = join(root, 'context/design/DESIGN.md')
-const design = await readFile(designPath, 'utf8')
-const fm = design.match(/^---\n([\s\S]*?)\n---\n/)
-if (!fm) throw new Error('DESIGN.md has no front matter')
-const spec = parse(fm[1])
+const snapshotPath = join(root, 'packages/tokens/design-source.json')
+const design = await readFile(designPath, 'utf8').catch(() => null)
+
+function frontMatter() {
+  const fm = design.match(/^---\n([\s\S]*?)\n---\n/)
+  if (!fm) throw new Error('DESIGN.md has no front matter')
+  return parse(fm[1])
+}
 
 function glowTable() {
   const rows = {}
@@ -91,7 +99,10 @@ function glowTable() {
     lightCardShadow: shadow[1],
   }
 }
-const elevation = glowTable()
+const { spec, elevation } = design
+  ? { spec: frontMatter(), elevation: glowTable() }
+  : JSON.parse(await readFile(snapshotPath, 'utf8'))
+const snapshot = `${JSON.stringify({ spec, elevation }, null, 2)}\n`
 
 const px = (v) => Number(String(v).replace('px', ''))
 const ms = (v) => Number(String(v).replace('ms', ''))
@@ -359,6 +370,7 @@ ${nativeVars(themes.light, '      ')}
 // ---------- write or check ----------
 
 const outputs = [
+  ['packages/tokens/design-source.json', snapshot],
   ['packages/tokens/src/ember.ts', emberTs],
   ['packages/tokens/src/icons.ts', iconsTs],
   ['packages/tokens/src/flags.ts', flagsTs],
@@ -397,9 +409,9 @@ if (check) {
     console.error(`Token files differ from DESIGN.md; run npm run tokens -w @kanjo/tokens:\n  ${drift.join('\n  ')}`)
     process.exit(1)
   }
-  console.log(`Tokens match DESIGN.md (${outputs.length + binaries.length} files).`)
+  console.log(`Tokens match ${relative(root, design ? designPath : snapshotPath)} (${outputs.length + binaries.length} files).`)
 } else {
-  console.log(`Wrote ${outputs.length + binaries.length} files from ${relative(root, designPath)}.`)
+  console.log(`Wrote ${outputs.length + binaries.length} files from ${relative(root, design ? designPath : snapshotPath)}.`)
 }
 
 // The expo-font plugin entry for app.json, printed so it can be checked against the app config.

@@ -3,7 +3,7 @@
  * what it holds on the current cluster and its value, a check on the active one, and "Add a
  * wallet". Choosing one switches every screen to it at once.
  */
-import { COINGECKO_CREDIT_URL, ago, money, shortAddress, summarizeWallet, tokenAmount } from '@kanjo/domain'
+import { money, shortAddress, summarizeWallet, tokenAmount } from '@kanjo/domain'
 import { useQueries } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { View } from 'react-native'
@@ -11,21 +11,21 @@ import { View } from 'react-native'
 import { queries } from '@/lib/api'
 import { clusterName } from '@/lib/format'
 import { setPrefs, usePrefs } from '@/lib/prefs'
-import { useEmber } from '@/lib/theme'
 import { useView } from '@/lib/view'
 
-import { Avatar, Button, CreditLink } from './parts'
+import { Avatar, Button, Credits, PriceCredit, RpcCredit } from './parts'
 import { Sheet, SheetRadioRow } from './sheet'
 import { T } from './text'
 
 export function WalletsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const p = useEmber()
   const { wallets, active } = usePrefs()
   const view = useView()
   const results = useQueries({
     queries: wallets.map((wallet) => ({ ...queries.holdings(view.cluster, wallet.address), enabled: open })),
   })
-  const fetchedAt = results.find((result) => result.data)?.data?.fetchedAt ?? null
+  const answered = results.find((result) => result.data)?.data
+  const fetchedAt = answered?.fetchedAt ?? null
+  const prices = answered?.value.prices
 
   return (
     <Sheet open={open} onClose={onClose} title="Wallets">
@@ -82,11 +82,11 @@ export function WalletsSheet({ open, onClose }: { open: boolean; onClose: () => 
         >
           Add a wallet
         </Button>
-        {/* The board's one-line credit, carrying the required linked "Price data by CoinGecko". */}
-        <T role="credit" style={{ color: p.fg3 }}>
-          Balances from {clusterName(view.cluster)} RPC{fetchedAt != null ? ` · ${ago(fetchedAt, view.locale)}` : ''} · Price data by{' '}
-          <CreditLink url={COINGECKO_CREDIT_URL}>CoinGecko</CreditLink>
-        </T>
+        {/* One line per source with its age, as Home's credits: the RPC balances and CoinGecko's prices. */}
+        <Credits>
+          <RpcCredit cluster={view.cluster} at={fetchedAt} locale={view.locale} />
+          <PriceCredit at={prices?.fetchedAt} stale={prices?.stale} locale={view.locale} />
+        </Credits>
       </View>
     </Sheet>
   )

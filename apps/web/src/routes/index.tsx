@@ -2,7 +2,7 @@
  * Home (S02 checks 28–30): the active wallet's real holdings on the current cluster, valued with
  * CoinGecko prices in the display currency, with the time of every figure. Guests see how to start.
  */
-import { CLUSTERS, ago, timeOnly, summarizeWallet } from '@kanjo/domain'
+import { CLUSTERS, summarizeWallet, timeOnly } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-router'
 
@@ -183,7 +183,7 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
   if (!online) {
     notes.push(
       <Banner key="offline" glyph="wifi-slash">
-        You're offline. Showing balances from {ago(answer.fetchedAt, view.locale)}.
+        You're offline. Showing balances from {timeOnly(answer.fetchedAt, view.locale)}.
       </Banner>,
     )
   } else if (holdings.isRefetchError) {
@@ -198,7 +198,7 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
         }
       >
         Couldn't refresh from Solana {CLUSTERS[view.cluster].label}. Showing balances from{' '}
-        {ago(answer.fetchedAt, view.locale)}.
+        {timeOnly(answer.fetchedAt, view.locale)}.
       </Banner>,
     )
   }

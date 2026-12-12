@@ -62,6 +62,9 @@ export function T({
   const p = useEmber()
   return (
     <Text
+      // Credits wrap without leaving their age ("now", "ago") alone on the last line, as the web's
+      // text-wrap: pretty does: balanced breaks on Android, push-out on iOS.
+      {...(role === 'credit' ? { textBreakStrategy: 'balanced', lineBreakStrategyIOS: 'push-out' } as const : null)}
       {...props}
       style={[
         ROLES[role],

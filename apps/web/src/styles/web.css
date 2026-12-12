@@ -1,20 +1,28 @@
 /* Web glue: what the React shell needs beyond the board's CSS (links styled as the board's buttons,
    Base UI's sheet parts, the route announcer). Kept small; the look itself lives in the ported files. */
 
-a.row,
-a.option,
-a.action,
-a.nav-item,
-a.nav-scan,
-a.tab,
-a.tab-scan,
-a.text-button,
-a.button,
-a.chip,
-a.wallet-chip,
-a.holding {
+/* Links standing in for the board's <button>s get a button's defaults (Chrome's 1px 6px padding,
+   centred text, inherited colour) at zero specificity, so the board's own class rules (.nav-item's
+   dimmed colour, .row's left alignment and padding) still win, as they do over a real button. The
+   padding sizes the nav pill: calc(100% - 4px) of a padded tab is the board's 46px at 320. */
+:where(
+    a.row,
+    a.option,
+    a.action,
+    a.nav-item,
+    a.nav-scan,
+    a.tab,
+    a.tab-scan,
+    a.text-button,
+    a.button,
+    a.chip,
+    a.wallet-chip,
+    a.holding
+  ) {
+  padding: 1px 6px;
   text-decoration: none;
   color: inherit;
+  text-align: center;
 }
 a.button {
   color: var(--ember-ink);
@@ -72,9 +80,11 @@ a.button.tonal {
   }
 }
 
-/* Each credit on its own line (the board joined them with <br>). */
+/* Each credit on its own line (the board joined them with <br>); a wrapped line never leaves its
+   age ("now", "ago") alone on the last line. */
 .credit-line {
   display: block;
+  text-wrap: pretty;
 }
 
 /* The drawer's viewport spans the screen for its swipe; only the sheet itself takes presses. */
