@@ -9,6 +9,10 @@
  */
 import {
   FAUCETS,
+  TEST_FUND_MINTS,
+  formatUnits,
+  fundingGuide,
+  tokenAmount,
   TEST_FUNDS_POLL_MS,
   fundSub,
   fundsReady,
@@ -25,9 +29,9 @@ import { z } from 'zod'
 
 import { queries } from '@/lib/api'
 import { prefs, setPrefs, useActiveWallet, usePrefs } from '@/lib/prefs'
-import { useNow, useView } from '@/lib/view'
-import { Icon } from '@/ui/marks'
-import { ClusterChip, Credits, KeepCase, Label, Problem, RpcCredit, Step } from '@/ui/parts'
+import { useNow, useView, useOnline } from '@/lib/view'
+import { Icon, Logo } from '@/ui/marks'
+import { ClusterChip, Credits, Label, Problem, RpcCredit } from '@/ui/parts'
 import { DockSlot, Screen } from '@/ui/screen'
 
 export const Route = createFileRoute('/test-funds')({
@@ -104,127 +108,141 @@ function Funds({ address, then }: { address: string; then: string | undefined })
     refetchInterval: (query) => {
       const list = query.state.data?.value.holdings
       const lines = testFundLines(list, list)
-      return fundsReady(lines.sol, lines.usdc) ? false : TEST_FUNDS_POLL_MS
+      return !query.state.data?.stale && !query.state.error && fundsReady(lines.sol, lines.usdc) ? 30_000 : TEST_FUNDS_POLL_MS
     },
+    refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
   })
-  // The first read this screen made is the baseline: what was already there is available, not arrived.
-  const latest = holdings.data?.value.holdings
-  const [first, setFirst] = useState<typeof latest>(undefined)
+  const online = useOnline()
+  const checked = !!holdings.data && !holdings.data.stale && !holdings.isError && online && holdings.isFetchedAfterMount
+  const latest = checked ? holdings.data?.value.holdings : undefined
+  const [first, setFirst] = useState<typeof latest>()
   if (latest && !first) setFirst(latest)
-
   const lines = testFundLines(latest, first ?? latest)
-  const done = fundsReady(lines.sol, lines.usdc)
-  const checked = holdings.data != null
   const checking = holdings.isFetching
-  const notYet = (which: TestFund) => (asked[which] ?? Infinity) < holdings.dataUpdatedAt
-  const solEnough = lines.sol.state === 'available' || lines.sol.state === 'arrived'
-  const usdcHere = lines.usdc.state !== 'none'
+  const guide = fundingGuide(lines, checked, checking)
+  const { next, done } = guide
+  const rate = useQuery(queries.rates())
+  const logo = (which: TestFund) =>
+    latest?.find((item) => item.mint === TEST_FUND_MINTS[which])?.image ??
+    rate.data?.value.coins[which === 'sol' ? 'solana' : 'usd-coin']?.image
+  const amount = (which: TestFund) =>
+    checked ? tokenAmount(formatUnits(lines[which].held, which === 'sol' ? 9 : 6), view.locale, { max: which === 'sol' ? 9 : 6 }) : '—'
+  const sub = (which: TestFund) =>
+    checked
+      ? fundSub(which, lines[which], view.locale, (asked[which] ?? Infinity) < holdings.dataUpdatedAt)
+      : checking
+        ? 'Checking balance…'
+        : 'Unavailable'
+  const [issue, setIssue] = useState('')
+  const note = (which: TestFund) => setAsked((was) => ({ ...was, [which]: Date.now() }))
+  const actionText = (which: TestFund) => (which === 'usdc' ? 'Copy address and open Circle' : 'Copy address and open Solana')
 
-  const faucet = (which: TestFund, href: string, text: string) => (
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(address)
+      setCopied(true)
+      setIssue('')
+      return true
+    } catch {
+      setIssue('Copy the wallet address below before opening the faucet.')
+      return false
+    }
+  }
+  const faucet = (which: TestFund, secondary = false) => (
     <a
-      className="button small tonal"
-      href={href}
+      className={secondary ? 'button secondary' : 'button'}
+      href={FAUCETS[which]}
       target="_blank"
-      rel="noopener"
-      onClick={() => setAsked((was) => ({ ...was, [which]: Date.now() }))}
+      rel="noopener noreferrer"
+      onClick={() => {
+        note(which)
+        void copy()
+      }}
     >
-      {text}
       <Icon name="arrow-square-out" />
+      {secondary ? 'Get SOL for fees' : actionText(which)}
     </a>
   )
-
   return (
     <Screen
       kind="pushed"
       title="Test funds"
       back="/"
-      glow={done ? 'soft' : 'none'}
       narrow
       slotted
+      actions={<ClusterChip cluster="devnet" short />}
       dock={
-        done ? (
-          // The task that sent the person here, or Home: one honest next step.
-          then ? (
-            <a
-              className="button"
-              href={then}
-              onClick={(event) => {
-                event.preventDefault()
-                void navigate({ href: then })
-              }}
-            >
-              Continue
-            </a>
-          ) : (
-            <Link className="button" to="/">
-              Go to Home
-            </Link>
-          )
-        ) : (
-          <button type="button" className="button secondary" onClick={() => void holdings.refetch()} disabled={checking}>
-            {checking ? <Icon name="spinner-gap" className="spin" /> : null}
-            {checking ? 'Checking Solana Devnet' : 'Check again'}
-          </button>
-        )
+        <>
+          {done ? (
+            then ? (
+              <button className="button" onClick={() => void navigate({ href: then })}>
+                Continue
+              </button>
+            ) : (
+              <Link className="button" to="/">
+                Go to Home
+              </Link>
+            )
+          ) : checked ? (
+            faucet(next)
+          ) : null}
+          {checked && !guide.usdc && !guide.sol ? faucet('sol', true) : null}
+          {!done ? (
+            <button className="button secondary" disabled={checking || !online} onClick={() => void holdings.refetch()}>
+              {checking ? 'Checking…' : 'Check again'}
+            </button>
+          ) : null}
+        </>
       }
     >
       <div className="stack-sm desk-narrow">
-        <div className="spread">
-          <Label>
-            For <KeepCase>{shortAddress(address)}</KeepCase>
-          </Label>
-          <ClusterChip cluster="devnet" />
+        <h2 className="title">{guide.title}</h2>
+        <p className="body-sm">{guide.help} Devnet tokens have no cash value.</p>
+        <div className="fund-balances">
+          <div className="spread">
+            <span>
+              <Logo src={logo('usdc')} symbol="USDC" size="sm" />
+              Test USDC
+            </span>
+            <button className="home-control" aria-label={copied ? 'Address copied' : 'Copy wallet address'} onClick={() => void copy()}>
+              {shortAddress(address)}
+              <Icon name={copied ? 'check' : 'copy'} />
+            </button>
+          </div>
+          <div aria-live="polite">
+            <div className="bill-total">
+              {amount('usdc')} <small>USDC</small>
+            </div>
+            <p className="body-sm">{sub('usdc')}</p>
+          </div>
+          <div className="spread">
+            <span>
+              <Logo src={logo('sol')} symbol="SOL" size="sm" />
+              Devnet SOL
+            </span>
+            <strong>{amount('sol')} SOL</strong>
+          </div>
+          <p className="body-sm">{sub('sol')}</p>
         </div>
-        <p className="body-sm">Devnet tokens are free and have no cash value.</p>
-        <button
-          type="button"
-          className="input copy-field"
-          data-copied={copied || undefined}
-          onClick={() => void navigator.clipboard?.writeText(address).then(() => setCopied(true))}
-        >
-          <span className="mono" style={{ flex: 1, textAlign: 'left' }}>
-            {shortAddress(address)}
-          </span>
-          <Icon name={copied ? 'check' : 'copy'} />
-          <span className="sr-only" aria-live="polite">
-            {copied ? 'Copied' : 'Copy address'}
-          </span>
-        </button>
-        <ol className="steps">
-          <Step
-            n={1}
-            state={solEnough ? 'done' : checking ? 'checking' : 'waiting'}
-            title="Devnet SOL for network fees"
-            sub={fundSub('sol', lines.sol, view.locale, notYet('sol'))}
-            action={solEnough ? null : faucet('sol', FAUCETS.sol, 'Open faucet.solana.com')}
-          />
-          <Step
-            n={2}
-            state={usdcHere ? 'done' : solEnough ? (checking ? 'checking' : 'waiting') : 'todo'}
-            title="Test USDC to pay requests"
-            sub={fundSub('usdc', lines.usdc, view.locale, notYet('usdc'))}
-            action={usdcHere ? null : faucet('usdc', FAUCETS.usdc, 'Open faucet.circle.com')}
-          />
-          <Step
-            n={3}
-            state={done ? 'done' : 'todo'}
-            title={done ? 'Found on Solana Devnet' : 'We check Solana Devnet'}
-            sub={
-              done
-                ? 'Test SOL and USDC available'
-                : holdings.isError && !checked
-                  ? "Solana Devnet didn't answer. Checking again"
-                  : checking
-                    ? 'Checking every few seconds'
-                    : 'Balances appear here as they land'
-            }
-          />
-        </ol>
-        {/* The source shows from the first check; its time once Solana Devnet has answered. */}
+        {issue ? (
+          <div role="alert">
+            <p>{issue}</p>
+            <code className="bill-address">{address}</code>
+          </div>
+        ) : null}
         <Credits>
           <RpcCredit cluster="devnet" at={holdings.data?.fetchedAt} locale={view.locale} />
         </Credits>
+        {checked && !done ? (
+          <>
+            <h3 className="title">{next === 'usdc' ? 'On Circle’s faucet' : 'On Solana’s faucet'}</h3>
+            <p className="body-sm">
+              Select Solana Devnet, paste your address and request {next === 'usdc' ? 'test USDC' : 'Devnet SOL'}. Come back here to check
+              the balance.
+            </p>
+          </>
+        ) : null}
         <DockSlot />
       </div>
     </Screen>

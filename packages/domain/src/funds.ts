@@ -16,8 +16,8 @@ import { divCeil, formatUnits } from './money'
 export const SIGNATURE_FEE_LAMPORTS = 5_000n
 /** Rent-exempt minimum of a 165-byte token account: opening a payee's USDC account costs this. */
 export const TOKEN_ACCOUNT_RENT_LAMPORTS = 2_039_280n
-/** The most SOL a payer owes for one USDC payment before fee cover (S04). */
-export const PAYMENT_SOL_LAMPORTS = SIGNATURE_FEE_LAMPORTS + TOKEN_ACCOUNT_RENT_LAMPORTS
+/** Planning estimate only. Requests need the payer and reference signatures. The payment review reads the real fee and rent. */
+export const PAYMENT_SOL_LAMPORTS = 2n * SIGNATURE_FEE_LAMPORTS + TOKEN_ACCOUNT_RENT_LAMPORTS
 
 /** The two tokens Test funds watches, both on Solana Devnet. */
 export const TEST_FUND_MINTS = {
@@ -80,7 +80,7 @@ export function fundSub(which: TestFund, line: FundLine, locale: string, notYet:
       return `${say(line.held)} available`
     case 'short':
       // The need rounds up at the shown digits, so it never reads as less than a payment takes.
-      return `${say(line.held)} here. A payment can need ${say(divCeil(PAYMENT_SOL_LAMPORTS, 100_000n) * 100_000n)} for fees`
+      return `${say(line.held)} here. A payment can need ${say(divCeil(PAYMENT_SOL_LAMPORTS, 100_000n) * 100_000n)} for fees and account setup`
     case 'none':
       if (which === 'sol') return notYet ? 'Not here yet' : 'Free from the Solana faucet'
       return notYet ? `Not here yet. Pick ${NBSP_DEVNET} on the faucet` : `From Circle's faucet. Pick ${NBSP_DEVNET}`
@@ -99,4 +99,29 @@ export function testFundLines(latest: Read, first: Read): Record<TestFund, FundL
     sol: fundLine(heldRaw(latest, TEST_FUND_MINTS.sol), heldRaw(first, TEST_FUND_MINTS.sol), PAYMENT_SOL_LAMPORTS),
     usdc: fundLine(heldRaw(latest, TEST_FUND_MINTS.usdc), heldRaw(first, TEST_FUND_MINTS.usdc)),
   }
+}
+
+/** Keep unavailable reads distinct from a successful read of zero. */
+export function fundingGuide(lines: Record<TestFund, FundLine>, current: boolean, loading: boolean) {
+  const usdc = lines.usdc.state !== 'none'
+  const sol = lines.sol.state === 'available' || lines.sol.state === 'arrived'
+  const done = current && sol && usdc
+  const next: TestFund = usdc ? 'sol' : 'usdc'
+  const title = !current
+    ? loading
+      ? 'Checking balances…'
+      : 'Balances unavailable'
+    : done
+      ? 'Test funds available'
+      : usdc
+        ? 'Get SOL for fees'
+        : 'Get test USDC'
+  const help = !current
+    ? 'We need a current Solana Devnet balance to check your funds.'
+    : done
+      ? 'You have both test tokens. Check the amount and fees before paying.'
+      : usdc
+        ? 'Devnet SOL covers network fees and can open the recipient’s USDC account.'
+        : 'You can request money with an empty wallet. Add test USDC to pay someone.'
+  return { title, help, done, next, sol, usdc }
 }

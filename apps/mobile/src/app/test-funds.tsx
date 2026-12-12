@@ -10,6 +10,10 @@
  */
 import {
   FAUCETS,
+  TEST_FUND_MINTS,
+  formatUnits,
+  fundingGuide,
+  tokenAmount,
   TEST_FUNDS_POLL_MS,
   fundSub,
   fundsReady,
@@ -29,9 +33,9 @@ import { Pressable, View } from 'react-native'
 import { queries } from '@/lib/api'
 import { setPrefs, useActiveWallet, usePrefs } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
-import { useNow, useView } from '@/lib/view'
+import { useNow, useView, useOnline } from '@/lib/view'
 import { Icon } from '@/ui/marks'
-import { Button, ClusterChip, Credits, KeepCase, Label, Problem, RpcCredit, Step, go } from '@/ui/parts'
+import { Button, ClusterChip, Credits, Logo, Label, Problem, RpcCredit, go } from '@/ui/parts'
 import { Screen } from '@/ui/screen'
 import { T } from '@/ui/text'
 
@@ -94,129 +98,146 @@ function Funds({ address, then }: { address: string; then: string | undefined })
     refetchInterval: (query) => {
       const list = query.state.data?.value.holdings
       const lines = testFundLines(list, list)
-      return fundsReady(lines.sol, lines.usdc) ? false : TEST_FUNDS_POLL_MS
+      return !query.state.data?.stale && !query.state.error && fundsReady(lines.sol, lines.usdc) ? 30_000 : TEST_FUNDS_POLL_MS
     },
+    refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
   })
-  // The first read this screen made is the baseline: what was already there is available, not arrived.
-  const latest = holdings.data?.value.holdings
-  const [first, setFirst] = useState<typeof latest>(undefined)
+  const online = useOnline()
+  const checked = !!holdings.data && !holdings.data.stale && !holdings.isError && online && holdings.isFetchedAfterMount
+  const latest = checked ? holdings.data?.value.holdings : undefined
+  const [first, setFirst] = useState<typeof latest>()
   if (latest && !first) setFirst(latest)
-
   const lines = testFundLines(latest, first ?? latest)
-  const done = fundsReady(lines.sol, lines.usdc)
-  const checked = holdings.data != null
   const checking = holdings.isFetching
-  const notYet = (which: TestFund) => (asked[which] ?? Infinity) < holdings.dataUpdatedAt
-  const solEnough = lines.sol.state === 'available' || lines.sol.state === 'arrived'
-  const usdcHere = lines.usdc.state !== 'none'
+  const guide = fundingGuide(lines, checked, checking)
+  const { next, done } = guide
+  const rate = useQuery(queries.rates())
+  const logo = (which: TestFund) =>
+    latest?.find((item) => item.mint === TEST_FUND_MINTS[which])?.image ??
+    rate.data?.value.coins[which === 'sol' ? 'solana' : 'usd-coin']?.image
+  const amount = (which: TestFund) =>
+    checked ? tokenAmount(formatUnits(lines[which].held, which === 'sol' ? 9 : 6), view.locale, { max: which === 'sol' ? 9 : 6 }) : '—'
+  const sub = (which: TestFund) =>
+    checked
+      ? fundSub(which, lines[which], view.locale, (asked[which] ?? Infinity) < holdings.dataUpdatedAt)
+      : checking
+        ? 'Checking balance…'
+        : 'Unavailable'
+  const [issue, setIssue] = useState('')
+  const note = (which: TestFund) => setAsked((was) => ({ ...was, [which]: Date.now() }))
+  const actionText = (which: TestFund) => (which === 'usdc' ? 'Copy address and open Circle' : 'Copy address and open Solana')
 
-  // Check 27: the faucet opens in Custom Tabs (Android) or a Safari view (iOS), over Kanjo. iOS keeps
-  // Kanjo active underneath, so the read on return comes from the browser closing, not from focus.
-  const open = async (which: TestFund, href: string) => {
-    setAsked((was) => ({ ...was, [which]: Date.now() }))
-    await WebBrowser.openBrowserAsync(href, {
-      presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
-    }).catch(() => null)
+  const copy = async () => {
+    try {
+      await Clipboard.setStringAsync(address)
+      setCopied(true)
+      setIssue('')
+      return true
+    } catch {
+      setIssue('Copy the wallet address below before opening the faucet.')
+      return false
+    }
+  }
+  const open = async (which: TestFund) => {
+    if (!issue && !(await copy())) return
+    note(which)
+    try {
+      await WebBrowser.openBrowserAsync(FAUCETS[which], { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET })
+    } catch {
+      setIssue('Could not open the faucet. Try again.')
+    }
     void holdings.refetch()
   }
-
-  const faucet = (which: TestFund, href: string, text: string) => (
-    <Button
-      kind="tonal"
-      small
-      onInset
-      trailing="arrow-square-out"
-      style={{ alignSelf: 'stretch' }}
-      onPress={() => void open(which, href)}
-      label={`${text}, opens the faucet`}
-    >
-      {text}
-    </Button>
-  )
-
+  const row = { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' } as const
   return (
     <Screen
       kind="pushed"
       title="Test funds"
       parent="Back"
-      glow={done ? 'soft' : 'none'}
+      actions={<ClusterChip cluster="devnet" short />}
       dock={
-        done ? (
-          // The task that sent the person here, or Home: one honest next step.
-          then ? (
-            <Button onPress={() => router.dismissTo(then as Href)}>Continue</Button>
-          ) : (
-            <Button href="/">Go to Home</Button>
-          )
-        ) : (
-          <Button kind="secondary" busy={checking} disabled={checking} onPress={() => void holdings.refetch()}>
-            {checking ? 'Checking Solana\u00a0Devnet' : 'Check again'}
-          </Button>
-        )
+        <>
+          {done ? (
+            then ? (
+              <Button onPress={() => router.dismissTo(then as Href)}>Continue</Button>
+            ) : (
+              <Button href="/">Go to Home</Button>
+            )
+          ) : checked ? (
+            <Button glyph="arrow-square-out" onPress={() => void open(next)}>
+              {actionText(next)}
+            </Button>
+          ) : null}
+          {checked && !guide.usdc && !guide.sol ? (
+            <Button kind="secondary" onPress={() => void open('sol')}>
+              Get SOL for fees
+            </Button>
+          ) : null}
+          {!done ? (
+            <Button kind="secondary" busy={checking} disabled={checking || !online} onPress={() => void holdings.refetch()}>
+              {checking ? 'Checking…' : 'Check again'}
+            </Button>
+          ) : null}
+        </>
       }
     >
       <View style={{ gap: 12 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Label>
-            For <KeepCase>{shortAddress(address)}</KeepCase>
-          </Label>
-          <ClusterChip cluster="devnet" />
-        </View>
-        <T role="bodySm">Devnet tokens are free and have no cash value.</T>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={copied ? 'Copied' : 'Copy address'}
-          onPress={() => void Clipboard.setStringAsync(address).then(() => setCopied(true))}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            minHeight: 56,
-            paddingHorizontal: 16,
-            borderRadius: 18,
-            backgroundColor: p.inset,
-          }}
-        >
-          <T role="mono" style={{ flex: 1, color: p.fg2, fontSize: 14 }}>
-            {shortAddress(address)}
+        <T role="titleLg">{guide.title}</T>
+        <T role="bodySm">{guide.help} Devnet tokens have no cash value.</T>
+        <View style={{ backgroundColor: p.raised, padding: 16, borderRadius: 22, gap: 8, borderWidth: 1, borderColor: p.line }}>
+          <View style={row}>
+            <Logo src={logo('usdc')} symbol="USDC" size={32} />
+            <T role="buttonSm">Test USDC</T>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={copied ? 'Address copied' : 'Copy wallet address'}
+              onPress={() => void copy()}
+              style={{ ...row, minHeight: 48, marginLeft: 'auto' }}
+            >
+              <T role="monoSm">{shortAddress(address)}</T>
+              <Icon name={copied ? 'check' : 'copy'} size={18} />
+            </Pressable>
+          </View>
+          <T accessibilityLiveRegion="polite" role="titleLg">
+            {amount('usdc')} <T role="body">USDC</T>
           </T>
-          <Icon name={copied ? 'check' : 'copy'} color={p.fg2} />
-        </Pressable>
-        <View style={{ gap: 2 }}>
-          <Step
-            n={1}
-            state={solEnough ? 'done' : checking ? 'checking' : 'waiting'}
-            title="Devnet SOL for network fees"
-            sub={fundSub('sol', lines.sol, view.locale, notYet('sol'))}
-            action={solEnough ? null : faucet('sol', FAUCETS.sol, 'Open faucet.solana.com')}
-          />
-          <Step
-            n={2}
-            state={usdcHere ? 'done' : solEnough ? (checking ? 'checking' : 'waiting') : 'todo'}
-            title="Test USDC to pay requests"
-            sub={fundSub('usdc', lines.usdc, view.locale, notYet('usdc'))}
-            action={usdcHere ? null : faucet('usdc', FAUCETS.usdc, 'Open faucet.circle.com')}
-          />
-          <Step
-            n={3}
-            state={done ? 'done' : 'todo'}
-            title={done ? 'Found on Solana\u00a0Devnet' : 'We check Solana\u00a0Devnet'}
-            sub={
-              done
-                ? 'Test SOL and USDC available'
-                : holdings.isError && !checked
-                  ? "Solana\u00a0Devnet didn't answer. Checking again"
-                  : checking
-                    ? 'Checking every few seconds'
-                    : 'Balances appear here as they land'
-            }
-          />
+          <T role="rowSub" tone="fg2">
+            {sub('usdc')}
+          </T>
+          <View style={{ ...row, borderTopWidth: 1, borderColor: p.line, paddingTop: 14, marginTop: 6 }}>
+            <Logo src={logo('sol')} symbol="SOL" size={26} />
+            <T role="bodySm">Devnet SOL</T>
+            <T role="buttonSm" style={{ marginLeft: 'auto' }}>
+              {amount('sol')} SOL
+            </T>
+          </View>
+          <T role="rowSub" tone="fg2">
+            {sub('sol')}
+          </T>
         </View>
-        {/* The source shows from the first check; its time once Solana Devnet has answered. */}
+        {issue ? (
+          <>
+            <T role="bodySm" accessibilityRole="alert">
+              {issue}
+            </T>
+            <T role="mono" selectable>
+              {address}
+            </T>
+          </>
+        ) : null}
         <Credits>
           <RpcCredit cluster="devnet" at={holdings.data?.fetchedAt} locale={view.locale} />
         </Credits>
+        {checked && !done ? (
+          <>
+            <T role="title">{next === 'usdc' ? 'On Circle’s faucet' : 'On Solana’s faucet'}</T>
+            <T role="bodySm">
+              Select Solana Devnet, paste your address and request {next === 'usdc' ? 'test USDC' : 'Devnet SOL'}. Come back here to check
+              the balance.
+            </T>
+          </>
+        ) : null}
       </View>
     </Screen>
   )
