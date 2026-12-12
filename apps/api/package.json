@@ -9,7 +9,7 @@
     "build": "node build.mjs",
     "start": "node dist/start.js",
     "db:generate": "drizzle-kit generate",
-    "test": "tsx --test test/funding.test.ts",
+    "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

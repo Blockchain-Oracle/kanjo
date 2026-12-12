@@ -100,7 +100,8 @@ export function marketRoutes(s: Services) {
     .get('/tokens/:mint/flow', valid('param', z.object({ mint: AddressSchema })), async (c) =>
       c.json(await marketFlow(s, c.req.valid('param').mint, gate(c))),
     )
-    .get('/stocks', async (c) => c.json(await s.market.stocks()))
+    // Explore displays the age and rechecks stale lists. Trade builders keep the default wait.
+    .get('/stocks', async (c) => c.json(await s.market.stocks({ waitMs: 0 })))
     .get('/tokens/:mint', valid('param', z.object({ mint: AddressSchema })), async (c) =>
       c.json(await s.market.token(c.req.valid('param').mint, gate(c))),
     )

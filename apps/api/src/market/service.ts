@@ -481,10 +481,11 @@ export class Market {
 
   // ---------- Stocks, funds and treasuries ----------
 
-  rwa(id: string, gate?: () => void) {
+  rwa(id: string, gate?: () => void, waitMs?: number) {
     return this.read(cacheKey('cg', 'rwa', id), {
       ttlMs: CACHE_TTL_MS.rwa,
       gate,
+      waitMs,
       load: async () => {
         const data = await this.call<RawRwa>('/rwas/{id}', `/rwas/${encodeURIComponent(id)}`, {
           tokens: 'true',
@@ -530,25 +531,20 @@ export class Market {
     })
   }
 
-  async stocks() {
-    const parts = []
-    for (const id of RWA_IDS) {
-      try {
-        parts.push({ id, answer: await this.rwa(id) })
-      } catch (error) {
-        parts.push({ id, error: (error as Error).message })
-      }
-    }
-    const answered = parts.flatMap((part) => (part.answer ? [part.answer] : []))
+  async stocks({ waitMs }: { waitMs?: number } = {}) {
+    // Overlap snapshot reads and mint lookups. CoinGecko still paces every outbound
+    // call through its shared queue. Settlement order must never reorder the list.
+    const parts = await Promise.allSettled(RWA_IDS.map((id) => this.rwa(id, undefined, waitMs)))
+    const answered = parts.flatMap((part) => (part.status === 'fulfilled' ? [part.value] : []))
     return combine(
-      parts.map((part) =>
-        part.answer
+      parts.map((part, index) =>
+        part.status === 'fulfilled'
           ? {
-              ...part.answer.value,
-              fetchedAt: part.answer.fetchedAt,
-              stale: part.answer.stale,
+              ...part.value.value,
+              fetchedAt: part.value.fetchedAt,
+              stale: part.value.stale,
             }
-          : { id: part.id, error: 'unavailable' as const },
+          : { id: RWA_IDS[index]!, error: 'unavailable' as const },
       ),
       answered,
     )
