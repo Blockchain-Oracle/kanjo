@@ -1,3 +1,4 @@
+import { StockLoan } from '@/ui/loans'
 import { useInstrument, marketPanels, type ResearchSection } from '@kanjo/api-client'
 import {
   chartShape,
@@ -195,6 +196,7 @@ export default function AssetDetail() {
               </Button>
             </View>
           ) : null}
+          {a.mint ? <StockLoan mint={a.mint} /> : null}
           <Research
             key={ref}
             sections={sections}

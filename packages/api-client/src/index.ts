@@ -73,3 +73,18 @@ export { marketPanels, type ResearchSection, type ResearchPanel, type Instrument
 export { useTrade, newTrade, parseTrade, tradeDetails, type Side } from './trade'
 export { useBaskets, type SavedBasket, type Stock } from './baskets'
 export { useBasketOrder, basketActions, type OrderProps } from './basket-order'
+export {
+  useLoanHistory,
+  useLoanTicket,
+  useLoanVaults,
+  useLoans,
+  loanTerms,
+  loanModes,
+  loanLabels,
+  newLoanDraft,
+  parseLoanDraft,
+  showUsdc,
+  type StockVault,
+  type LoanProps,
+} from './loans'
+export { useRecentLoans } from './loans'

@@ -273,6 +273,16 @@ export class Jupiter {
     })
   }
 
+  loanVaults() {
+    return this.call<unknown>('quote', '/lend/v1/borrow/vaults', {})
+  }
+  loanPositions(wallet: string) {
+    return this.call<unknown>('quote', '/lend/v1/borrow/positions', { users: wallet })
+  }
+  loanInstructions(request: { vaultId: number; positionId: number; signer: string; colAmount: string; debtAmount: string }) {
+    return this.call<unknown>('quote', '/lend/v1/borrow/operate-instructions', {}, request)
+  }
+
   private call<T>(lane: Lane, path: string, params: Record<string, string>, body?: object): Promise<T> {
     if (this.lanes.quote.length + this.lanes.sweep.length >= JUPITER_QUEUE_MAX) {
       return Promise.reject(new ApiError(503, 'jupiter-busy', 'Quotes are busy; try again in a few seconds', 2))

@@ -77,9 +77,15 @@ export function Discover({ children }: { children?: React.ReactNode }) {
             </View>
           )}
           {!d.query && d.category === 'Stocks' ? (
-            <Button kind="secondary" href="/basket">
-              Stock baskets
-            </Button>
+            <>
+              {' '}
+              <Button kind="secondary" href="/basket">
+                Stock baskets
+              </Button>
+              <Button kind="secondary" href="/loan">
+                Stock loans
+              </Button>
+            </>
           ) : null}
           <T role="bodySm">
             {d.query

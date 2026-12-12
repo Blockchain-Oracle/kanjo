@@ -14,6 +14,7 @@ import { Route as ActivityRouteImport } from './routes/activity'
 import { Route as AddRouteImport } from './routes/add'
 import { Route as AlertsRouteImport } from './routes/alerts'
 import { Route as BasketRouteImport } from './routes/basket'
+import { Route as BorrowRouteImport } from './routes/borrow'
 import { Route as CardRouteImport } from './routes/card'
 import { Route as CashOutRouteImport } from './routes/cash-out'
 import { Route as ChargeRouteImport } from './routes/charge'
@@ -21,6 +22,7 @@ import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as CountersRouteImport } from './routes/counters'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as ExportRouteImport } from './routes/export'
+import { Route as LoanRouteImport } from './routes/loan'
 import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as ReceiveRouteImport } from './routes/receive'
 import { Route as RequestRouteImport } from './routes/request'
@@ -61,6 +63,11 @@ const BasketRoute = BasketRouteImport.update({
   path: '/basket',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BorrowRoute = BorrowRouteImport.update({
+  id: '/borrow',
+  path: '/borrow',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CardRoute = CardRouteImport.update({
   id: '/card',
   path: '/card',
@@ -94,6 +101,11 @@ const ExploreRoute = ExploreRouteImport.update({
 const ExportRoute = ExportRouteImport.update({
   id: '/export',
   path: '/export',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoanRoute = LoanRouteImport.update({
+  id: '/loan',
+  path: '/loan',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PortfolioRoute = PortfolioRouteImport.update({
@@ -173,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/add': typeof AddRoute
   '/alerts': typeof AlertsRoute
   '/basket': typeof BasketRoute
+  '/borrow': typeof BorrowRoute
   '/card': typeof CardRoute
   '/cash-out': typeof CashOutRoute
   '/charge': typeof ChargeRoute
@@ -180,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/counters': typeof CountersRoute
   '/explore': typeof ExploreRoute
   '/export': typeof ExportRoute
+  '/loan': typeof LoanRoute
   '/portfolio': typeof PortfolioRoute
   '/receive': typeof ReceiveRoute
   '/request': typeof RequestRoute
@@ -201,6 +215,7 @@ export interface FileRoutesByTo {
   '/add': typeof AddRoute
   '/alerts': typeof AlertsRoute
   '/basket': typeof BasketRoute
+  '/borrow': typeof BorrowRoute
   '/card': typeof CardRoute
   '/cash-out': typeof CashOutRoute
   '/charge': typeof ChargeRoute
@@ -208,6 +223,7 @@ export interface FileRoutesByTo {
   '/counters': typeof CountersRoute
   '/explore': typeof ExploreRoute
   '/export': typeof ExportRoute
+  '/loan': typeof LoanRoute
   '/portfolio': typeof PortfolioRoute
   '/receive': typeof ReceiveRoute
   '/request': typeof RequestRoute
@@ -230,6 +246,7 @@ export interface FileRoutesById {
   '/add': typeof AddRoute
   '/alerts': typeof AlertsRoute
   '/basket': typeof BasketRoute
+  '/borrow': typeof BorrowRoute
   '/card': typeof CardRoute
   '/cash-out': typeof CashOutRoute
   '/charge': typeof ChargeRoute
@@ -237,6 +254,7 @@ export interface FileRoutesById {
   '/counters': typeof CountersRoute
   '/explore': typeof ExploreRoute
   '/export': typeof ExportRoute
+  '/loan': typeof LoanRoute
   '/portfolio': typeof PortfolioRoute
   '/receive': typeof ReceiveRoute
   '/request': typeof RequestRoute
@@ -260,6 +278,7 @@ export interface FileRouteTypes {
     | '/add'
     | '/alerts'
     | '/basket'
+    | '/borrow'
     | '/card'
     | '/cash-out'
     | '/charge'
@@ -267,6 +286,7 @@ export interface FileRouteTypes {
     | '/counters'
     | '/explore'
     | '/export'
+    | '/loan'
     | '/portfolio'
     | '/receive'
     | '/request'
@@ -288,6 +308,7 @@ export interface FileRouteTypes {
     | '/add'
     | '/alerts'
     | '/basket'
+    | '/borrow'
     | '/card'
     | '/cash-out'
     | '/charge'
@@ -295,6 +316,7 @@ export interface FileRouteTypes {
     | '/counters'
     | '/explore'
     | '/export'
+    | '/loan'
     | '/portfolio'
     | '/receive'
     | '/request'
@@ -316,6 +338,7 @@ export interface FileRouteTypes {
     | '/add'
     | '/alerts'
     | '/basket'
+    | '/borrow'
     | '/card'
     | '/cash-out'
     | '/charge'
@@ -323,6 +346,7 @@ export interface FileRouteTypes {
     | '/counters'
     | '/explore'
     | '/export'
+    | '/loan'
     | '/portfolio'
     | '/receive'
     | '/request'
@@ -345,6 +369,7 @@ export interface RootRouteChildren {
   AddRoute: typeof AddRoute
   AlertsRoute: typeof AlertsRoute
   BasketRoute: typeof BasketRoute
+  BorrowRoute: typeof BorrowRoute
   CardRoute: typeof CardRoute
   CashOutRoute: typeof CashOutRoute
   ChargeRoute: typeof ChargeRoute
@@ -352,6 +377,7 @@ export interface RootRouteChildren {
   CountersRoute: typeof CountersRoute
   ExploreRoute: typeof ExploreRoute
   ExportRoute: typeof ExportRoute
+  LoanRoute: typeof LoanRoute
   PortfolioRoute: typeof PortfolioRoute
   ReceiveRoute: typeof ReceiveRoute
   RequestRoute: typeof RequestRoute
@@ -405,6 +431,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BasketRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/borrow': {
+      id: '/borrow'
+      path: '/borrow'
+      fullPath: '/borrow'
+      preLoaderRoute: typeof BorrowRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/card': {
       id: '/card'
       path: '/card'
@@ -452,6 +485,13 @@ declare module '@tanstack/react-router' {
       path: '/export'
       fullPath: '/export'
       preLoaderRoute: typeof ExportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/loan': {
+      id: '/loan'
+      path: '/loan'
+      fullPath: '/loan'
+      preLoaderRoute: typeof LoanRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/portfolio': {
@@ -561,6 +601,7 @@ const rootRouteChildren: RootRouteChildren = {
   AddRoute: AddRoute,
   AlertsRoute: AlertsRoute,
   BasketRoute: BasketRoute,
+  BorrowRoute: BorrowRoute,
   CardRoute: CardRoute,
   CashOutRoute: CashOutRoute,
   ChargeRoute: ChargeRoute,
@@ -568,6 +609,7 @@ const rootRouteChildren: RootRouteChildren = {
   CountersRoute: CountersRoute,
   ExploreRoute: ExploreRoute,
   ExportRoute: ExportRoute,
+  LoanRoute: LoanRoute,
   PortfolioRoute: PortfolioRoute,
   ReceiveRoute: ReceiveRoute,
   RequestRoute: RequestRoute,

@@ -42,9 +42,15 @@ export function Discover({ children, category }: { children?: React.ReactNode; c
             </div>
           )}
           {!d.query && d.category === 'Stocks' ? (
-            <Link className="button secondary" to="/basket">
-              Stock baskets
-            </Link>
+            <>
+              {' '}
+              <Link className="button secondary" to="/basket">
+                Stock baskets
+              </Link>
+              <Link className="button secondary" to="/loan">
+                Stock loans
+              </Link>
+            </>
           ) : null}
           <div className="market-context">
             <p className="body-sm">

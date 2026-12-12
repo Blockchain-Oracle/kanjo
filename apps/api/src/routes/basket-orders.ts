@@ -1,12 +1,13 @@
+import { lockMarket } from '../chain/market-lock'
 import { getBase64EncodedWireTransaction } from '@solana/kit'
 import { AddressSchema, PublicIdSchema } from '@kanjo/domain'
-import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { basketPositions, buildBasket, checkPart, partIntent } from '../chain/basket'
 import { checkedTransaction, partial, type Tx } from '../chain/payment'
 import { changed } from '../chain/trade'
-import { basketOrders as orders, trades } from '../db/schema'
+import { basketOrders as orders } from '../db/schema'
 import { ApiError, notFound } from '../lib/errors'
 import { clientIp, MissLimiter } from '../lib/limits'
 import { valid } from '../lib/validate'
@@ -49,16 +50,6 @@ function present(o: Order) {
       bytes: g.bytes,
     })),
   }
-}
-async function lock(tx: Tx, wallet: string) {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'trade:' + wallet},0))`)
-  const [pending] = await tx.select({ id: orders.id }).from(orders).where(waiting(wallet))
-  const [trade] = await tx
-    .select({ id: trades.id })
-    .from(trades)
-    .where(and(eq(trades.wallet, wallet), inArray(trades.status, ['approving', 'sent', 'checking'])))
-  if (pending || trade)
-    throw new ApiError(409, 'pending-trade', 'This wallet has an unfinished trade. Check it before placing another order.')
 }
 async function remaining(db: Pick<Tx, 'select'>, scope: Scope, retryOf: string, action: Order['action'], amount: string) {
   const [last] = await db
@@ -123,7 +114,7 @@ export function basketOrders(s: Services) {
         const built = await buildBasket(s, wallet, recipe, action, amount, previous)
         return c.json(
           await s.db.transaction(async (tx) => {
-            await lock(tx, wallet)
+            await lockMarket(tx, wallet)
             const [again] = await tx.select().from(orders).where(existing)
             if (again) return replay(again)
             await tx
@@ -159,7 +150,7 @@ export function basketOrders(s: Services) {
         const recipe = await getBasket(s, wallet, input.basketId)
         return c.json(
           await s.db.transaction(async (tx) => {
-            await lock(tx, wallet)
+            await lockMarket(tx, wallet)
             const [r] = await tx
               .select()
               .from(orders)

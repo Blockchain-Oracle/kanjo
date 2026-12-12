@@ -1,0 +1,382 @@
+import {
+  useRecentLoans,
+  useLoans,
+  useLoanVaults,
+  loanLabels,
+  loanModes,
+  loanTerms,
+  type LoanProps,
+  type StockVault,
+} from '@kanjo/api-client'
+import { CLUSTERS, shortAddress, percent } from '@kanjo/domain'
+import { Linking, Pressable, TextInput, View } from 'react-native'
+import { api } from '@/lib/api'
+import { useView } from '@/lib/view'
+import { useLoan } from '@/lib/loan'
+import { useTrader } from '@/lib/trade'
+import { setPrefs, useActiveWallet } from '@/lib/prefs'
+import { useEmber } from '@/lib/theme'
+import { Logo, TextButton, Button, SkeletonRows, ClusterChip } from './parts'
+import { T, FACE } from './text'
+import { Screen } from './screen'
+
+const gap = { gap: 14 },
+  row = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12 }
+const borrow = (id: number) => ({ pathname: '/borrow' as const, params: { vault: String(id) } })
+const loan = (vault: number, id: number) => ({ pathname: '/loan' as const, params: { vault: String(vault), id: String(id) } })
+function Facts({ rows }: { rows: [string, string][] }) {
+  const p = useEmber()
+  return (
+    <View>
+      {rows.map(([k, v]) => (
+        <View key={k} style={{ ...row, borderBottomWidth: 1, borderColor: p.line, paddingVertical: 11 }}>
+          <T role="bodySm" style={{ flex: 1, color: p.fg2 }}>
+            {k}
+          </T>
+          <T tnum role="bodySm" style={{ flex: 1.3, textAlign: 'right' }}>
+            {v}
+          </T>
+        </View>
+      ))}
+    </View>
+  )
+}
+function Terms({ v }: { v: StockVault }) {
+  const t = loanTerms(v, useView())
+  return (
+    <View style={gap}>
+      <T role="rowTitle">Vault terms</T>
+      <Facts rows={t.terms} />
+      <T role="rowSub">{t.source}</T>
+    </View>
+  )
+}
+function VaultLink({ v }: { v: StockVault }) {
+  const view = useView()
+  return (
+    <View style={gap}>
+      <View style={row}>
+        <Logo src={v.image} symbol={v.symbol} size={40} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <T role="rowTitle">{v.symbol}</T>
+          <T role="rowSub">{loanTerms(v, view).summary}</T>
+        </View>
+      </View>
+      <Button kind="secondary" href={borrow(v.id)}>
+        Borrow against {v.symbol}
+      </Button>
+    </View>
+  )
+}
+export function StockLoan({ mint }: { mint: string }) {
+  const q = useLoanVaults(api),
+    v = q.data?.items.find((v) => v.mint === mint)
+  return v ? <VaultLink v={v} /> : null
+}
+export function LoanStrip({ home = false }: { home?: boolean }) {
+  const wallet = useTrader(),
+    q = useLoans(api, wallet),
+    view = useView()
+  if (!wallet) return null
+  if (q.isLoading) return home ? null : <SkeletonRows count={2} />
+  if (q.isError) return <TextButton onPress={() => void q.refetch()}>Retry loans</TextButton>
+  const list = q.data?.items ?? []
+  if (home && !list.length && !q.data?.incomplete) return null
+  return (
+    <View style={gap}>
+      <T role="rowTitle">{list.length ? 'Your loans' : 'No loans'}</T>
+      {q.data?.incomplete ? <T role="bodySm">Some vaults are unavailable. Check again for other positions.</T> : null}
+      {list.map((l) => (
+        <View key={l.vaultId + '-' + l.id} style={gap}>
+          <View style={row}>
+            <Logo symbol={l.vault.symbol} src={l.vault.image} size={42} />
+            <View style={{ flex: 1, gap: 5 }}>
+              <T role="rowTitle">
+                {l.vault.symbol} · #{l.id}
+              </T>
+              <T role="bodySm">{view.hidden ? 'Balances hidden' : l.health.debt + ' USDC owed · ' + l.health.health}</T>
+              <T role="rowSub">
+                {view.hidden ? '' : l.shown + ' locked · '}
+                {l.vault.stale ? 'Last known terms' : 'Jupiter Lend'}
+              </T>
+            </View>
+          </View>
+          <Button kind="secondary" href={loan(l.vaultId, l.id)}>
+            Manage {l.vault.symbol} loan
+          </Button>
+        </View>
+      ))}
+    </View>
+  )
+}
+export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vaultId?: number; positionId?: number; existing?: boolean }) {
+  const device = useActiveWallet()
+  const list = useLoanVaults(api),
+    wallet = useTrader(),
+    v = list.data?.items.find((t) => t.id === vaultId)
+  const view = useView(),
+    devnet = view.cluster !== 'mainnet'
+  const then = (existing ? '/loan' : '/borrow') + (vaultId ? '?vault=' + vaultId + (positionId ? '&id=' + positionId : '') : '')
+  return (
+    <Screen
+      kind="pushed"
+      title={existing ? 'Stock loans' : 'Borrow USDC'}
+      back="/explore"
+      actions={<ClusterChip cluster={view.cluster} short />}
+    >
+      <View style={{ gap: 22 }}>
+        {devnet ? (
+          <View style={gap}>
+            <T role="title">Stock loans use Mainnet</T>
+            <T role="bodySm">You can read the terms here. Borrowing locks stock tokens as collateral. Devnet test funds stay on Devnet.</T>
+            <Button onPress={() => setPrefs({ cluster: 'mainnet' })}>Switch to Mainnet</Button>
+          </View>
+        ) : !wallet ? (
+          <View style={gap}>
+            <T role="title">Check your stock collateral</T>
+            <T role="bodySm">Verify a Mainnet wallet to see loans and eligible balances.</T>
+            <Button href={{ pathname: '/connect', params: { then } }}>{device ? 'Verify wallet' : 'Set up wallet'}</Button>
+          </View>
+        ) : null}
+        {list.isError ? (
+          <Button onPress={() => void list.refetch()}>Retry vaults</Button>
+        ) : list.isLoading ? (
+          <SkeletonRows count={3} />
+        ) : !vaultId && !positionId ? (
+          <>
+            <LoanStrip />
+            {wallet ? <Recent wallet={wallet} /> : null}
+            <T role="title">Borrow against a stock</T>
+            <T role="bodySm">
+              Receive USDC while keeping stock tokens locked in Jupiter Lend. Interest varies. If the price falls too far, collateral can be
+              sold to cover the debt.
+            </T>
+            {list.data?.incomplete ? <T role="bodySm">Some vaults are unavailable.</T> : null}
+            {list.data?.items.map((v) => (
+              <VaultLink key={v.id} v={v} />
+            ))}
+          </>
+        ) : !v || existing !== !!positionId ? (
+          <T role="bodySm">Choose a valid vault and position from Stock loans.</T>
+        ) : (
+          <>
+            <View style={row}>
+              <Logo src={v.image} symbol={v.symbol} size={42} />
+              <View style={{ flex: 1 }}>
+                <T role="title">
+                  {v.symbol}
+                  {positionId ? ' #' + positionId : ''}
+                </T>
+                <T role="rowSub">
+                  Mainnet · Vault {v.id}
+                  {wallet ? ' · ' + shortAddress(wallet) : ''}
+                </T>
+              </View>
+            </View>
+            {wallet && !devnet ? (
+              <Ticket key={wallet + ':' + vaultId + ':' + positionId} wallet={wallet} vaultId={vaultId} positionId={positionId} />
+            ) : (
+              <Terms v={v} />
+            )}
+          </>
+        )}
+      </View>
+    </Screen>
+  )
+}
+function Ticket(props: LoanProps) {
+  const p = useEmber(),
+    t = useLoan(props),
+    o = t.order,
+    q = o?.review,
+    v = t.v
+  const { positionId } = props,
+    { locale } = useView()
+  if (t.loading) return <SkeletonRows count={3} />
+  if (!positionId && !o && v && t.a?.balances.free === '0' && !t.error)
+    return (
+      <View style={{ gap: 18 }}>
+        <T role="title">No {v.symbol} available to lock</T>
+        <T role="bodySm">
+          A loan locks your available {v.symbol} as collateral and sends USDC to this wallet. Stock already locked in a loan stays separate.
+        </T>
+        <Button href={{ pathname: '/trade', params: { mint: v.mint, side: 'buy' } }}>Buy {v.symbol}</Button>
+        <TextButton onPress={t.retry}>Refresh holdings</TextButton>
+        <Terms v={v} />
+      </View>
+    )
+  const health = t.health
+  const actions = loanModes.filter(
+    (m) =>
+      m === 'add' || (m === 'repay' && t.a?.balances.debt !== '0') || ((m === 'more' || m === 'withdraw') && t.a?.balances.supply !== '0'),
+  )
+  return (
+    <View style={{ gap: 18 }}>
+      {v ? (
+        <>
+          {positionId && !o ? (
+            <View style={{ ...row, flexWrap: 'wrap' }}>
+              {actions.map((m) => (
+                <Pressable
+                  key={m}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: t.mode === m }}
+                  disabled={t.busy}
+                  onPress={() => t.reset(m)}
+                  style={{
+                    borderRadius: 24,
+                    justifyContent: 'center',
+                    paddingHorizontal: 14,
+                    minHeight: 48,
+                    backgroundColor: t.mode === m ? p.fg : p.inset,
+                  }}
+                >
+                  <T role="bodySm" style={{ color: t.mode === m ? p.surface : p.fg }}>
+                    {loanLabels[m]}
+                  </T>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          <View style={{ ...gap, borderRadius: 22, backgroundColor: p.inset, padding: 16 }}>
+            <T role="rowTitle">{o ? loanLabels[o.status] : loanLabels[t.mode]}</T>
+            {o ? (
+              <T role="bodySm">
+                {loanLabels[t.action]} · {v.symbol}
+              </T>
+            ) : (
+              <>
+                {!positionId ? (
+                  <T role="bodySm">This locks all available {v.symbol} in the selected wallet. A drop in price can liquidate collateral.</T>
+                ) : null}
+                {!t.all ? (
+                  <TextInput
+                    accessibilityLabel={'Amount in ' + t.unit}
+                    placeholder={'0 ' + t.unit}
+                    value={t.amount}
+                    editable={!t.busy}
+                    keyboardType="decimal-pad"
+                    onChangeText={t.edit}
+                    placeholderTextColor={p.fg2}
+                    style={{ fontFamily: FACE[500], fontSize: 30, color: p.fg, minHeight: 56 }}
+                  />
+                ) : null}
+                {t.isClose ? <TextButton onPress={t.toggle}>{t.all ? 'Enter an amount' : t.target}</TextButton> : null}
+              </>
+            )}
+            {(q?.all ?? t.all) && t.action === 'repay' ? (
+              <T role="bodySm">
+                Jupiter Lend takes the full debt at settlement. Keep another 15 minutes of interest available. Withdraw your collateral
+                separately.
+              </T>
+            ) : null}
+            <Facts rows={t.detail} />
+          </View>
+          {t.problem && !o ? <T role="bodySm">{t.problem}</T> : null}
+          {t.after ? (
+            <View style={gap}>
+              <T role="rowTitle">
+                {t.receipt ? 'At review · ' : ''}
+                {health}
+              </T>
+              <View style={{ height: 10, borderRadius: 8, backgroundColor: p.inset, overflow: 'hidden' }}>
+                <View
+                  style={{
+                    height: 10,
+                    width: (Math.min(100, ((t.ratio ?? 10000) / (v.terms.liquidation * 10)) * 100) + '%') as `${number}%`,
+                    backgroundColor: p.ember,
+                  }}
+                />
+                <View
+                  style={{
+                    position: 'absolute',
+                    height: 10,
+                    width: 3,
+                    left: ((v.terms.limit / v.terms.liquidation) * 100 + '%') as `${number}%`,
+                    backgroundColor: p.fg,
+                  }}
+                />
+              </View>
+              <T role="bodySm">
+                Limit {percent(v.terms.limit / 10, locale)} · Liquidation {percent(v.terms.liquidation / 10, locale)}
+              </T>
+              <Facts rows={t.estimate} />
+            </View>
+          ) : null}
+          <Terms v={v} />
+          {!o ? (
+            <Button disabled={!t.canReview} busy={t.busy} onPress={() => void t.review()}>
+              Review loan
+            </Button>
+          ) : o.status === 'quoted' ? (
+            <>
+              <T role="bodySm">{t.seconds ? 'Review expires in ' + t.seconds + 's' : 'Review expired'}</T>
+              {t.seconds ? (
+                <Button disabled={t.disabled || !!t.error} busy={t.busy} onPress={() => void t.approve(t.sign)}>
+                  Approve in wallet
+                </Button>
+              ) : null}
+            </>
+          ) : null}
+          {t.waiting ? (
+            <T role="bodySm">Kanjo is checking the transaction. You can leave and return here without approving again.</T>
+          ) : null}
+          {t.receipt ? (
+            <>
+              <TextButton onPress={() => void Linking.openURL(CLUSTERS.mainnet.explorerTx(t.receipt!.signature))}>
+                View on Solana Explorer ↗
+              </TextButton>
+              <Button href="/loan">View current loans</Button>
+            </>
+          ) : null}
+          {o && !t.waiting ? (
+            <Button kind="secondary" disabled={t.busy} onPress={t.close}>
+              Back to loan
+            </Button>
+          ) : null}
+        </>
+      ) : null}
+      {t.error ? <T role="bodySm">{t.error}</T> : null}
+      {t.error || !o ? <TextButton onPress={t.retry}>Refresh loan</TextButton> : null}
+      {!o && t.history.length ? (
+        <>
+          <T role="rowTitle">Loan history</T>
+          {t.history.map((h) => (
+            <Pressable key={h.id} accessibilityRole="button" style={{ minHeight: 52 }} onPress={h.open}>
+              <T role="bodySm">{h.title}</T>
+              <T role="rowSub">{h.time}</T>
+            </Pressable>
+          ))}
+        </>
+      ) : null}
+    </View>
+  )
+}
+
+function Recent({ wallet }: { wallet: string }) {
+  const h = useRecentLoans(api, wallet, useView())
+  if (h.error) return <TextButton onPress={h.retry}>Retry loan history</TextButton>
+  if (!h.items.length) return null
+  return (
+    <View style={gap}>
+      <T role="rowTitle">Recent loan actions</T>
+      {h.items.map((i) => (
+        <View style={{ gap: 6 }} key={i.id}>
+          <T role="rowTitle">{i.title}</T>
+          <T role="rowSub">{i.line}</T>
+          {i.moves ? <T role="bodySm">{i.moves}</T> : null}
+          {i.waiting ? (
+            <Button kind="secondary" href={i.position ? loan(i.vault, i.position) : borrow(i.vault)}>
+              Check status
+            </Button>
+          ) : null}
+          {i.signature ? (
+            <TextButton onPress={() => void Linking.openURL(CLUSTERS.mainnet.explorerTx(i.signature!))}>
+              View on Solana Explorer ↗
+            </TextButton>
+          ) : null}
+        </View>
+      ))}
+    </View>
+  )
+}

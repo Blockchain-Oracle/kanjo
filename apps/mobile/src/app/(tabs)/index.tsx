@@ -1,3 +1,4 @@
+import { LoanStrip } from '@/ui/loans'
 /**
  * Home (S02 checks 28–30), as on web and the board's phone variants: the active wallet's real
  * holdings on the current cluster, valued with CoinGecko prices in the display currency, with the
@@ -328,6 +329,7 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
         </View>
       )}
       {/* As on the board: one credit block closes the page, after the Watchlist, for every source shown. */}
+      {mainnet ? <LoanStrip home /> : null}
       <Watchlist view={view} credit={false} />
       <Credits>
         <PriceCredit at={prices.fetchedAt} stale={prices.stale} locale={view.locale} />

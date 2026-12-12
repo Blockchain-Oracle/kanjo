@@ -685,3 +685,33 @@ export const basketOrders = pgTable('basket_orders', {
   uniqueIndex('one_wallet_basket_order').on(t.cluster,t.wallet).where(sql`${t.status} in ('approving','sent','checking')`),
   index('basket_order_history').on(t.cluster,t.wallet,t.basketId,t.createdAt),
 ])
+
+export const loanOrders = pgTable('loan_orders', {
+  id: uuid('id').primaryKey(),
+  cluster: cluster('cluster').notNull(),
+  wallet: text('wallet').notNull(),
+  intent: text('intent').notNull(),
+  reference: text('reference').notNull(),
+  mint: text('mint').notNull(),
+  vaultId: integer('vault_id').notNull(),
+  positionId: integer('position_id').notNull(),
+  message: text('message').notNull(),
+  messageHash: text('message_hash').notNull(),
+  lastValidBlockHeight: bigint('last_valid_height', { mode: 'bigint' }).notNull(),
+  status: text('status').$type<'quoted'|'approving'|'sent'|'confirmed'|'expired'|'failed'|'checking'>().notNull(),
+  review: jsonb('review').$type<import('../chain/loan-operate').LoanReview>().notNull(),
+  signature: text('signature'),
+  signedTransaction: text('signed_transaction'),
+  receipt: jsonb('receipt').$type<import('../chain/loan-operate').LoanProof>(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, t => [
+  unique('loan_order_intent').on(t.cluster, t.wallet, t.intent),
+  unique('loan_order_signature').on(t.cluster, t.signature),
+  unique('loan_order_reference').on(t.cluster, t.reference),
+  check('loan_order_mainnet', sql`${t.cluster} = 'mainnet'`),
+  check('loan_order_stage', oneOf(t.status, ['quoted','approving','sent','confirmed','expired','failed','checking'])),
+  check('loan_order_receipt', sql`(${t.status} = 'confirmed') = (${t.receipt} is not null)`),
+  uniqueIndex('one_wallet_loan_order').on(t.cluster,t.wallet).where(sql`${t.status} in ('approving','sent','checking')`),
+  index('loan_order_wallet_history').on(t.cluster,t.wallet,t.createdAt)
+])

@@ -1,3 +1,4 @@
+import { loanSweep } from './jobs/loans'
 import { basketSweep } from './jobs/basket-orders'
 import { tradeSweep } from './jobs/trades'
 import { cardSweep } from './funding/delivery'
@@ -48,6 +49,7 @@ export async function startServer(config: Config) {
   every(4000, refundSweep(s))
   every(4000, tradeSweep(s))
   every(4000, basketSweep(s))
+  every(4000, loanSweep(s))
   every(5000, cardSweep(s))
   every(2_000, () => expireRequests(s).catch(() => console.error('Request expiry sweep failed')))
   // Budget: counts to Postgres and the pace every minute; `/key` every hour.

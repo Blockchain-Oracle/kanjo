@@ -1,0 +1,62 @@
+.loan-page {
+  overflow-wrap: anywhere;
+}
+.loan-entry {
+  display: flex;
+  min-height: 64px;
+  padding-block: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  align-items: center;
+  color: inherit;
+  gap: 14px;
+  cursor: pointer;
+  background: none;
+  text-align: left;
+  font: inherit;
+  text-decoration: none;
+}
+.loan-entry:hover {
+  background: var(--state-layer);
+}
+.loan-entry > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.loan-entry .row-title,
+.loan-entry .row-sub,
+.loan-page .row-sub {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.loan-meter {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--inset);
+  height: 10px;
+}
+.loan-meter span {
+  display: block;
+  background: var(--ember);
+  height: 100%;
+}
+.loan-meter i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--text);
+}
+.loan-page .market-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.loan-page .market-tabs button {
+  flex: 1 1 auto;
+  min-height: 48px;
+  padding-inline: 14px;
+}

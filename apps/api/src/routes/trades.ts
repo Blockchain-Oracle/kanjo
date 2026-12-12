@@ -1,11 +1,12 @@
+import { lockMarket } from '../chain/market-lock'
 import { getBase64EncodedWireTransaction } from '@solana/kit'
 import { AddressSchema, PublicIdSchema } from '@kanjo/domain'
-import { and, eq, inArray, desc, sql } from 'drizzle-orm'
+import { and, eq, inArray, desc } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { checkedTransaction, partial, type Tx } from '../chain/payment'
+import { checkedTransaction, partial } from '../chain/payment'
 import { assetUnits, buildTrade, changed, marketEstimate, previewDeltas, tradeIntent, type TradeInput } from '../chain/trade'
-import { basketOrders, trades } from '../db/schema'
+import { trades } from '../db/schema'
 import { ApiError, notFound } from '../lib/errors'
 import { clientIp, MissLimiter } from '../lib/limits'
 import { valid } from '../lib/validate'
@@ -40,14 +41,6 @@ function present(r: Trade) {
     updatedAt: r.updatedAt.toISOString(),
   }
 }
-const lock = async (tx: Tx, wallet: string) => {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'trade:' + wallet},0))`)
-  const [current] = await tx
-    .select({ id: basketOrders.id })
-    .from(basketOrders)
-    .where(and(eq(basketOrders.wallet, wallet), inArray(basketOrders.status, ['approving', 'sent', 'checking'])))
-  if (current) throw new ApiError(409, 'basket-open', 'Check your open basket order before trading again.')
-}
 const active = (wallet: string) =>
   and(eq(trades.cluster, 'mainnet'), eq(trades.wallet, wallet), inArray(trades.status, ['approving', 'sent', 'checking']))
 const row = (wallet: string, id: string) => and(eq(trades.id, id), eq(trades.wallet, wallet), eq(trades.cluster, 'mainnet'))
@@ -80,7 +73,7 @@ export function tradeRoutes(s: Services) {
       const ticket = await buildTrade(s, wallet, input)
       return c.json(
         await s.db.transaction(async (tx) => {
-          await lock(tx, wallet)
+          await lockMarket(tx, wallet, false)
           const [previous] = await tx.select().from(trades).where(key)
           if (previous) return replay(previous, input)
           const [pending] = await tx.select({ id: trades.id }).from(trades).where(active(wallet))
@@ -109,7 +102,7 @@ export function tradeRoutes(s: Services) {
         limits.take(clientIp(c))
         return c.json(
           await s.db.transaction(async (tx) => {
-            await lock(tx, wallet)
+            await lockMarket(tx, wallet, false)
             const [r] = await tx.select().from(trades).where(row(wallet, id)).for('update')
             if (!r) throw unavailable()
             const q = r.review
