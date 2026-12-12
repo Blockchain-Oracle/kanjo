@@ -370,6 +370,8 @@ export function LiveBill({ id }: { id: string }) {
   const store = billStore(bill.cluster, kind)
   const last = store.get().last
   const owner = live.owner || (!!address && last?.address === address && last.id === bill.id)
+  const checkingOwner = signed && live.ownership.isPending
+  const settling = bill.status === 'checking' || (bill.status === 'paying' && bill.submitted)
   const renew = () => {
     if (!isFiatCurrency(bill.fiatCurrency)) return
     store.set({ ...blankDraft(bill.fiatCurrency), amount: formatUnits(BigInt(bill.fiatMinor), 2), label: bill.label ?? '', last })
@@ -399,7 +401,7 @@ export function LiveBill({ id }: { id: string }) {
             ? 'Payment complete'
             : bill.status === 'paying' && bill.submitted
               ? 'Payment submitted'
-              : live.open && !owner
+              : live.open && !owner && !checkingOwner
                 ? 'Review payment'
                 : live.open || bill.status !== 'open'
                   ? statusText[bill.status]
@@ -415,6 +417,15 @@ export function LiveBill({ id }: { id: string }) {
           <T role="bodySm">To {bill.recipient}</T>
         </Line>
         {bill.label ? <T role="body">{bill.label}</T> : null}
+        {settling ? (
+          <Panel>
+            <T role="rowTitle">Verifying the transfer</T>
+            <T role="bodySm">You can leave this screen. Open Activity to check the payment or view the receipt.</T>
+            <Button kind="secondary" href="/activity">
+              View activity
+            </Button>
+          </Panel>
+        ) : null}
         {bill.status === 'paid' ? <Receipt bill={bill} url={url} /> : null}
         {query.isError ? <T role="bodySm">Couldn’t refresh this request. Showing the last update.</T> : null}
         {live.open ? (
@@ -457,7 +468,9 @@ export function LiveBill({ id }: { id: string }) {
           </Button>
         ) : null}
         {owner && ['expired', 'cancelled'].includes(bill.status) ? <Button onPress={renew}>New {kind} at today’s rate</Button> : null}
-        {!owner && (live.open || (bill.status === 'paying' && !bill.submitted && !!address && signed && !query.isError)) ? (
+        {!owner &&
+        !checkingOwner &&
+        (live.open || (bill.status === 'paying' && !bill.submitted && !!address && signed && !query.isError)) ? (
           cluster !== bill.cluster ? (
             <Button onPress={() => setPrefs({ cluster: bill.cluster })}>
               Switch to {bill.cluster === 'devnet' ? 'Devnet' : 'Mainnet'}
@@ -476,7 +489,8 @@ export function LiveBill({ id }: { id: string }) {
 
 function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
   const { id, cluster } = bill
-  const { costs, approve, busy, message, submitted } = usePayment(api, bill, payer)
+  const { hidden } = usePrefs()
+  const { costs, approve, busy, message, submitted, available, short, refresh } = usePayment(api, bill, payer, queries, hidden)
   const device = useActiveWallet()
   const label = bill.status === 'paying' ? 'Resume approval' : 'Pay ' + usdcAmount(bill.usdcBase)
   const checkWallet = () => {
@@ -509,6 +523,9 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
     )
   return (
     <Panel>
+      <Line label="Available">
+        <T role="buttonSm">{available}</T>
+      </Line>
       <Line label="Network fee">
         <T role="buttonSm">{say(quote.feeLamports)}</T>
       </Line>
@@ -521,7 +538,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
       <T role="bodySm">
         Checked on Solana {cluster === 'devnet' ? 'Devnet' : 'Mainnet'} at {timeOnly(quote.checkedAt, LOCALE)}.
       </T>
-      {cluster === 'devnet' ? (
+      {short && cluster === 'devnet' ? (
         <Button kind="secondary" href={{ pathname: '/test-funds', params: { then } }}>
           Get test funds
         </Button>
@@ -537,7 +554,17 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
           {message}
         </T>
       ) : null}
+      {short ? (
+        <>
+          <T role="bodySm">{short}</T>
+          <Button kind="secondary" onPress={refresh}>
+            Check balance
+          </Button>
+          <Button href={{ pathname: '/connect', params: { then } }}>Choose another wallet</Button>
+        </>
+      ) : null}
       <Button
+        disabled={!!short}
         busy={busy}
         onPress={() =>
           void approve(async (bytes) => {

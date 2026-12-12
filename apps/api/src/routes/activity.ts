@@ -1,0 +1,110 @@
+import { AddressSchema, ClusterSchema, PublicIdSchema, UNRESOLVED_ATTEMPT_STATUSES } from '@kanjo/domain'
+import { and, eq, or, sql, desc, exists, inArray, gte, lt } from 'drizzle-orm'
+import { Hono } from 'hono'
+import { z } from 'zod'
+import { attempts, requests, receipts } from '../db/schema'
+import { ApiError } from '../lib/errors'
+import { clientIp, MissLimiter } from '../lib/limits'
+import { valid } from '../lib/validate'
+import type { Services } from '../services'
+import type { Receipt } from '../jobs/payments'
+import { requireSession } from './auth'
+import { publicBill } from './requests'
+
+const query = z.object({
+  address: AddressSchema,
+  cluster: ClusterSchema,
+  filter: z.enum(['All', 'Requests', 'Received', 'Sent', 'Pending', 'Shop', 'Settled']).default('All'),
+  q: z.string().trim().max(100).optional(),
+  before: z.string().datetime().optional(),
+  after: z.string().datetime().optional(),
+  cursor: PublicIdSchema.optional(),
+})
+const PAGE = 40
+export function activityRoutes(s: Services) {
+  const reads = new MissLimiter(180, 3000)
+  return new Hono()
+    .get('/activity', requireSession(s), valid('query', query), async (c) => {
+      const { address, cluster, filter, q, before, cursor, after } = c.req.valid('query')
+      if (!c.var.session.wallets.includes(address))
+        throw new ApiError(403, 'wallet-required', 'Sign in with this wallet to read its activity.')
+      reads.take(clientIp(c))
+      c.header('Cache-Control', 'private, no-store')
+      const owner = eq(requests.ownerWallet, address)
+      const paid = eq(requests.status, 'paid')
+      const sender = sql`${receipts.body}->>'payer' = ${address}`
+      const active = exists(
+        s.db
+          .select({ id: attempts.id })
+          .from(attempts)
+          .where(
+            and(eq(attempts.requestId, requests.id), eq(attempts.payer, address), inArray(attempts.status, UNRESOLVED_ATTEMPT_STATUSES)),
+          ),
+      )
+      const visible = or(owner, and(paid, sender), active)
+      const filtering = {
+        All: undefined,
+        Requests: owner,
+        Received: and(owner, paid),
+        Sent: and(sender, paid),
+        Pending: inArray(requests.status, ['open', 'paying', 'checking', 'underpaid']),
+        Shop: and(owner, eq(requests.kind, 'charge')),
+        Settled: paid,
+      }
+      // Milliseconds match the precision of serialized dates. Use id as a stable tiebreaker.
+      const at = sql<Date>`date_trunc('milliseconds',${requests.updatedAt})`
+      const date = before ? new Date(before) : null
+      const search = q
+        ? sql`position(lower(${q}) in lower(concat_ws(' ',${requests.id},${requests.label},${requests.recipient},${requests.fiatCurrency},${requests.kind},${requests.status},'USDC',${receipts.body}->>'payer',${receipts.body}->>'signature',${requests.usdcBase}::numeric / 1000000,${requests.fiatMinor}::numeric / 100)))>0`
+        : undefined
+      const rows = await s.db
+        .select({ bill: requests, receipt: receipts })
+        .from(requests)
+        .leftJoin(receipts, and(eq(requests.id, receipts.requestId), eq(requests.cluster, receipts.cluster)))
+        .where(
+          and(
+            eq(requests.cluster, cluster),
+            visible,
+            filtering[filter],
+            search,
+            after ? gte(requests.updatedAt, new Date(after)) : undefined,
+            date ? or(lt(at, date), cursor ? and(eq(at, date), lt(requests.id, cursor)) : undefined) : undefined,
+          ),
+        )
+        .orderBy(desc(at), desc(requests.id))
+        .limit(PAGE + 1)
+      const items = rows.slice(0, PAGE).map(({ bill, receipt }) => {
+        const body = receipt?.body as Receipt | undefined
+        return {
+          ...publicBill(bill, receipt?.id ?? null),
+          at: bill.updatedAt.toISOString(),
+          incoming: bill.ownerWallet === address,
+          receipt: body ?? null,
+        }
+      })
+      const last = items.at(-1)
+      return c.json({ items, next: last && rows.length > PAGE ? { before: last.at, cursor: last.id } : null })
+    })
+    .get('/activity/week', requireSession(s), valid('query', z.object({ address: AddressSchema, cluster: ClusterSchema })), async (c) => {
+      const { address, cluster } = c.req.valid('query')
+      if (!c.var.session.wallets.includes(address))
+        throw new ApiError(403, 'wallet-required', 'Sign in with this wallet to read its activity.')
+      reads.take(clientIp(c))
+      c.header('Cache-Control', 'private, no-store')
+      const since = new Date(Date.now() - 7 * 86400000)
+      const [sums] = await s.db
+        .select({
+          received: sql<string>`coalesce(sum((${receipts.body}->>'creditedBase')::numeric) filter (where ${receipts.body}->>'recipient' = ${address}),0)::text`,
+          sent: sql<string>`coalesce(sum((${receipts.body}->>'creditedBase')::numeric) filter (where ${receipts.body}->>'payer' = ${address}),0)::text`,
+        })
+        .from(receipts)
+        .where(
+          and(
+            eq(receipts.cluster, cluster),
+            gte(receipts.createdAt, since),
+            sql`(${receipts.body}->>'recipient' = ${address} or ${receipts.body}->>'payer' = ${address})`,
+          ),
+        )
+      return c.json({ since: since.toISOString(), received: sums?.received ?? '0', sent: sums?.sent ?? '0' })
+    })
+}

@@ -299,6 +299,8 @@ export function LiveBill({ id }: { id: string }) {
   const store = billStore(bill.cluster, kind)
   const last = store.get().last
   const owner = live.owner || (!!address && last?.address === address && last.id === bill.id)
+  const checkingOwner = signed && live.ownership.isPending
+  const settling = bill.status === 'checking' || (bill.status === 'paying' && bill.submitted)
   const renew = () => {
     if (!isFiatCurrency(bill.fiatCurrency)) return
     store.set({ ...blankDraft(bill.fiatCurrency), amount: formatUnits(BigInt(bill.fiatMinor), 2), label: bill.label ?? '', last })
@@ -336,7 +338,7 @@ export function LiveBill({ id }: { id: string }) {
             ? 'Payment complete'
             : bill.status === 'paying' && bill.submitted
               ? 'Payment submitted'
-              : live.open && !owner
+              : live.open && !owner && !checkingOwner
                 ? 'Review payment'
                 : live.open || bill.status !== 'open'
                   ? statusText[bill.status]
@@ -351,6 +353,15 @@ export function LiveBill({ id }: { id: string }) {
           <span>To {bill.recipient}</span>
         </div>
         {bill.label ? <p className="bill-address">{bill.label}</p> : null}
+        {settling ? (
+          <div className="bill-card">
+            <h3 className="row-title">Verifying the transfer</h3>
+            <p className="body-sm">You can leave this screen. Open Activity to check the payment or view the receipt.</p>
+            <Link className="button secondary" to="/activity">
+              View activity
+            </Link>
+          </div>
+        ) : null}
         {bill.status === 'paid' ? <Receipt bill={bill} share={share} /> : null}
         {query.isError ? <p role="alert">Couldn’t refresh this request. Showing the last update.</p> : null}
         {live.open ? (
@@ -383,7 +394,9 @@ export function LiveBill({ id }: { id: string }) {
             New {kind} at today’s rate
           </button>
         ) : null}
-        {!owner && (live.open || (bill.status === 'paying' && !bill.submitted && !!address && signed && !query.isError)) ? (
+        {!owner &&
+        !checkingOwner &&
+        (live.open || (bill.status === 'paying' && !bill.submitted && !!address && signed && !query.isError)) ? (
           cluster !== bill.cluster ? (
             <button className="button" onClick={() => setPrefs({ cluster: bill.cluster })}>
               Switch to {bill.cluster === 'devnet' ? 'Devnet' : 'Mainnet'}
@@ -407,7 +420,8 @@ export function LiveBill({ id }: { id: string }) {
 
 function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
   const { id, cluster } = bill
-  const { costs, approve, busy, message, submitted } = usePayment(api, bill, payer)
+  const { hidden } = usePrefs()
+  const { costs, approve, busy, message, submitted, available, short, refresh } = usePayment(api, bill, payer, queries, hidden)
   const device = useActiveWallet()
   const label = bill.status === 'paying' ? 'Resume approval' : 'Pay ' + usdcAmount(bill.usdcBase)
   const checkWallet = () => {
@@ -435,6 +449,10 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
   return (
     <div className="bill-card">
       <div className="spread">
+        <span>Available</span>
+        <strong>{available}</strong>
+      </div>
+      <div className="spread">
         <span>Network fee</span>
         <strong>{say(quote.feeLamports)}</strong>
       </div>
@@ -449,7 +467,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
       <p className="body-sm">
         Checked on Solana {cluster === 'devnet' ? 'Devnet' : 'Mainnet'} at {timeOnly(quote.checkedAt, LOCALE)}.
       </p>
-      {cluster === 'devnet' ? (
+      {short && cluster === 'devnet' ? (
         <Link className="button secondary" to="/test-funds" search={{ then }}>
           Get test funds
         </Link>
@@ -460,7 +478,17 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
       </div>
       <p className="body-sm">Recipient · {quote.recipient}</p>
       {message ? <p role="status">{message}</p> : null}
-      {device?.via === 'privy' ? (
+      {short ? (
+        <>
+          <p role="status">{short}</p>
+          <button className="button secondary" onClick={refresh}>
+            Check balance
+          </button>
+          <Link className="button" to="/connect" search={{ then }}>
+            Choose another wallet
+          </Link>
+        </>
+      ) : device?.via === 'privy' ? (
         <Suspense fallback={<p>Opening your wallet…</p>}>
           <PrivyPayment
             payer={payer}

@@ -1,15 +1,37 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, useRef } from 'react'
 import { parseResponse } from 'hono/client'
-import { checkDirectTransfer, fromBase64, toBase64, shortAddress, WalletProblem } from '@kanjo/domain'
+import { CLUSTERS, usdcAmount, checkDirectTransfer, fromBase64, toBase64, shortAddress, WalletProblem } from '@kanjo/domain'
+import type { Queries } from './queries'
 import type { ApiClient } from './index'
 import { useRequestCosts, type Bill } from './bills'
 import { sayProblem } from './problems'
 
 export type SignPayment = (bytes: Uint8Array) => Promise<Uint8Array>
-export function usePayment(api: ApiClient, bill: Bill, payer: string) {
+export function usePayment(api: ApiClient, bill: Bill, payer: string, queries: Queries, hidden: boolean) {
   const { id, cluster, usdcBase } = bill
   const costs = useRequestCosts(api, id, payer, cluster)
+  const holdings = useQuery({
+    ...queries.holdings(cluster, payer),
+    refetchInterval: 20000,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+  })
+  const balances = holdings.isError || holdings.data?.stale ? undefined : holdings.data?.value.holdings
+  const units =
+    balances && costs.data
+      ? BigInt(balances.find((t) => t.account === costs.data?.source && t.mint === CLUSTERS[cluster].usdcMint)?.raw ?? '0')
+      : null
+  const lamports = balances ? BigInt(balances.find((t) => t.program === 'native')?.raw ?? '0') : null
+  const short =
+    units === null || lamports === null || !costs.data
+      ? ''
+      : units < BigInt(usdcBase)
+        ? 'Not enough USDC for this request.'
+        : lamports < BigInt(costs.data.totalLamports)
+          ? 'Not enough SOL to cover the total cost.'
+          : ''
+  const available = units == null ? (holdings.isPending ? 'Checking…' : 'Unavailable') : hidden ? '•••• USDC' : usdcAmount(String(units))
   const client = useQueryClient()
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -19,7 +41,7 @@ export function usePayment(api: ApiClient, bill: Bill, payer: string) {
   current.current = { payer, cluster, id }
   async function approve(sign: SignPayment) {
     const quote = costs.data
-    if (!quote || submitted || costs.isError || paying.current) return
+    if (!quote || short || submitted || costs.isError || paying.current) return
     paying.current = true
     setBusy(true)
     setMessage('Checking your balance and the transfer…')
@@ -63,7 +85,7 @@ export function usePayment(api: ApiClient, bill: Bill, payer: string) {
       paying.current = false
     }
   }
-  return { costs, message, approve, busy, submitted }
+  return { costs, message, approve, busy, submitted, available, short, refresh: () => void holdings.refetch() }
 }
 export function useReceipt(api: ApiClient, bill: Bill) {
   const id = bill.receiptId

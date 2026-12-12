@@ -187,3 +187,54 @@
   min-width: 0;
   font-size: clamp(28px, 7.4vw, 42px);
 }
+.activity-tabs {
+  margin: 0;
+  padding: 0;
+}
+.activity-tabs .pill,
+.activity-range {
+  min-height: 48px;
+}
+.activity-range {
+  cursor: pointer;
+}
+.activity-range input {
+  accent-color: var(--ember);
+  width: 20px;
+  height: 20px;
+}
+.activity-payment .row-main,
+.activity-payment .row-end {
+  min-width: 0;
+}
+.row.activity-payment {
+  grid-template-columns: auto minmax(0, 1fr) fit-content(47%);
+  padding-inline: 0;
+  gap: 9px;
+}
+.activity-payment .row-end .row-sub {
+  white-space: nowrap;
+}
+.activity-payment .row-title,
+.activity-payment .row-sub {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.activity-desktop {
+  display: none;
+}
+@media (min-width: 810px) {
+  .activity-desktop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .activity-desktop .text-button {
+    min-height: 48px;
+    gap: 8px;
+    display: inline-flex;
+    align-items: center;
+  }
+}

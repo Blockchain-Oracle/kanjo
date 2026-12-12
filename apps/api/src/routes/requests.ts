@@ -223,9 +223,14 @@ export function requestRoutes(s: Services) {
             .where(and(eq(attempts.requestId, id), eq(attempts.payer, payer), eq(attempts.status, 'open')))
           if (!active) throw new ApiError(409, 'in-progress', 'A payment is in progress. Wait for the result.')
         }
-        const { costs } = await buildRequestMessage(s, bill.status === 'paying' ? { ...bill, status: 'open' } : bill, payer, cluster)
+        const { costs, source } = await buildRequestMessage(
+          s,
+          bill.status === 'paying' ? { ...bill, status: 'open' } : bill,
+          payer,
+          cluster,
+        )
         if (bill.expiresAt.getTime() <= Date.now()) throw new ApiError(409, 'request-expired', 'This request has expired.')
-        return c.json({ ...costs, recipient: bill.recipient, reference: bill.reference })
+        return c.json({ ...costs, source, recipient: bill.recipient, reference: bill.reference })
       },
     )
     .get('/requests/:id/owner', signedIn, idParam, async (c) => {
