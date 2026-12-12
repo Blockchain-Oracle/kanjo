@@ -167,10 +167,9 @@ export default function You() {
               <Row
                 glyph="contactless-payment"
                 title="Tap to pay"
-                // NFC lands in S05: off until then, and the row says so.
-                sub="Present a request by NFC. Arrives in a later build"
+                sub="Open new requests in Tap mode on this phone"
                 subLines={2}
-                end={<Switch on={false} disabled label="Tap to pay" onChange={() => undefined} />}
+                end={<Switch on={prefs.tapToPay} label="Tap to pay" onChange={(tapToPay) => setPrefs({ tapToPay })} />}
               />
               {/* Only where Seeker Connect reaches the Seeker's wallet, as on connect (check 19). */}
               {seedVault ? (

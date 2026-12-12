@@ -78,6 +78,15 @@
         }
       ],
       "expo-router",
+      "./plugins/with-ios-build-config.js",
+      "./plugins/with-android-nfc.js",
+      [
+        "react-native-nfc-manager",
+        {
+          "nfcPermission": "Read a Kanjo counter sticker or a nearby payment request to review it before paying.",
+          "includeNdefEntitlement": false
+        }
+      ],
       "expo-apple-authentication",
       [
         "expo-camera",

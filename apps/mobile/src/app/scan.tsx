@@ -12,6 +12,7 @@ import { LOCALE, setPrefs, usePrefs } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
 import { Icon } from '@/ui/marks'
 import { Button, PriceCredit, Stack, Spread } from '@/ui/parts'
+import { ReadTag } from '@/ui/tap'
 import { Sheet } from '@/ui/sheet'
 import { T } from '@/ui/text'
 
@@ -28,6 +29,7 @@ export default function Scanner() {
   const [active, setActive] = useState(AppState.currentState === 'active')
   const [torch, setTorch] = useState(false)
   const [paste, setPaste] = useState(false)
+  const [tapping, setTapping] = useState(false)
   const [reading, setReading] = useState(false)
   const [unavailable, setUnavailable] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -51,8 +53,8 @@ export default function Scanner() {
   }, [refresh])
   const blocked = permission && !permission.granted && !permission.canAskAgain
   const camera = permission?.granted && !unavailable
-  const scanning = focused && active && camera && !s.code && !reading && !paste
-  const size = Math.min(width * 0.76, Math.max(145, (height - insets.top - insets.bottom - 320) * 0.88), 370)
+  const scanning = focused && active && camera && !s.code && !tapping && !reading && !paste
+  const size = Math.min(width * 0.76, Math.max(104, (height - insets.top - insets.bottom - (camera ? 370 : 425)) * 0.94), 370)
   const close = () => {
     s.close()
     setCopied(false)
@@ -186,10 +188,11 @@ export default function Scanner() {
               {s.message}
             </T>
           )}
+          <ReadTag disabled={reading || !!s.code || paste} onRead={inspect} onBusy={setTapping} />
           <Spread>
             <Pressable
               accessibilityRole="button"
-              disabled={reading}
+              disabled={reading || tapping}
               onPress={() => {
                 setTorch(false)
                 s.setMessage('')
@@ -201,7 +204,12 @@ export default function Scanner() {
                 {blocked ? 'Paste instead' : 'Paste'}
               </T>
             </Pressable>
-            <Pressable accessibilityRole="button" disabled={reading} onPress={() => void choosePhoto()} style={[styles.chip, { flex: 1 }]}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={reading || tapping}
+              onPress={() => void choosePhoto()}
+              style={[styles.chip, { flex: 1 }]}
+            >
               <T role="button" style={styles.white}>
                 {reading ? 'Reading…' : 'Photo'}
               </T>

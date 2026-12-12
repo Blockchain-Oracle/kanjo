@@ -23,6 +23,7 @@ import { useNow } from '@/lib/view'
 import { Screen } from './screen'
 import { Button, Row, ClusterChip, CopyButton, Problem } from './parts'
 import { T, FACE } from './text'
+import { WriteSticker } from './tap'
 import { QR } from './qr'
 
 function usePending(key: string) {
@@ -270,6 +271,7 @@ function Seller({ address }: { address: string }) {
                   </Button>
                   <CopyButton text={url} label="Copy counter link" />
                 </View>
+                <WriteSticker key={url} url={url} name={c.name} />
               </>
             )}
             <Button kind={c.paused ? 'primary' : 'tonal'} disabled={m.busy} onPress={() => void m.pause()}>

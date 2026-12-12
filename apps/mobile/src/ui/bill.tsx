@@ -1,4 +1,5 @@
 import { QR } from './qr'
+import { ShareRequest } from './tap'
 import * as Clipboard from 'expo-clipboard'
 import { platformWallets } from '@/wallets/platform'
 import { useEmbeddedSolanaWallet } from '@privy-io/expo'
@@ -451,7 +452,7 @@ export function LiveBill({ id }: { id: string }) {
                 <T role="bodySm">Local request. Set a reachable web preview address to share.</T>
               ) : (
                 <>
-                  <QR url={url} label={qrLabel} />
+                  <ShareRequest key={bill.id} url={url} label={qrLabel} expiresAt={bill.expiresAt} />
                   <CopyButton text={url} label="Copy link" />
                 </>
               )
