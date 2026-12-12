@@ -1,7 +1,19 @@
 import { findWallet, standardWallet } from '@/wallets/standard'
 import { useQuery } from '@tanstack/react-query'
 import { Sheet } from './sheet'
-import { type Bill, useCredits, receiptDetails, usePayment, useReceipt, useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
+import {
+  type Bill,
+  type RefundPart,
+  type SignPayment,
+  useRefund,
+  useCredits,
+  receiptDetails,
+  usePayment,
+  useReceipt,
+  useBillEntry,
+  useLiveBill,
+  sayProblem,
+} from '@kanjo/api-client'
 import {
   CLUSTERS,
   shortAddress,
@@ -454,11 +466,8 @@ export function LiveBill({ id }: { id: string }) {
   )
 }
 
-function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
-  const { id, cluster } = bill
-  const { hidden } = usePrefs()
+function useTransferWallet(cluster: Bill['cluster'], payer: string) {
   const device = useActiveWallet()
-  const label = bill.status === 'paying' ? 'Resume approval' : 'Pay ' + usdcAmount(bill.usdcBase)
   const checkWallet = () => {
     const state = prefs.get()
     if (
@@ -471,6 +480,24 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
     )
       throw new WalletProblem('Your wallet changed. Review the request again.')
   }
+
+  const signTransfer: SignPayment = async (bytes) => {
+    checkWallet()
+    const wallet = device?.name ? findWallet(device.name) : null
+    const account = wallet?.accounts.find((a) => a.address === payer)
+    if (!wallet || !account) throw new WalletProblem('Reconnect the paying wallet in this browser.')
+    const signed = await standardWallet(wallet, account, cluster).signTransaction(bytes)
+    checkWallet()
+    return signed
+  }
+  return { device, checkWallet, signTransfer }
+}
+
+function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
+  const { id, cluster } = bill
+  const { hidden } = usePrefs()
+  const label = bill.status === 'paying' ? 'Resume approval' : 'Pay ' + usdcAmount(bill.usdcBase)
+  const { checkWallet, signTransfer, device } = useTransferWallet(cluster, payer)
   const { costs, approve, busy, message, submitted, available, short, refresh } = usePayment(api, bill, payer, queries, hidden, checkWallet)
 
   const then = '/r/' + id
@@ -547,21 +574,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
           />
         </Suspense>
       ) : (
-        <button
-          className="button"
-          disabled={busy}
-          onClick={() =>
-            void approve(async (bytes) => {
-              checkWallet()
-              const wallet = device?.name ? findWallet(device.name) : null
-              const account = wallet?.accounts.find((a) => a.address === payer)
-              if (!wallet || !account) throw new WalletProblem('Reconnect the paying wallet in this browser.')
-              const signed = await standardWallet(wallet, account, cluster).signTransaction(bytes)
-              checkWallet()
-              return signed
-            })
-          }
-        >
+        <button className="button" disabled={busy} onClick={() => void approve(signTransfer)}>
           {label}
         </button>
       )}
@@ -671,6 +684,7 @@ function PaymentReview({ bill, address }: { bill: Bill; address: string }) {
   const review = useCredits(api, bill, address, LOCALE)
   const [show, setShow] = useState(false)
   if (review.loading || bill.status === 'paying' || bill.status === 'checking') return null
+  const hasRefund = review.rows.some((row) => row.parts.some((part) => part.confirmed))
   const visible = review.held > 0 || show
   return (
     <section className="stack-sm payment-review">
@@ -678,7 +692,13 @@ function PaymentReview({ bill, address }: { bill: Bill; address: string }) {
         <h2 className="title">Needs a look</h2>
       ) : (
         <button className="button secondary" aria-expanded={visible} onClick={() => setShow(!show)}>
-          {show ? 'Hide transfer checks' : review.rows.length ? 'Transfer history' : 'Check for another transfer'}
+          {show
+            ? 'Hide transfer checks'
+            : hasRefund
+              ? 'View refund history'
+              : review.rows.length
+                ? 'Transfer history'
+                : 'Check for another transfer'}
         </button>
       )}
       {visible && (
@@ -722,6 +742,11 @@ function PaymentReview({ bill, address }: { bill: Bill; address: string }) {
                   <strong>{part.amount} ↗</strong>
                 </a>
               ))}
+              {row.status !== 'kept' &&
+                !row.selected &&
+                row.parts.map((part, i) => (
+                  <RefundAction key={part.id} part={part} bill={bill} address={address} index={row.parts.length > 1 ? i + 1 : null} />
+                ))}
               {row.status === 'held' ? (
                 <>
                   {row.selected && <p>{row.note}</p>}
@@ -734,14 +759,106 @@ function PaymentReview({ bill, address }: { bill: Bill; address: string }) {
                     </button>
                   )}
                 </>
-              ) : (
-                <span className="row-title">{row.status === 'kept' ? 'Kept by recipient' : 'Refunded'}</span>
-              )}
+              ) : row.status === 'kept' ? (
+                <span className="row-title">Kept by recipient</span>
+              ) : null}
             </div>
           ))}
         </>
       )}
       {review.error && <p role="alert">{review.error}</p>}
     </section>
+  )
+}
+
+function RefundAction({ bill, address, part, index }: { bill: Bill; address: string; part: RefundPart; index: number | null }) {
+  const { cluster } = bill
+  const refund = useRefund(api, bill, address, part)
+  const { hidden } = usePrefs()
+  const { checkWallet, signTransfer, device } = useTransferWallet(cluster, address)
+  const label = (part.pending ? 'Resume refund' : 'Review refund') + (index ? ' · ' + index + ' · ' + part.amount : '')
+  const lines = [
+    ['Network fee', refund.fees],
+    ['Account setup', refund.rent],
+    ['Available USDC', hidden ? '••••' : refund.available],
+    ['Available SOL', hidden ? '••••' : refund.sol],
+  ] as const
+  if (part.confirmed && part.refundLink)
+    return (
+      <div className="stack-sm">
+        <strong>Refund finalized</strong>
+        <p className="body-sm">
+          {refund.network} · Fee {part.refundFee}
+        </p>
+        {part.note && <p className="body-sm bill-address">Private note · {part.note}</p>}
+        <a className="button secondary" href={part.refundLink} target="_blank" rel="noreferrer">
+          View refund in Explorer ↗
+        </a>
+      </div>
+    )
+  if (part.sent)
+    return (
+      <p role="status">
+        Checking the {part.amount} refund on {refund.network}…
+      </p>
+    )
+  return (
+    <>
+      <button className="button secondary" onClick={refund.show}>
+        {label}
+      </button>
+      <Sheet open={refund.open} locked={refund.busy} onClose={refund.close} title="Review refund">
+        <div className="bill stack-sm">
+          <strong className="title">{part.amount}</strong>
+          <p className="body-sm">{refund.network} · Return this transfer to the original sender. This can’t be undone.</p>
+          <div className="bill-card">
+            <span className="row-sub">To · Original sender</span>
+            <span className="mono bill-address">{part.payer}</span>
+            <span className="row-sub">From · Your wallet</span>
+            <span className="mono bill-address">{address}</span>
+            {refund.fees &&
+              lines.map(([name, value]) => (
+                <div key={name} className="spread body-sm">
+                  <span>{name}</span>
+                  <strong>{value}</strong>
+                </div>
+              ))}
+          </div>
+          {refund.loading && <p role="status">Checking costs…</p>}
+          <input
+            className="bill-note"
+            aria-label="Private note"
+            placeholder="Private note (optional)"
+            value={refund.note}
+            maxLength={120}
+            disabled={refund.locked}
+            onChange={(e) => refund.setNote(e.target.value)}
+          />
+          {refund.problem && (
+            <>
+              <p role="alert">{refund.problem}</p>
+              <button className="button secondary" onClick={refund.refresh}>
+                Check again
+              </button>
+            </>
+          )}
+          {device?.via === 'privy' ? (
+            <Suspense fallback={<p>Opening your wallet…</p>}>
+              <PrivyPayment
+                payer={address}
+                cluster={cluster}
+                busy={refund.blocked}
+                label={refund.label}
+                approve={(sign) => refund.approve(sign, checkWallet)}
+              />
+            </Suspense>
+          ) : (
+            <button className="button" disabled={refund.blocked} onClick={() => void refund.approve(signTransfer, checkWallet)}>
+              {refund.label}
+            </button>
+          )}
+        </div>
+      </Sheet>
+    </>
   )
 }

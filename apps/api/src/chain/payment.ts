@@ -23,7 +23,7 @@ export const VERIFY_PAYMENT = 'verify-payment'
 export type Bill = typeof requests.$inferSelect
 export type Attempt = typeof attempts.$inferSelect
 export type Tx = Parameters<Parameters<Services['db']['transaction']>[0]>[0]
-const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
+export const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 export const live = (id: string) => and(eq(attempts.requestId, id), inArray(attempts.status, UNRESOLVED_ATTEMPT_STATUSES))
 export async function lockBill(tx: Tx, id: string) {
   const [row] = await tx.select().from(requests).where(eq(requests.id, id)).for('update')
@@ -52,7 +52,9 @@ async function queue(s: Services, tx: Tx, id: string) {
 }
 // The only accepted message is the server-compiled, two-signer direct transfer.
 // Recreate an unsigned transaction from its stored message, never from client instructions.
-async function partial(s: Services, bill: Bill, attempt: Attempt) {
+type Intent = Pick<Bill, 'id' | 'cluster' | 'reference'>
+type Message = Pick<Attempt, 'message' | 'messageHash' | 'payer'>
+export async function partial(s: Services, bill: Intent, attempt: Message) {
   const signer = await referenceSigner(s, bill.cluster, bill.id)
   const bytes = Buffer.from(attempt.message ?? '', 'base64')
   if (signer.address !== bill.reference || hash(bytes) !== attempt.messageHash)
@@ -135,7 +137,7 @@ export async function prepare(s: Services, id: string, payer: string, cluster: C
   })
 }
 
-async function checkedTransaction(s: Services, bill: Bill, a: Attempt, encoded: string) {
+export async function checkedTransaction(s: Services, bill: Intent, a: Message, encoded: string) {
   const original = await partial(s, bill, a)
   try {
     const bytes = Buffer.from(encoded, 'base64')

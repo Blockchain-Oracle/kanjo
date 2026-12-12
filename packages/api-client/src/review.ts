@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { parseResponse } from 'hono/client'
-import { CLUSTERS, shortAddress, usdcAmount, dateTime } from '@kanjo/domain'
+import { CLUSTERS, shortAddress, usdcAmount, dateTime, formatUnits } from '@kanjo/domain'
 import type { ApiClient } from './index'
 import type { Bill } from './bills'
 import { sayProblem } from './problems'
@@ -16,7 +16,7 @@ export function useCredits(api: ApiClient, bill: Bill, address: string, locale: 
     queryKey: ['credit-review', cluster, address, id, bill.version],
     queryFn: () => review(api, bill, address),
     retry: false,
-    refetchInterval: 30000,
+    refetchInterval: (q) => (q.state.data?.items.some((i) => i.refund && i.refund.status !== 'confirmed') ? 4000 : 30000),
     staleTime: 5000,
     gcTime: 0,
   })
@@ -71,17 +71,19 @@ export function useCredits(api: ApiClient, bill: Bill, address: string, locale: 
       const choice = closed || late ? 'keep' : 'accept'
       const amount = usdcAmount(String(total))
       const text =
-        first.status === 'kept' && first.kind === 'short'
-          ? 'Accepted payment part'
-          : late
-            ? 'Transfer after the request closed'
-            : first.kind === 'paid-twice'
-              ? 'Additional payment'
-              : total === due
-                ? 'Transfer for the requested amount'
-                : total < due
-                  ? 'Short by ' + usdcAmount(String(due - total))
-                  : 'Extra ' + usdcAmount(String(total - due))
+        first.status === 'refunded'
+          ? 'Returned to sender'
+          : first.status === 'kept' && first.kind === 'short'
+            ? 'Accepted payment part'
+            : late
+              ? 'Transfer after the request closed'
+              : first.kind === 'paid-twice'
+                ? 'Additional payment'
+                : total === due
+                  ? 'Transfer for the requested amount'
+                  : total < due
+                    ? 'Short by ' + usdcAmount(String(due - total))
+                    : 'Extra ' + usdcAmount(String(total - due))
       const action = choice === 'keep' ? 'Keep ' + amount : 'Accept ' + amount + ' as payment'
       const key = group.map((item) => item.id).join(':')
       const selected = confirm === key
@@ -98,12 +100,21 @@ export function useCredits(api: ApiClient, bill: Bill, address: string, locale: 
         selected,
         action,
         note,
-        disabled: !!pending || query.isError || frozen,
+        disabled: !!pending || query.isError || frozen || group.some((item) => item.refund),
         busy: pending === first.id,
         select: () => (selected ? void run(group, choice) : setConfirm(key)),
         cancel: () => setConfirm(''),
         parts: group.map((item) => ({
           id: item.id,
+          payer: item.payer,
+          signature: item.signature,
+          raw: item.creditedBase,
+          pending: item.refund?.status === 'pending',
+          sent: item.refund?.status === 'sent',
+          confirmed: item.refund?.status === 'confirmed',
+          refundLink: item.refund?.receipt ? CLUSTERS[cluster].explorerTx(item.refund.receipt.signature) : null,
+          refundFee: item.refund?.receipt ? formatUnits(BigInt(item.refund.receipt.feeLamports), 9) + ' SOL' : null,
+          note: item.refund?.note ?? null,
           date: item.blockTime ? dateTime(item.blockTime, locale) : 'Finalized',
           amount: usdcAmount(item.creditedBase),
           link: CLUSTERS[cluster].explorerTx(item.signature),

@@ -2,7 +2,19 @@ import * as Clipboard from 'expo-clipboard'
 import { platformWallets } from '@/wallets/platform'
 import { useEmbeddedSolanaWallet } from '@privy-io/expo'
 import { useQuery } from '@tanstack/react-query'
-import { type Bill, useCredits, receiptDetails, usePayment, useReceipt, useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
+import {
+  type Bill,
+  type RefundPart,
+  type SignPayment,
+  useRefund,
+  useCredits,
+  receiptDetails,
+  usePayment,
+  useReceipt,
+  useBillEntry,
+  useLiveBill,
+  sayProblem,
+} from '@kanjo/api-client'
 import {
   CLUSTERS,
   shortAddress,
@@ -536,11 +548,9 @@ export function LiveBill({ id }: { id: string }) {
   )
 }
 
-function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
-  const { id, cluster } = bill
-  const { hidden } = usePrefs()
+function useTransferWallet(cluster: Bill['cluster'], payer: string) {
   const device = useActiveWallet()
-  const label = bill.status === 'paying' ? 'Resume approval' : 'Pay ' + usdcAmount(bill.usdcBase)
+  const solana = useEmbeddedSolanaWallet()
   const checkWallet = () => {
     const state = prefs.get()
     if (
@@ -553,9 +563,31 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
     )
       throw new WalletProblem('Your wallet changed. Review the request again.')
   }
+
+  const signTransfer: SignPayment = async (bytes) => {
+    checkWallet()
+    if (!device) throw new WalletProblem('Choose the paying wallet again.')
+    if (device.via === 'privy') {
+      const wallet = solana.status === 'connected' ? solana.wallets.find((w) => w.address === payer) : null
+      if (!wallet) throw new WalletProblem('Sign in again with the account that owns this wallet.')
+      const provider = await wallet.getProvider()
+      checkWallet()
+      return (await provider.request({ method: 'signTransaction', params: { transaction: bytes } })).signedTransaction
+    }
+    const result = await platformWallets.signTransaction(device, bytes)
+    checkWallet()
+    return result
+  }
+  return { device, checkWallet, signTransfer }
+}
+
+function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
+  const { id, cluster } = bill
+  const { hidden } = usePrefs()
+  const label = bill.status === 'paying' ? 'Resume approval' : 'Pay ' + usdcAmount(bill.usdcBase)
+  const { checkWallet, signTransfer } = useTransferWallet(cluster, payer)
   const { costs, approve, busy, message, submitted, available, short, refresh } = usePayment(api, bill, payer, queries, hidden, checkWallet)
 
-  const solana = useEmbeddedSolanaWallet()
   const then = '/r/' + id
   const say = (amount: string) => formatUnits(BigInt(amount), 9) + ' SOL'
   const quote = costs.data
@@ -619,26 +651,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
           <Button href={{ pathname: '/connect', params: { then } }}>Choose another wallet</Button>
         </>
       ) : null}
-      <Button
-        disabled={!!short}
-        busy={busy}
-        onPress={() =>
-          void approve(async (bytes) => {
-            checkWallet()
-            if (!device) throw new WalletProblem('Choose the paying wallet again.')
-            if (device.via === 'privy') {
-              const wallet = solana.status === 'connected' ? solana.wallets.find((w) => w.address === payer) : null
-              if (!wallet) throw new WalletProblem('Sign in again with the account that owns this wallet.')
-              const provider = await wallet.getProvider()
-              checkWallet()
-              return (await provider.request({ method: 'signTransaction', params: { transaction: bytes } })).signedTransaction
-            }
-            const result = await platformWallets.signTransaction(device, bytes)
-            checkWallet()
-            return result
-          })
-        }
-      >
+      <Button disabled={!!short} busy={busy} onPress={() => void approve(signTransfer)}>
         {label}
       </Button>
     </Panel>
@@ -769,6 +782,7 @@ function PaymentReview({ bill, address }: { bill: Bill; address: string }) {
   const review = useCredits(api, bill, address, LOCALE)
   const [show, setShow] = useState(false)
   if (review.loading || bill.status === 'paying' || bill.status === 'checking') return null
+  const hasRefund = review.rows.some((row) => row.parts.some((part) => part.confirmed))
   const visible = review.held > 0 || show
   return (
     <View style={{ gap: 12 }}>
@@ -776,7 +790,13 @@ function PaymentReview({ bill, address }: { bill: Bill; address: string }) {
         <T role="title">Needs a look</T>
       ) : (
         <Button kind="secondary" small onPress={() => setShow(!show)}>
-          {show ? 'Hide transfer checks' : review.rows.length ? 'Transfer history' : 'Check for another transfer'}
+          {show
+            ? 'Hide transfer checks'
+            : hasRefund
+              ? 'View refund history'
+              : review.rows.length
+                ? 'Transfer history'
+                : 'Check for another transfer'}
         </Button>
       )}
       {visible && (
@@ -822,6 +842,11 @@ function PaymentReview({ bill, address }: { bill: Bill; address: string }) {
                   </Line>
                 </Pressable>
               ))}
+              {row.status !== 'kept' &&
+                !row.selected &&
+                row.parts.map((part, i) => (
+                  <RefundAction key={part.id} part={part} bill={bill} address={address} index={row.parts.length > 1 ? i + 1 : null} />
+                ))}
               {row.status === 'held' ? (
                 <>
                   {row.selected && <T role="bodySm">{row.note}</T>}
@@ -834,14 +859,113 @@ function PaymentReview({ bill, address }: { bill: Bill; address: string }) {
                     </Button>
                   )}
                 </>
-              ) : (
-                <T role="rowTitle">{row.status === 'kept' ? 'Kept by recipient' : 'Refunded'}</T>
-              )}
+              ) : row.status === 'kept' ? (
+                <T role="rowTitle">Kept by recipient</T>
+              ) : null}
             </Panel>
           ))}
         </>
       )}
       {!visible && review.error ? <T role="bodySm">{review.error}</T> : null}
     </View>
+  )
+}
+
+function RefundAction({ bill, address, part, index }: { bill: Bill; address: string; part: RefundPart; index: number | null }) {
+  const { cluster } = bill
+  const refund = useRefund(api, bill, address, part)
+  const { hidden } = usePrefs()
+  const { checkWallet, signTransfer } = useTransferWallet(cluster, address)
+  const label = (part.pending ? 'Resume refund' : 'Review refund') + (index ? ' · ' + index + ' · ' + part.amount : '')
+  const lines = [
+    ['Network fee', refund.fees],
+    ['Account setup', refund.rent],
+    ['Available USDC', hidden ? '••••' : refund.available],
+    ['Available SOL', hidden ? '••••' : refund.sol],
+  ] as const
+  const p = useEmber()
+  if (part.confirmed && part.refundLink) {
+    const url = part.refundLink
+    return (
+      <View style={{ gap: 8 }}>
+        <T role="rowTitle">Refund finalized</T>
+        <T role="bodySm">
+          {refund.network} · Fee {part.refundFee}
+        </T>
+        {part.note ? <T role="bodySm">Private note · {part.note}</T> : null}
+        <Button kind="secondary" onPress={() => void Linking.openURL(url).catch(() => Alert.alert('Could not open Explorer'))}>
+          View refund in Explorer ↗
+        </Button>
+      </View>
+    )
+  }
+  if (part.sent)
+    return (
+      <T accessibilityLiveRegion="polite" role="bodySm">
+        Checking the {part.amount} refund on {refund.network}…
+      </T>
+    )
+  return (
+    <>
+      <Button kind="secondary" onPress={refund.show}>
+        {label}
+      </Button>
+      <Sheet open={refund.open} locked={refund.busy} onClose={refund.close} title="Review refund">
+        <View style={{ gap: 14 }}>
+          <T role="title">{part.amount}</T>
+          <T role="bodySm">{refund.network} · Return this transfer to the original sender. This can’t be undone.</T>
+          <Panel>
+            <T role="rowSub">To · Original sender</T>
+            <T role="mono" selectable>
+              {part.payer}
+            </T>
+            <T role="rowSub">From · Your wallet</T>
+            <T role="mono" selectable>
+              {address}
+            </T>
+            {refund.fees
+              ? lines.map(([name, value]) => (
+                  <Line key={name} label={name}>
+                    <T role="bodySm">{value}</T>
+                  </Line>
+                ))
+              : null}
+          </Panel>
+          {refund.loading ? <T role="bodySm">Checking costs…</T> : null}
+          <TextInput
+            accessibilityLabel="Private note"
+            placeholder="Private note (optional)"
+            returnKeyType="done"
+            maxLength={120}
+            value={refund.note}
+            editable={!refund.locked}
+            onChangeText={refund.setNote}
+            placeholderTextColor={p.fg2}
+            style={{
+              borderRadius: 16,
+              minHeight: 48,
+              paddingHorizontal: 16,
+              backgroundColor: p.inset,
+              color: p.fg,
+              fontSize: 16,
+              fontFamily: FACE[400],
+            }}
+          />
+          {refund.problem ? (
+            <>
+              <T role="bodySm" tone="fail" accessibilityLiveRegion="polite">
+                {refund.problem}
+              </T>
+              <Button kind="secondary" onPress={refund.refresh}>
+                Check again
+              </Button>
+            </>
+          ) : null}
+          <Button busy={refund.busy} disabled={refund.blocked} onPress={() => void refund.approve(signTransfer, checkWallet)}>
+            {refund.label}
+          </Button>
+        </View>
+      </Sheet>
+    </>
   )
 }

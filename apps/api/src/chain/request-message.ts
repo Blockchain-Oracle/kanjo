@@ -18,7 +18,7 @@ import { ApiError, badRequest } from '../lib/errors'
 import type { Services } from '../services'
 import { TOKEN_PROGRAM } from './service'
 
-type Request = typeof requests.$inferSelect
+type Request = Pick<typeof requests.$inferSelect, 'cluster' | 'recipient' | 'status' | 'expiresAt' | 'usdcBase' | 'reference'>
 
 /** Compile the transfer for an RPC price check. A review has no signature and cannot be sent.
  * Build a new message with the latest blockhash and recheck all costs at approval time. */

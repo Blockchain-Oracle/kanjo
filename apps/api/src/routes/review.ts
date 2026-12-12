@@ -4,9 +4,10 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { changeBill, live, lockBill, type Bill, type Tx } from '../chain/payment'
 import { credits, scanCredits, type TransferEvidence } from '../chain/review'
-import { attempts, duplicates, receipts, requests } from '../db/schema'
+import { attempts, duplicates, receipts, requests, refunds, signatures } from '../db/schema'
 import { issueReceipt } from '../jobs/payments'
-import { ApiError, notFound } from '../lib/errors'
+import { quoteRefund, submitRefund } from '../chain/refunds'
+import { ApiError, notFound, badRequest } from '../lib/errors'
 import { clientIp, MissLimiter } from '../lib/limits'
 import { valid } from '../lib/validate'
 import type { Services } from '../services'
@@ -14,6 +15,16 @@ import { requireSession } from './auth'
 
 const idParam = valid('param', z.object({ id: PublicIdSchema }))
 const owner = z.object({ cluster: ClusterSchema, address: AddressSchema })
+const target = owner.extend({ creditId: z.string().uuid() })
+const money = z.string().regex(/^\d{1,20}$/)
+const refundApproval = target.extend({
+  feeLamports: money,
+  rentLamports: money,
+  recipient: AddressSchema,
+  usdcBase: BaseUnitsSchema,
+  note: z.string().trim().max(120),
+})
+const deliver = target.extend({ refundId: z.string().uuid(), transaction: z.string().min(174).max(1644) })
 const decision = owner.extend({
   ids: z.array(z.string().uuid()).min(1).max(64),
   amount: BaseUnitsSchema,
@@ -26,12 +37,27 @@ function verifyOwner(bill: Bill | undefined, scope: z.infer<typeof owner>, walle
 const conflict = () => new ApiError(409, 'check-transfers', 'The payment changed. Review the transfers again.')
 async function list(tx: Tx, bill: Bill) {
   const rows = await credits(tx, bill.id, bill.cluster)
+  const actions = rows.length
+    ? await tx
+        .select({
+          credit: refunds.duplicateId,
+          id: refunds.id,
+          status: refunds.status,
+          receipt: refunds.receipt,
+          note: refunds.privateNote,
+        })
+        .from(refunds)
+        .where(
+          and(eq(refunds.requestId, bill.id), eq(refunds.cluster, bill.cluster), inArray(refunds.status, ['pending', 'sent', 'confirmed'])),
+        )
+    : []
   return rows.map(({ item, sig }) => {
     const data = sig.evidence as TransferEvidence
     if (!sig.slot || data.amount !== String(item.creditedBase) || data.mint !== CLUSTERS[bill.cluster].usdcMint || sig.attemptId)
       throw conflict()
     return {
       id: item.id,
+      refund: actions.find((r) => r.credit === item.id) ?? null,
       kind: item.kind,
       status: item.status,
       signatureId: sig.id,
@@ -51,6 +77,76 @@ export function reviewRoutes(s: Services) {
   const checks = new MissLimiter(12, 150)
   const reads = new MissLimiter(90, 900)
   return new Hono()
+    .post('/requests/:id/refunds/quote', auth, idParam, valid('json', target), async (c) => {
+      checks.take(clientIp(c))
+      s.rpcMisses.take(clientIp(c))
+      c.header('Cache-Control', 'private, no-store')
+      return c.json(await quoteRefund(s, c.req.valid('param').id, c.req.valid('json'), c.var.session.wallets))
+    })
+    .post('/requests/:id/refunds', auth, idParam, valid('json', refundApproval), async (c) => {
+      checks.take(clientIp(c))
+      s.rpcMisses.take(clientIp(c))
+      c.header('Cache-Control', 'private, no-store')
+      const input = c.req.valid('json')
+      const key = PublicIdSchema.safeParse(c.req.header('Idempotency-Key'))
+      if (!key.success) throw badRequest('A refund needs an idempotency key.')
+      return c.json(await quoteRefund(s, c.req.valid('param').id, input, c.var.session.wallets, { ...input, key: key.data }))
+    })
+    .post('/requests/:id/refunds/signed', auth, idParam, valid('json', deliver), async (c) => {
+      checks.take(clientIp(c))
+      c.header('Cache-Control', 'private, no-store')
+      const input = c.req.valid('json')
+      return c.json(await submitRefund(s, c.req.valid('param').id, input, c.var.session.wallets, input.refundId, input.transaction))
+    })
+    .get('/refunds/:refundId', valid('param', z.object({ refundId: z.string().uuid() })), async (c) => {
+      reads.take(clientIp(c))
+      const [result] = await s.db
+        .select({
+          id: refunds.id,
+          receipt: refunds.receipt,
+          cluster: refunds.cluster,
+          signature: refunds.refundSignature,
+          original: refunds.originalSignature,
+          payer: requests.recipient,
+          recipient: refunds.recipient,
+          amount: refunds.amountBase,
+          requestId: refunds.requestId,
+        })
+        .from(refunds)
+        .innerJoin(requests, and(eq(requests.id, refunds.requestId), eq(requests.cluster, refunds.cluster)))
+        .innerJoin(
+          duplicates,
+          and(
+            eq(duplicates.id, refunds.duplicateId),
+            eq(duplicates.requestId, requests.id),
+            eq(duplicates.cluster, requests.cluster),
+            eq(duplicates.status, 'refunded'),
+            eq(duplicates.creditedBase, refunds.amountBase),
+          ),
+        )
+        .innerJoin(
+          signatures,
+          and(
+            eq(signatures.id, duplicates.signatureId),
+            eq(signatures.signature, refunds.originalSignature),
+            eq(signatures.requestId, requests.id),
+            eq(signatures.cluster, requests.cluster),
+            eq(signatures.commitment, 'finalized'),
+          ),
+        )
+        .where(and(eq(refunds.id, c.req.valid('param').refundId), eq(refunds.status, 'confirmed')))
+      if (
+        !result?.receipt ||
+        result.receipt.cluster !== result.cluster ||
+        result.receipt.signature !== result.signature ||
+        result.payer !== result.receipt.payer ||
+        result.recipient !== result.receipt.recipient ||
+        String(result.amount) !== result.receipt.creditedBase ||
+        result.original !== result.receipt.originalSignature
+      )
+        throw notFound('No finalized refund found.')
+      return c.json({ id: result.id, requestId: result.requestId, ...result.receipt })
+    })
     .get('/requests/:id/review', auth, idParam, valid('query', owner), async (c) => {
       reads.take(clientIp(c))
       c.header('Cache-Control', 'private, no-store')
@@ -86,7 +182,7 @@ export function reviewRoutes(s: Services) {
         const amount = held.reduce((sum, item) => sum + BigInt(item.creditedBase), 0n)
         if (held.length !== input.ids.length || String(amount) !== input.amount || amount > 18446744073709551615n) throw conflict()
         const last = held.at(-1)
-        if (!last) throw conflict()
+        if (!last || held.some((item) => item.refund)) throw conflict()
         const now = new Date()
         const [receipt] = await tx.select({ id: receipts.id }).from(receipts).where(eq(receipts.requestId, bill.id))
         const closed = ['expired', 'cancelled', 'paid'].includes(bill.status)

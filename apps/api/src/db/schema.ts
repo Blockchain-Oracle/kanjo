@@ -13,6 +13,7 @@ import {
   REQUEST_STATUSES,
   UNRESOLVED_ATTEMPT_STATUSES,
   type SignInInput,
+  type ClusterId,
 } from '@kanjo/domain'
 import { sql, type SQL } from 'drizzle-orm'
 import {
@@ -297,6 +298,27 @@ export const refunds = pgTable(
     duplicateId: uuid('duplicate_id'),
     originalSignature: text('original_signature').notNull(),
     refundSignature: text('refund_signature'),
+    idempotencyKey: text('idempotency_key'),
+    reference: text('reference'),
+    message: text('message'),
+    messageHash: text('message_hash'),
+    signedTransaction: text('signed_transaction'),
+    lastValidBlockHeight: u64('last_valid_block_height'),
+    feeLamports: u64('fee_lamports'),
+    rentLamports: u64('rent_lamports'),
+    privateNote: text('private_note'),
+    receipt: jsonb('receipt').$type<{
+      slot: string
+      signature: string
+      originalSignature: string
+      recipient: string
+      payer: string
+      cluster: ClusterId
+      creditedBase: string
+      feeLamports: string
+      blockTime: string | null
+      finalizedAt: string
+    }>(),
     /** Who gets the money back (the original payer). */
     recipient: text('recipient').notNull(),
     amountBase: u64('amount_base').notNull(),
@@ -305,6 +327,8 @@ export const refunds = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
+    unique('refund_key').on(t.requestId, t.idempotencyKey),
+    uniqueIndex('one_refund_per_credit').on(t.duplicateId).where(sql`${t.status} in ('pending', 'sent', 'confirmed')`),
     unique('refunds_cluster_refund_signature').on(t.cluster, t.refundSignature),
     foreignKey({ name: 'refunds_request', columns: [t.requestId, t.cluster], foreignColumns: [requests.id, requests.cluster] }),
     foreignKey({ name: 'refunds_duplicate', columns: [t.duplicateId, t.cluster], foreignColumns: [duplicates.id, duplicates.cluster] }),
