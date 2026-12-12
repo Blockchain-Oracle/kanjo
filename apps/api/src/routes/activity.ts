@@ -61,7 +61,9 @@ export function activityRoutes(s: Services) {
         Settled: paid,
       }
       // Milliseconds match the precision of serialized dates. Use id as a stable tiebreaker.
-      const at = sql<Date>`date_trunc('milliseconds',${requests.updatedAt})`
+      // Older inserts paired JS creation time with Postgres transaction start. Use
+      // one effective timestamp for sorting, filtering and the returned cursor.
+      const at = sql<Date>`date_trunc('milliseconds',greatest(${requests.updatedAt},${requests.createdAt}))`
       const date = before ? new Date(before) : null
       const search = q
         ? sql`position(lower(${q}) in lower(concat_ws(' ',${requests.id},${requests.label},${requests.recipient},${requests.fiatCurrency},${requests.kind},${requests.status},'USDC',${receipts.body}->>'payer',${receipts.body}->>'signature',${requests.usdcBase}::numeric / 1000000,${requests.fiatMinor}::numeric / 100)))>0`
@@ -83,7 +85,7 @@ export function activityRoutes(s: Services) {
             visible,
             filtering[filter],
             search,
-            after ? gte(requests.updatedAt, new Date(after)) : undefined,
+            after ? gte(at, new Date(after)) : undefined,
             date ? or(lt(at, date), cursor ? and(eq(at, date), lt(requests.id, cursor)) : undefined) : undefined,
           ),
         )
@@ -93,7 +95,7 @@ export function activityRoutes(s: Services) {
         const body = receipt?.body as Receipt | undefined
         return {
           ...publicBill(bill, receipt?.id ?? null),
-          at: bill.updatedAt.toISOString(),
+          at: new Date(Math.max(bill.updatedAt.getTime(),bill.createdAt.getTime())).toISOString(),
           incoming: bill.ownerWallet === address,
           needsReview,
           reviewBase,

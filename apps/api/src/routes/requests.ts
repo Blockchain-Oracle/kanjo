@@ -180,6 +180,7 @@ export function requestRoutes(s: Services) {
             rateSource: 'CoinGecko',
             rateSourceAt: new Date(at),
             createdAt: now,
+            updatedAt: now,
             expiresAt: new Date(now.getTime() + RATE_LOCK_MS),
             idempotencyKey,
             payloadHash,
