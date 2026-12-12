@@ -133,7 +133,7 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
             onFocus={() => focus(out)}
             onBlur={() => focus((side) => (side === out ? null : side))}
             selectTextOnFocus={!active || amount !== exact}
-            placeholder={!active && t.checking ? '…' : '0'}
+            placeholder={active ? '0' : t.calculatedPlaceholder}
             placeholderTextColor={p.fg2}
             onChangeText={(v) => t.edit(v, out)}
           />

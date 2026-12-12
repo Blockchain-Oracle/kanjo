@@ -265,8 +265,13 @@ export function useTrade(
   }
   const from = reference(payMint),
     to = reference(receiveMint)
-  const payUsd = usdCaption(payValue, from.rate, locale, from.loading, !!d.target && !!amount)
-  const receiveUsd = usdCaption(receiveValue, to.rate, locale, to.loading, !d.target && !!amount)
+  const checking = quote.isFetching || (valid && debounced !== amount)
+  // An expired estimate has no amount. Preserve the editable leg and make the other
+  // leg visibly unavailable until a new quote has been checked.
+  const expired = refreshNeeded && !!estimate && !quote.isError && seconds === 0
+  const calculatedPlaceholder = checking ? '…' : amount && !quoted ? '—' : '0'
+  const payUsd = expired && d.target ? 'Quote expired' : usdCaption(payValue, from.rate, locale, from.loading, !!d.target && !!amount)
+  const receiveUsd = expired && !d.target ? 'Quote expired' : usdCaption(receiveValue, to.rate, locale, to.loading, !d.target && !!amount)
   const unitRate =
     quoted && Number(quoted.amount) > 0 && Number(quoted.receive) > 0
       ? '1 ' +
@@ -432,7 +437,8 @@ export function useTrade(
     orderMissing: activeId && !order,
     token: token.data?.value,
     at: [from.at, to.at].filter((x): x is string => !!x).sort()[0],
-    checking: quote.isFetching || (valid && debounced !== amount),
+    checking,
+    calculatedPlaceholder,
     refresh: () => (activeId ? void orderQuery.refetch() : void quote.refetch()),
     reopen: (row: Order) => {
       if (row.wallet === wallet && row.mint === mint && row.review.counter === counter && !lock.current)

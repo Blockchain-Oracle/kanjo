@@ -159,7 +159,7 @@ function Ticket({
               title={exact && exact !== value ? exact + ' ' + symbol : undefined}
               onBlur={() => focus(null)}
               style={{ fontSize: 'clamp(14px,' + Math.floor(150 / Math.max(value.length, 1)) + 'cqi,38px)' }}
-              placeholder={!!d.target !== out && t.checking ? '…' : '0'}
+              placeholder={!!d.target === out ? '0' : t.calculatedPlaceholder}
               onFocus={(e) => {
                 focus(id)
                 if (exact && (!!d.target !== out || exact !== value)) {
