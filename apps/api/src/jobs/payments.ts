@@ -1,0 +1,238 @@
+import { randomBytes } from 'node:crypto'
+import { UNRESOLVED_ATTEMPT_STATUSES, CLUSTERS, type ClusterId } from '@kanjo/domain'
+import { readCredit, type ParsedTransaction, type Credit } from '@kanjo/solana'
+import { address, getTransactionDecoder, signature, type Base64EncodedWireTransaction } from '@solana/kit'
+import { and, eq, inArray, asc } from 'drizzle-orm'
+import { VERIFY_PAYMENT, changeBill, lockBill, type Attempt, type Bill } from '../chain/payment'
+import { attempts, requests, signatures, fulfillments, receipts } from '../db/schema'
+import type { Services } from '../services'
+
+export interface Receipt {
+  requestId: string
+  cluster: ClusterId
+  payer: string
+  recipient: string
+  signature: string
+  slot: string
+  feePayer: string
+  feeLamports: string
+  fiatMinor: string
+  fiatCurrency: string
+  rate: string
+  rateSource: string
+  rateSourceAt: string
+  rounding: string
+  requestedBase: string
+  creditedBase: string
+  blockTime: string | null
+  finalizedAt: string
+  mint: string
+  kind: string
+}
+
+const unresolved = (a: Attempt) => UNRESOLVED_ATTEMPT_STATUSES.some((status) => status === a.status)
+// Always lock the parent first, just as cancel, approval and submission do.
+async function advance(s: Services, a: Attempt, status: 'expired' | 'confirmed' | 'submitted' | 'finalized' | 'failed', credit?: Credit) {
+  await s.db.transaction(async (tx) => {
+    const bill = await lockBill(tx, a.requestId)
+    const [current] = await tx.select().from(attempts).where(eq(attempts.id, a.id)).for('update')
+    if (!current || !unresolved(current) || current.cluster !== bill.cluster || current.status !== a.status) return
+    const now = new Date()
+    const resolved = status === 'expired' || status === 'failed' || status === 'finalized'
+    await tx
+      .update(attempts)
+      .set({ status, updatedAt: now, resolvedAt: resolved ? now : null, failure: status === 'failed' ? 'chain-failed' : null })
+      .where(eq(attempts.id, a.id))
+    if (status === 'submitted') return
+    if (status === 'confirmed') {
+      await tx.update(signatures).set({ commitment: 'confirmed', updatedAt: now }).where(eq(signatures.attemptId, a.id))
+      if (bill.status === 'paying') await changeBill(s, tx, bill, 'checking')
+      return
+    }
+    if (status === 'expired') {
+      if (['paying', 'checking'].includes(bill.status)) await changeBill(s, tx, bill, 'open')
+      return
+    }
+    if (!credit) throw new Error('Missing finalized transaction')
+    const blockTime = credit.blockTime == null ? null : new Date(credit.blockTime * 1000)
+    const evidence = {
+      amount: String(credit.credited),
+      mint: CLUSTERS[bill.cluster].usdcMint,
+      account: credit.account,
+      from: credit.from,
+      fee: String(credit.feeLamports),
+      feePayer: credit.feePayer,
+    }
+    const [record] = await tx
+      .insert(signatures)
+      .values({
+        attemptId: a.id,
+        requestId: a.requestId,
+        cluster: a.cluster,
+        signature: credit.signature,
+        foundBy: 'reference',
+        commitment: 'finalized',
+        slot: BigInt(credit.slot),
+        blockTime,
+        evidence,
+      })
+      .onConflictDoUpdate({
+        target: [signatures.cluster, signatures.signature],
+        set: { commitment: 'finalized', slot: BigInt(credit.slot), blockTime, evidence, updatedAt: now },
+        setWhere: and(eq(signatures.requestId, a.requestId), eq(signatures.attemptId, a.id)),
+      })
+      .returning()
+    if (!record) throw new Error('Signature belongs to another payment')
+    if (status === 'failed') {
+      if (['paying', 'checking'].includes(bill.status)) await changeBill(s, tx, bill, 'open')
+      return
+    }
+    if (!['paying', 'checking'].includes(bill.status) || credit.credited !== bill.usdcBase || credit.from !== a.payer || !credit.succeeded)
+      throw new Error('Credit does not match the direct transfer')
+    const [fulfilled] = await tx
+      .insert(fulfillments)
+      .values({ cluster: a.cluster, requestId: a.requestId, signatureId: record.id, creditedBase: credit.credited, finalizedAt: now })
+      .returning()
+    if (!fulfilled) throw new Error('Could not record fulfillment')
+    const id = randomBytes(18).toString('base64url')
+    const body: Receipt = {
+      requestId: bill.id,
+      kind: bill.kind,
+      cluster: bill.cluster,
+      signature: credit.signature,
+      payer: a.payer,
+      recipient: bill.recipient,
+      slot: String(credit.slot),
+      feePayer: credit.feePayer,
+      feeLamports: String(credit.feeLamports),
+      fiatMinor: String(bill.fiatMinor),
+      fiatCurrency: bill.fiatCurrency,
+      rate: bill.rate,
+      rateSource: bill.rateSource,
+      rateSourceAt: bill.rateSourceAt.toISOString(),
+      rounding: bill.rounding,
+      requestedBase: String(bill.usdcBase),
+      creditedBase: String(credit.credited),
+      blockTime: blockTime?.toISOString() ?? null,
+      finalizedAt: now.toISOString(),
+      mint: evidence.mint,
+    }
+    await tx.insert(receipts).values({ id, requestId: a.requestId, cluster: a.cluster, fulfillmentId: fulfilled.id, body })
+    await changeBill(s, tx, bill, 'paid', id)
+  })
+}
+
+// For an external broadcast, a reference by itself is not evidence. Match the entire
+// signed message before considering it a payment for this attempt.
+async function byReference(s: Services, bill: Bill, a: Attempt, minContextSlot: bigint) {
+  const rpc = s.chain.rpc(a.cluster)
+  const rows = await rpc
+    .getSignaturesForAddress(address(bill.reference), {
+      commitment: 'finalized',
+      minContextSlot: minContextSlot as import('@solana/kit').Slot,
+      limit: 16,
+    })
+    .send()
+  for (const row of rows) {
+    const found = await rpc
+      .getTransaction(row.signature, { encoding: 'base64', commitment: 'finalized', maxSupportedTransactionVersion: 0 })
+      .send()
+    if (!found) throw new Error('Finalized transaction not available yet')
+    const tx = getTransactionDecoder().decode(Buffer.from(found.transaction[0], 'base64'))
+    if (Buffer.from(tx.messageBytes).toString('base64') === a.message) return row.signature
+  }
+  if (rows.length === 16) throw new Error('Reference history incomplete')
+  return null
+}
+async function verify(s: Services, id: string) {
+  const [item] = await s.db
+    .select({ a: attempts, bill: requests })
+    .from(attempts)
+    .innerJoin(requests, eq(requests.id, attempts.requestId))
+    .where(eq(attempts.id, id))
+  if (!item || !unresolved(item.a)) return
+  const { a, bill } = item
+  if (a.route !== 'usdc' || a.cluster !== bill.cluster || !a.lastValidBlockHeight) return
+  const rpc = s.chain.rpc(a.cluster)
+  const [known] = await s.db.select().from(signatures).where(eq(signatures.attemptId, id))
+  let sig = known ? signature(known.signature) : null
+  // Anchor negative checks to a finalized slot. Never expire on a timeout or a stale RPC.
+  const tip = await rpc.getLatestBlockhash({ commitment: 'finalized' }).send()
+  const past = (await rpc.getBlockHeight({ commitment: 'finalized', minContextSlot: tip.context.slot }).send()) > a.lastValidBlockHeight
+  if (!sig) sig = await byReference(s, bill, a, tip.context.slot)
+  if (!sig) {
+    if (past) await advance(s, a, 'expired')
+    return
+  }
+  const status = await rpc.getSignatureStatuses([sig], { searchTransactionHistory: true }).send()
+  const seen = status.value[0]
+  if (seen?.confirmationStatus === 'finalized') {
+    const parsed = await rpc
+      .getTransaction(sig, { encoding: 'jsonParsed', commitment: 'finalized', maxSupportedTransactionVersion: 0 })
+      .send()
+    if (!parsed || !parsed.meta) return
+    // Kit decodes RPC integers to bigint. Token quantities remain exact strings.
+    const normalized = JSON.parse(JSON.stringify(parsed, (_, v: unknown) => (typeof v === 'bigint' ? Number(v) : v))) as ParsedTransaction
+    const credit = readCredit(normalized, bill)
+    if (credit.signature !== sig || credit.feePayer !== a.payer || !credit.signers.includes(bill.reference))
+      throw new Error('Unexpected transaction signers')
+    if (credit.succeeded && (!parsed.meta.postTokenBalances || !parsed.meta.preTokenBalances)) return
+    await advance(s, a, credit.succeeded ? 'finalized' : 'failed', credit)
+    return
+  }
+  if (seen?.confirmationStatus === 'confirmed') {
+    if (a.status !== 'confirmed') await advance(s, a, 'confirmed')
+    return
+  }
+  if (!seen && past && status.context.slot >= tip.context.slot) {
+    if (a.status !== 'confirmed' && !(await byReference(s, bill, a, tip.context.slot))) await advance(s, a, 'expired')
+    return
+  }
+  if (!seen && !past && a.signedTransaction && a.status !== 'confirmed') {
+    // Store first. Retry the same bytes only, even across process restarts.
+    const sent = await rpc
+      .sendTransaction(a.signedTransaction as Base64EncodedWireTransaction, {
+        encoding: 'base64',
+        maxRetries: 0n,
+        preflightCommitment: 'confirmed',
+      })
+      .send()
+    if (sent === sig && a.status === 'signed') await advance(s, a, 'submitted')
+  }
+}
+export async function startPayments(s: Services) {
+  const boss = s.jobs.boss
+  await boss.createQueue(VERIFY_PAYMENT, { retryLimit: 2, retryDelay: 3, expireInSeconds: 60, deleteAfterSeconds: 3600 })
+  const running = new Set<string>()
+  async function check(id: string) {
+    if (running.has(id)) return
+    running.add(id)
+    try {
+      await verify(s, id)
+    } catch {
+      console.warn('Payment verification deferred', id)
+    } finally {
+      running.delete(id)
+    }
+  }
+  await boss.work<{ id: string }>(VERIFY_PAYMENT, { pollingIntervalSeconds: 0.5 }, async (jobs) => {
+    for (const job of jobs) await check(job.data.id)
+  })
+  let busy = false
+  const sweep = async () => {
+    if (busy) return
+    busy = true
+    try {
+      const active = await s.db
+        .select({ id: attempts.id })
+        .from(attempts)
+        .where(and(eq(attempts.route, 'usdc'), inArray(attempts.status, UNRESOLVED_ATTEMPT_STATUSES)))
+        .orderBy(asc(attempts.updatedAt))
+      for (const item of active) await check(item.id)
+    } finally {
+      busy = false
+    }
+  }
+  void sweep().catch(() => console.warn('Payment sweep unavailable'))
+  return sweep
+}

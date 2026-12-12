@@ -3,14 +3,14 @@
  * Solflare or Backpack by deeplink, connects, then asks for the Sign In With Solana message. A
  * declined sign-in still connects (check 24b).
  */
-import { fromBase58, signInOutput, type ClusterId } from '@kanjo/domain'
+import { WalletProblem, fromBase58, signInOutput, type ClusterId } from '@kanjo/domain'
 import { createSignInMessageText } from '@solana/wallet-standard-util'
 import { isAvailableAsync } from 'expo-apple-authentication'
 
 import { addWallet } from '@/lib/prefs'
 
 import { completeSignIn, issueSignIn } from './auth'
-import { WALLET_APPS, WalletReplyError, connectApp, forgetSession, signMessageWith } from './deeplink'
+import { WALLET_APPS, WalletReplyError, connectApp, forgetSession, signTransactionWith, signMessageWith } from './deeplink'
 import { isRejection } from './errors'
 import { Declined, type Connected, type Method, type MethodId, type PlatformWallets, type WalletAppId } from './types'
 
@@ -45,6 +45,15 @@ async function connectWalletApp(app: WalletAppId, cluster: ClusterId): Promise<C
 
 export const platformWallets: PlatformWallets = {
   methods: METHODS,
+  async signTransaction(device, transaction) {
+    if (device.via !== 'deeplink') throw new WalletProblem('Reconnect this wallet on your iPhone.')
+    try {
+      return await signTransactionWith(device.cluster, device.address, transaction)
+    } catch (error) {
+      if (isRejection(error)) throw new WalletProblem('Payment declined. Nothing was submitted.')
+      throw error
+    }
+  },
   async available() {
     // Device support and the app's provider configuration are independent.
     const apple = await isAvailableAsync().catch(() => false)

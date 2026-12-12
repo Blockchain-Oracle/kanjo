@@ -205,6 +205,37 @@ async function connectSeedVault(cluster: ClusterId): Promise<Connected> {
 
 export const platformWallets: PlatformWallets = {
   methods: METHODS,
+  async signTransaction(device, transaction) {
+    const { cluster, address, via } = device
+    try {
+      if (via === 'seeker-connect') {
+        await SeekerConnect.configure({ identity: IDENTITY, chain: CLUSTERS[cluster].chain })
+        const [signed] = await SeekerConnect.signTransactions([transaction])
+        if (!signed) throw new WalletProblem('The wallet returned no transaction.')
+        return signed
+      }
+      if (via !== 'mwa') throw new WalletProblem('Reconnect the paying wallet on this phone.')
+      const key = authKey(cluster, address)
+      const raw = await SecureStore.getItemAsync(key)
+      if (!raw) throw new WalletProblem('Reconnect this wallet before paying.')
+      const saved = JSON.parse(raw) as { authToken: string }
+      const bytes = await transact(async (wallet) => {
+        const auth = await wallet.authorize({ identity: IDENTITY, chain: CLUSTERS[cluster].chain, auth_token: saved.authToken })
+        if (!auth.accounts.some((a) => base58(fromBase64(a.address)) === address))
+          throw new WalletProblem('Choose the wallet shown on the payment screen.')
+        await SecureStore.setItemAsync(key, JSON.stringify({ authToken: auth.auth_token, walletUriBase: auth.wallet_uri_base }))
+        const { signed_payloads } = await wallet.signTransactions({ payloads: [toBase64(transaction)] })
+        if (!signed_payloads[0]) throw new WalletProblem('The wallet returned no signed payment.')
+        return fromBase64(signed_payloads[0])
+      })
+      return bytes
+    } catch (error) {
+      if (declined(error)) throw new WalletProblem('Payment declined. Nothing was submitted.')
+      throw error
+    } finally {
+      await whenForeground()
+    }
+  },
   available,
   connect(id: MethodId, cluster: ClusterId) {
     if (id === 'phone') return connectPhone(cluster)

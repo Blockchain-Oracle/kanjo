@@ -46,6 +46,7 @@ export interface PlatformWallets {
   available(): Promise<readonly Method[]>
   /** Connects an installed wallet and signs in with Sign In With Solana in the same approval where it can. */
   connect(id: MethodId, cluster: ClusterId, app?: WalletAppId): Promise<Connected>
+  signTransaction(wallet: DeviceWallet, transaction: Uint8Array): Promise<Uint8Array>
   /** Forgets what this phone keeps for the wallet (its authorization or deeplink session). */
   forget(wallet: DeviceWallet): Promise<void>
 }

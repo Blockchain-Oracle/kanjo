@@ -24,10 +24,7 @@ const toBase58 = (bytes: Uint8Array) => getBase58Decoder().decode(bytes)
  * `store` is the App Store listing, for when the wallet isn't installed: its universal link then
  * opens the wallet's website instead of the app, and no answer comes back (check 20).
  */
-export const WALLET_APPS: Record<
-  WalletAppId,
-  { name: string; base: string; clusters: readonly ClusterId[]; store: string }
-> = {
+export const WALLET_APPS: Record<WalletAppId, { name: string; base: string; clusters: readonly ClusterId[]; store: string }> = {
   phantom: {
     name: 'Phantom',
     base: 'https://phantom.com/ul/v1',
@@ -177,4 +174,23 @@ export async function signMessageWith(cluster: ClusterId, address: string, messa
   if (!replyNonce || !data) throw new WalletProblem(`${WALLET_APPS[saved.app].name} answered without a signature.`)
   const { signature } = decrypt(data, replyNonce, secret) as { signature: string }
   return fromBase58(signature)
+}
+
+export async function signTransactionWith(cluster: ClusterId, address: string, transaction: Uint8Array): Promise<Uint8Array> {
+  const saved = await readSession(cluster, address)
+  if (!saved) throw new WalletProblem('This wallet is no longer connected on this phone.')
+  const secret = fromBase58(saved.sharedSecret)
+  const { nonce, payload } = encrypt({ transaction: toBase58(transaction), session: saved.session }, secret)
+  const query = new URLSearchParams({
+    dapp_encryption_public_key: saved.dappPublicKey,
+    nonce,
+    redirect_link: `${REPLY}/sign-transaction`,
+    payload,
+  })
+  const params = await open(`${WALLET_APPS[saved.app].base}/signTransaction?${query.toString()}`)
+  const replyNonce = params.get('nonce')
+  const data = params.get('data')
+  if (!replyNonce || !data) throw new WalletProblem(`${WALLET_APPS[saved.app].name} answered without a signed transaction.`)
+  const { transaction: signed } = decrypt(data, replyNonce, secret) as { transaction: string }
+  return fromBase58(signed)
 }

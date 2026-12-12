@@ -5,9 +5,9 @@
  * with it. The same Google account recovers the same address on any device.
  */
 import { sayProblem } from '@kanjo/api-client'
-import { fromBase58, signatureBytes, signInOutput, type ClusterId } from '@kanjo/domain'
+import { CLUSTERS, WalletProblem, fromBase58, signatureBytes, signInOutput, type ClusterId } from '@kanjo/domain'
 import { PrivyProvider, useLoginWithOAuth, usePrivy } from '@privy-io/react-auth'
-import { useCreateWallet, useExportWallet, useSignMessage, useWallets } from '@privy-io/react-auth/solana'
+import { useCreateWallet, useExportWallet, useSignTransaction, useSignMessage, useWallets } from '@privy-io/react-auth/solana'
 import { createSignInMessageText } from '@solana/wallet-standard-util'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
@@ -260,4 +260,44 @@ function ExportRunner({ address, onDone }: { address: string; onDone: (problem: 
       .catch((error: unknown) => onDone(sayProblem(error, 'Try again.')))
   }, [ready, authenticated, address, exportWallet, initOAuth, onDone])
   return null
+}
+
+type PaymentProps = {
+  payer: string
+  cluster: ClusterId
+  busy: boolean
+  label: string
+  approve: (sign: (bytes: Uint8Array) => Promise<Uint8Array>) => Promise<void>
+}
+export function PrivyPayment(props: PaymentProps) {
+  return (
+    <KanjoPrivy>
+      <EmbeddedPayment {...props} />
+    </KanjoPrivy>
+  )
+}
+function EmbeddedPayment({ payer, cluster, busy, label, approve }: PaymentProps) {
+  const { user, ready } = usePrivy()
+  const { wallets, ready: available } = useWallets()
+  const { signTransaction } = useSignTransaction()
+  const linked = user?.linkedAccounts.some(
+    (a) => a.type === 'wallet' && a.chainType === 'solana' && a.walletClientType === 'privy' && a.address === payer,
+  )
+  const wallet = linked ? wallets.find((w) => w.address === payer) : null
+  if (!ready || !available) return <p>Opening your wallet…</p>
+  if (!wallet) return <p>Sign in again with the account that owns this wallet.</p>
+  return (
+    <button
+      className="button"
+      disabled={busy}
+      onClick={() =>
+        void approve(async (transaction) => {
+          if (wallet.address !== payer) throw new WalletProblem('Your wallet changed. Review again.')
+          return (await signTransaction({ wallet, chain: CLUSTERS[cluster].chain, transaction })).signedTransaction
+        })
+      }
+    >
+      {label}
+    </button>
+  )
 }

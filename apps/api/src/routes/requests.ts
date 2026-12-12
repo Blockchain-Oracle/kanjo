@@ -48,7 +48,7 @@ export async function referenceSigner(s: Services, cluster: ClusterId, id: strin
     .digest()
   return createKeyPairSignerFromPrivateKeyBytes(seed)
 }
-function publicBill(row: Bill, receiptId: string | null = null) {
+export function publicBill(row: Bill, receiptId: string | null = null, submitted = false) {
   return {
     id: row.id,
     cluster: row.cluster,
@@ -67,6 +67,7 @@ function publicBill(row: Bill, receiptId: string | null = null) {
     status: row.status,
     version: row.version,
     receiptId,
+    submitted,
   }
 }
 async function publish(s: Services, tx: Tx, row: Bill) {
@@ -119,13 +120,14 @@ export function requestRoutes(s: Services) {
         reads.take(clientIp(c))
         c.header('Cache-Control', 'private, no-store')
         const recent = await s.db
-          .select({ bill: requests, receiptId: receipts.id })
+          .select({ bill: requests, receiptId: receipts.id, submitted: attempts.id })
           .from(requests)
           .leftJoin(receipts, eq(receipts.requestId, requests.id))
+          .leftJoin(attempts, and(eq(attempts.requestId, requests.id), inArray(attempts.status, ['signed', 'submitted', 'confirmed'])))
           .where(and(eq(requests.cluster, cluster), eq(requests.ownerWallet, address), eq(requests.kind, kind)))
           .orderBy(desc(requests.createdAt), desc(requests.id))
           .limit(20)
-        return c.json({ items: recent.map((r) => publicBill(r.bill, r.receiptId)) })
+        return c.json({ items: recent.map((r) => publicBill(r.bill, r.receiptId, !!r.submitted)) })
       },
     )
     .post('/requests', signedIn, valid('json', createInput), async (c) => {
@@ -195,12 +197,13 @@ export function requestRoutes(s: Services) {
       c.header('Cache-Control', 'no-store')
       const { id } = c.req.valid('param')
       const [result] = await s.db
-        .select({ bill: requests, receiptId: receipts.id })
+        .select({ bill: requests, receiptId: receipts.id, submitted: attempts.id })
         .from(requests)
         .leftJoin(receipts, eq(requests.id, receipts.requestId))
+        .leftJoin(attempts, and(eq(attempts.requestId, requests.id), inArray(attempts.status, ['signed', 'submitted', 'confirmed'])))
         .where(eq(requests.id, id))
       if (!result) throw notFound('This request could not be found. Check the link with the sender.')
-      return c.json(publicBill(result.bill, result.receiptId))
+      return c.json(publicBill(result.bill, result.receiptId, !!result.submitted))
     })
     .post(
       '/requests/:id/costs',
@@ -213,9 +216,16 @@ export function requestRoutes(s: Services) {
         const [bill] = await s.db.select().from(requests).where(eq(requests.id, id))
         if (!bill) throw notFound('This request could not be found.')
         c.header('Cache-Control', 'no-store')
-        const { costs } = await buildRequestMessage(s, bill, payer, cluster)
+        if (bill.status === 'paying') {
+          const [active] = await s.db
+            .select()
+            .from(attempts)
+            .where(and(eq(attempts.requestId, id), eq(attempts.payer, payer), eq(attempts.status, 'open')))
+          if (!active) throw new ApiError(409, 'in-progress', 'A payment is in progress. Wait for the result.')
+        }
+        const { costs } = await buildRequestMessage(s, bill.status === 'paying' ? { ...bill, status: 'open' } : bill, payer, cluster)
         if (bill.expiresAt.getTime() <= Date.now()) throw new ApiError(409, 'request-expired', 'This request has expired.')
-        return c.json(costs)
+        return c.json({ ...costs, recipient: bill.recipient, reference: bill.reference })
       },
     )
     .get('/requests/:id/owner', signedIn, idParam, async (c) => {

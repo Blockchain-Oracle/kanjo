@@ -1,0 +1,177 @@
+import { createHash } from 'node:crypto'
+import { CLUSTERS, type ClusterId, UNRESOLVED_ATTEMPT_STATUSES } from '@kanjo/domain'
+import {
+  address,
+  getBase64EncodedWireTransaction,
+  getTransactionDecoder,
+  partiallySignTransaction,
+  assertIsFullySignedTransaction,
+  getSignatureFromTransaction,
+  getPublicKeyFromAddress,
+  verifySignature,
+  type Transaction,
+} from '@solana/kit'
+import { and, eq, inArray, sql } from 'drizzle-orm'
+import { fromDrizzle } from 'pg-boss'
+import type { Services } from '../services'
+import { attempts, requests, signatures } from '../db/schema'
+import { ApiError, badRequest, notFound } from '../lib/errors'
+import { referenceSigner, publicBill } from '../routes/requests'
+import { buildRequestMessage } from './request-message'
+
+export const VERIFY_PAYMENT = 'verify-payment'
+export type Bill = typeof requests.$inferSelect
+export type Attempt = typeof attempts.$inferSelect
+export type Tx = Parameters<Parameters<Services['db']['transaction']>[0]>[0]
+const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
+export const live = (id: string) => and(eq(attempts.requestId, id), inArray(attempts.status, UNRESOLVED_ATTEMPT_STATUSES))
+export async function lockBill(tx: Tx, id: string) {
+  const [row] = await tx.select().from(requests).where(eq(requests.id, id)).for('update')
+  if (!row) throw notFound('This request could not be found.')
+  return row
+}
+export async function changeBill(
+  s: Services,
+  tx: Tx,
+  bill: Bill,
+  status: string,
+  receiptId: string | null = null,
+  submitted = status === 'checking',
+) {
+  const [row] = await tx
+    .update(requests)
+    .set({ status, version: bill.version + 1, updatedAt: new Date() })
+    .where(eq(requests.id, bill.id))
+    .returning()
+  if (!row) throw notFound('This request could not be found.')
+  await s.jobs.send(tx, { channel: 'request:' + row.id, version: row.version, data: publicBill(row, receiptId, submitted) })
+}
+const conflict = (message: string) => new ApiError(409, 'payment-conflict', message)
+async function queue(s: Services, tx: Tx, id: string) {
+  await s.jobs.boss.send(VERIFY_PAYMENT, { id }, { db: fromDrizzle(tx, sql) })
+}
+// The only accepted message is the server-compiled, two-signer direct transfer.
+// Recreate an unsigned transaction from its stored message, never from client instructions.
+async function partial(s: Services, bill: Bill, attempt: Attempt) {
+  const signer = await referenceSigner(s, bill.cluster, bill.id)
+  const bytes = Buffer.from(attempt.message ?? '', 'base64')
+  if (signer.address !== bill.reference || hash(bytes) !== attempt.messageHash)
+    throw conflict('This request cannot be signed. Ask for a new request.')
+  const wire = Buffer.concat([Buffer.of(2), Buffer.alloc(128), bytes])
+  const raw = getTransactionDecoder().decode(wire)
+  if (Object.keys(raw.signatures).join(',') !== attempt.payer + ',' + bill.reference) throw conflict('The signing wallets have changed.')
+  return partiallySignTransaction([signer.keyPair], raw)
+}
+export type Approval = { feeLamports: string; rentLamports: string; usdcBase: string }
+export async function prepare(s: Services, id: string, payer: string, cluster: ClusterId, approval: Approval) {
+  return s.db.transaction(async (tx) => {
+    const bill = await lockBill(tx, id)
+    if (bill.cluster !== cluster || !['open', 'paying'].includes(bill.status) || bill.expiresAt.getTime() <= Date.now())
+      throw conflict('Check the network and request status before paying.')
+    if (approval.usdcBase !== String(bill.usdcBase)) throw conflict('Review the requested amount again.')
+    const [existing] = await tx.select().from(attempts).where(live(id))
+    const rpc = s.chain.rpc(cluster)
+    if (existing && (existing.payer !== payer || existing.status !== 'open'))
+      throw conflict('A payment is already in progress. Wait for the result.')
+    if (
+      existing &&
+      !(await rpc.isBlockhashValid(existing.blockhash as import('@solana/kit').Blockhash, { commitment: 'confirmed' }).send()).value
+    )
+      throw conflict('The previous approval window has closed. Checking for a payment before retrying.')
+    const { costs, block, transaction, source } = await buildRequestMessage(s, { ...bill, status: 'open' }, payer, cluster)
+    if (costs.feeLamports !== approval.feeLamports || costs.rentLamports !== approval.rentLamports)
+      throw conflict('The fee or account setup cost changed. Review the new total first.')
+    const [sol, account] = await Promise.all([
+      rpc.getBalance(address(payer), { commitment: 'confirmed' }).send(),
+      rpc.getAccountInfo(address(source), { encoding: 'jsonParsed', commitment: 'confirmed' }).send(),
+    ])
+    if (sol.value < BigInt(costs.totalLamports)) throw conflict('You need more SOL for the network fee and account setup.')
+    const info = (
+      account.value?.data as { parsed?: { info?: { owner?: string; mint?: string; tokenAmount?: { amount: string } } } } | undefined
+    )?.parsed?.info
+    if (info?.owner !== payer || info.mint !== CLUSTERS[cluster].usdcMint || BigInt(info.tokenAmount?.amount ?? '0') < bill.usdcBase)
+      throw conflict('This wallet needs more USDC. Add funds or choose another wallet.')
+    const message = Buffer.from(transaction.messageBytes)
+    const attempt =
+      existing ??
+      (
+        await tx
+          .insert(attempts)
+          .values({
+            requestId: id,
+            cluster,
+            payer,
+            route: 'usdc',
+            payMint: CLUSTERS[cluster].usdcMint,
+            payMaxBase: bill.usdcBase,
+            expectedCreditBase: bill.usdcBase,
+            message: message.toString('base64'),
+            messageHash: hash(message),
+            blockhash: block.blockhash,
+            lastValidBlockHeight: block.lastValidBlockHeight,
+          })
+          .returning()
+      )[0]
+    if (!attempt) throw conflict('Could not start this payment.')
+    const signed = await partial(s, bill, attempt)
+    const wire = getBase64EncodedWireTransaction(signed)
+    const simulation = await rpc.simulateTransaction(wire, { encoding: 'base64', sigVerify: false, commitment: 'confirmed' }).send()
+    if (simulation.value.err !== null) throw conflict('Solana could not simulate this payment. Check your balances and try again.')
+    if (bill.expiresAt.getTime() <= Date.now()) throw conflict('This request expired. Ask for a new one.')
+    if (!existing) {
+      await changeBill(s, tx, bill, 'paying')
+      await queue(s, tx, attempt.id)
+    }
+    return {
+      id: attempt.id,
+      requestId: id,
+      payer,
+      recipient: bill.recipient,
+      cluster,
+      transaction: wire as string,
+      usdcBase: bill.usdcBase.toString(),
+      costs,
+    }
+  })
+}
+
+async function checkedTransaction(s: Services, bill: Bill, a: Attempt, encoded: string) {
+  const original = await partial(s, bill, a)
+  try {
+    const bytes = Buffer.from(encoded, 'base64')
+    if (bytes.length > 1232 || bytes.toString('base64') !== encoded) throw new Error()
+    const returned: Transaction = getTransactionDecoder().decode(bytes)
+    if (!Buffer.from(returned.messageBytes).equals(Buffer.from(original.messageBytes))) throw new Error()
+    const payer = address(a.payer)
+    const sig = returned.signatures[payer]
+    if (!sig || !(await verifySignature(await getPublicKeyFromAddress(payer), sig, original.messageBytes))) throw new Error()
+    // Some adapters return only their own signature. Preserve the pinned reference signature.
+    const full = { ...original, signatures: { ...original.signatures, [payer]: sig } }
+    assertIsFullySignedTransaction(full)
+    return { signature: getSignatureFromTransaction(full) as string, wire: getBase64EncodedWireTransaction(full) as string }
+  } catch {
+    throw badRequest('The wallet did not sign the reviewed transaction. No payment was submitted.')
+  }
+}
+export async function submit(s: Services, id: string, cluster: ClusterId, requestId: string, wallets: readonly string[], encoded: string) {
+  return s.db.transaction(async (tx) => {
+    const bill = await lockBill(tx, requestId)
+    const [a] = await tx
+      .select()
+      .from(attempts)
+      .where(and(eq(attempts.id, id), eq(attempts.requestId, requestId), eq(attempts.cluster, cluster)))
+      .for('update')
+    if (!a || !wallets.includes(a.payer)) throw notFound('This payment is unavailable for the current wallet.')
+    const { signature, wire } = await checkedTransaction(s, bill, a, encoded)
+    if (a.signedTransaction === wire) return { id, signature, status: a.status }
+    if (a.status !== 'open' || bill.status !== 'paying') throw conflict('Check the payment status before trying again.')
+    const height = await s.chain.rpc(cluster).getBlockHeight({ commitment: 'confirmed' }).send()
+    if (!a.lastValidBlockHeight || height > a.lastValidBlockHeight)
+      throw conflict('The signing window has closed. Checking the network before retrying.')
+    await tx.update(attempts).set({ signedTransaction: wire, status: 'signed', updatedAt: new Date() }).where(eq(attempts.id, id))
+    await tx.insert(signatures).values({ attemptId: id, requestId, cluster, signature, foundBy: 'attempt' })
+    await changeBill(s, tx, bill, 'paying', null, true)
+    await queue(s, tx, id)
+    return { id, signature, status: 'signed' }
+  })
+}

@@ -1,6 +1,11 @@
+import { findWallet, standardWallet } from '@/wallets/standard'
+import { useQuery } from '@tanstack/react-query'
 import { Sheet } from './sheet'
-import { useRequestCosts, useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
+import { type Bill, usePayment, useReceipt, useBillEntry, useLiveBill, sayProblem } from '@kanjo/api-client'
 import {
+  CLUSTERS,
+  shortAddress,
+  WalletProblem,
   FIAT_CURRENCIES,
   lockedFiat,
   formatUnits,
@@ -12,19 +17,19 @@ import {
   timeOnly,
   blankDraft,
   type BillKind,
-  type ClusterId,
 } from '@kanjo/domain'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { api, queries, API_URL } from '@/lib/api'
 import { billStore } from '@/lib/bills'
-import { useActiveWallet, LOCALE, usePrefs, setPrefs } from '@/lib/prefs'
+import { prefs, useActiveWallet, LOCALE, usePrefs, setPrefs } from '@/lib/prefs'
 import { useSession, isSignedIn } from '@/lib/session'
 import { useNow, useOnline } from '@/lib/view'
-import { Flag } from './marks'
+import { Logo, Flag } from './marks'
 import { ClusterChip, PriceCredit } from './parts'
 import { Screen } from './screen'
 
+const PrivyPayment = lazy(() => import('@/wallets/privy').then((m) => ({ default: m.PrivyPayment })))
 function useEntry(kind: BillKind) {
   const { cluster } = usePrefs(),
     address = useActiveWallet()?.address
@@ -147,9 +152,7 @@ export function BillEntry({ kind }: { kind: BillKind }) {
               <p>Fixed for 15 minutes once created</p>
             </>
           ) : (
-            <span>
-              1 USDC ≈ {b.rate ? money(Number(b.rate), currency, LOCALE) : '—'}
-            </span>
+            <span>1 USDC ≈ {b.rate ? money(Number(b.rate), currency, LOCALE) : '—'}</span>
           )}
           <div className="credit">
             <PriceCredit at={b.at} stale={!b.available} locale={LOCALE} />
@@ -261,7 +264,10 @@ function QR({ url }: { url: string }) {
   )
 }
 export function LiveBill({ id }: { id: string }) {
-  const address = useActiveWallet()?.address
+  const device = useActiveWallet()
+  const address = device?.address
+  const rates = useQuery(queries.rates())
+  const logo = rates.data?.value.coins['usd-coin']?.image
   const signed = isSignedIn(address, useSession())
   const live = useLiveBill(api, API_URL, id, useNow(1000), useOnline(), signed ? address : undefined)
   const { bill, query } = live
@@ -313,7 +319,7 @@ export function LiveBill({ id }: { id: string }) {
   return (
     <Screen
       kind="pushed"
-      title={kind === 'charge' ? 'Charge' : 'Request'}
+      title={bill.status === 'paid' ? 'Receipt' : kind === 'charge' ? 'Charge' : 'Request'}
       narrow
       actions={<ClusterChip cluster={bill.cluster} short />}
       dock={
@@ -325,13 +331,27 @@ export function LiveBill({ id }: { id: string }) {
       }
     >
       <div className="stack-sm desk-narrow bill">
-        <h2 className="title">{live.open || bill.status !== 'open' ? statusText[bill.status] : 'Checking status…'}</h2>
-        <div className="bill-total">{usdcAmount(bill.usdcBase)}</div>
+        <h2 className="title">
+          {bill.status === 'paid'
+            ? 'Payment complete'
+            : bill.status === 'paying' && bill.submitted
+              ? 'Payment submitted'
+              : live.open && !owner
+                ? 'Review payment'
+                : live.open || bill.status !== 'open'
+                  ? statusText[bill.status]
+                  : 'Checking status…'}
+        </h2>
+        <div className="bill-transfer">
+          <Logo src={logo} symbol="USDC" />
+          <div className="bill-total">{usdcAmount(bill.usdcBase)}</div>
+        </div>
         <div className="spread body-sm">
           <span>{lockedFiat(bill.fiatMinor, bill.fiatCurrency, LOCALE)}</span>
           <span>To {bill.recipient}</span>
         </div>
         {bill.label ? <p className="bill-address">{bill.label}</p> : null}
+        {bill.status === 'paid' ? <Receipt bill={bill} share={share} /> : null}
         {query.isError ? <p role="alert">Couldn’t refresh this request. Showing the last update.</p> : null}
         {live.open ? (
           <>
@@ -363,17 +383,17 @@ export function LiveBill({ id }: { id: string }) {
             New {kind} at today’s rate
           </button>
         ) : null}
-        {!owner && live.open ? (
+        {!owner && (live.open || (bill.status === 'paying' && !bill.submitted && !!address && signed && !query.isError)) ? (
           cluster !== bill.cluster ? (
             <button className="button" onClick={() => setPrefs({ cluster: bill.cluster })}>
               Switch to {bill.cluster === 'devnet' ? 'Devnet' : 'Mainnet'}
             </button>
-          ) : !address ? (
+          ) : !address || !signed || device?.cluster !== cluster ? (
             <Link className="button" to="/connect" search={{ then: '/r/' + id }}>
               Choose a paying wallet
             </Link>
           ) : (
-            <ReviewCosts id={id} payer={address} cluster={bill.cluster} />
+            <ReviewCosts key={id + address + cluster} bill={bill} payer={address} />
           )
         ) : null}
         {live.error ? <p role="alert">{live.error}</p> : null}
@@ -385,12 +405,22 @@ export function LiveBill({ id }: { id: string }) {
   )
 }
 
-function ReviewCosts({ id, payer, cluster }: { id: string; payer: string; cluster: ClusterId }) {
-  const costs = useRequestCosts(api, id, payer, cluster)
+function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
+  const { id, cluster } = bill
+  const { costs, approve, busy, message, submitted } = usePayment(api, bill, payer)
+  const device = useActiveWallet()
+  const label = bill.status === 'paying' ? 'Resume approval' : 'Pay ' + usdcAmount(bill.usdcBase)
+  const checkWallet = () => {
+    const state = prefs.get()
+    if (!device || device.cluster !== cluster || state.cluster !== cluster || state.active !== payer || device.address !== payer)
+      throw new WalletProblem('Your wallet changed. Review the request again.')
+  }
+
   const then = '/r/' + id
   const say = (amount: string) => formatUnits(BigInt(amount), 9) + ' SOL'
   const quote = costs.data
   const error = costs.isError ? sayProblem(costs.error, 'Unable to check the network fee.') : 'Checking costs…'
+  if (submitted) return <p role="status">{message}</p>
   if (!quote || costs.isError)
     return (
       <div className="bill-card">
@@ -417,14 +447,101 @@ function ReviewCosts({ id, payer, cluster }: { id: string; payer: string; cluste
         <strong>{say(quote.totalLamports)}</strong>
       </div>
       <p className="body-sm">
-        Checked on Solana {cluster === 'devnet' ? 'Devnet' : 'Mainnet'} at {timeOnly(quote.checkedAt, LOCALE)}. No payment has been sent.
+        Checked on Solana {cluster === 'devnet' ? 'Devnet' : 'Mainnet'} at {timeOnly(quote.checkedAt, LOCALE)}.
       </p>
       {cluster === 'devnet' ? (
         <Link className="button secondary" to="/test-funds" search={{ then }}>
           Get test funds
         </Link>
       ) : null}
-      <p className="body-sm">Payment signing is unavailable in this build.</p>
+      <div className="spread">
+        <span>Pay from</span>
+        <strong>{shortAddress(payer)}</strong>
+      </div>
+      <p className="body-sm">Recipient · {quote.recipient}</p>
+      {message ? <p role="status">{message}</p> : null}
+      {device?.via === 'privy' ? (
+        <Suspense fallback={<p>Opening your wallet…</p>}>
+          <PrivyPayment
+            payer={payer}
+            cluster={cluster}
+            busy={busy}
+            label={label}
+            approve={(sign) =>
+              approve((bytes) => {
+                checkWallet()
+                return sign(bytes)
+              })
+            }
+          />
+        </Suspense>
+      ) : (
+        <button
+          className="button"
+          disabled={busy}
+          onClick={() =>
+            void approve(async (bytes) => {
+              checkWallet()
+              const wallet = device?.name ? findWallet(device.name) : null
+              const account = wallet?.accounts.find((a) => a.address === payer)
+              if (!wallet || !account) throw new WalletProblem('Reconnect the paying wallet in this browser.')
+              const signed = await standardWallet(wallet, account, cluster).signTransaction(bytes)
+              checkWallet()
+              return signed
+            })
+          }
+        >
+          {label}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function Receipt({ bill, share }: { bill: Bill; share: () => Promise<void> }) {
+  const receipt = useReceipt(api, bill)
+  const r = receipt.data
+  if (!r)
+    return (
+      <div className="bill-card">
+        <p>{receipt.isPending ? 'Loading your receipt…' : 'This receipt is unavailable.'}</p>
+        {receipt.isError ? (
+          <button className="button" onClick={() => void receipt.refetch()}>
+            Retry
+          </button>
+        ) : null}
+      </div>
+    )
+  return (
+    <div className="bill-card">
+      <p className="row-title">✓ Verified on Solana {r.cluster === 'devnet' ? 'Devnet' : 'Mainnet'}</p>
+      <div className="spread">
+        <span>Received</span>
+        <strong>{usdcAmount(r.creditedBase)}</strong>
+      </div>
+      <div className="spread">
+        <span>From</span>
+        <strong title={r.payer}>{shortAddress(r.payer)}</strong>
+      </div>
+      <div className="spread">
+        <span>To</span>
+        <strong title={r.recipient}>{shortAddress(r.recipient)}</strong>
+      </div>
+      <div className="spread">
+        <span>Network fee</span>
+        <strong>{formatUnits(BigInt(r.feeLamports), 9)} SOL</strong>
+      </div>
+      <div className="spread">
+        <span>Paid by</span>
+        <strong>{shortAddress(r.feePayer)}</strong>
+      </div>
+      <p className="body-sm">{new Date(r.blockTime ?? r.finalizedAt).toLocaleString(LOCALE)}</p>
+      <a className="button secondary" href={CLUSTERS[r.cluster].explorerTx(r.signature)} target="_blank" rel="noreferrer">
+        View on Solana Explorer
+      </a>
+      <button className="button" onClick={() => void share()}>
+        {typeof navigator.share === 'function' ? 'Share receipt' : 'Copy receipt link'}
+      </button>
     </div>
   )
 }

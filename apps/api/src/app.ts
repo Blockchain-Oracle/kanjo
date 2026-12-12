@@ -1,3 +1,4 @@
+import { paymentRoutes } from './routes/payments'
 /**
  * The HTTP surface: `/health`, `/v1/*` for the apps, `/v1/ws` for realtime, `/internal/*` for us.
  * `AppType` is what `@kanjo/api-client` types its calls from.
@@ -33,6 +34,7 @@ export function createApp(s: Services) {
 
   const v1 = new Hono()
     .route('/', requestRoutes(s))
+    .route('/', paymentRoutes(s))
     .route('/', marketRoutes(s))
     .route('/', chainRoutes(s))
     .route('/', imageRoutes())

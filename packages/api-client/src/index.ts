@@ -47,3 +47,4 @@ export { apiProblem, createQueries, QUERY_ROOTS, shouldRetry, type ApiProblem, t
 export { useDiscovery, useInstrument } from './discovery'
 export { useBillEntry, useLiveBill, type Bill } from './bills'
 export { useRequestCosts } from './bills'
+export { usePayment, useReceipt, type SignPayment } from './payments'
