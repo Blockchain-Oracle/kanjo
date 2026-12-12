@@ -1,0 +1,26 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:label="Kanjo Preview" android:allowBackup="false"
+        android:networkSecurityConfig="@xml/preview_network"
+        tools:replace="android:label,android:allowBackup">
+        <!-- Avoid competing for the installed wallet's NFC identifier or launcher widgets. -->
+        <service android:name="xyz.kanjo.presenter.RequestTagService" tools:node="remove" />
+        <receiver android:name=".widget.KanjoBalance" tools:node="remove" />
+        <receiver android:name=".widget.KanjoWide" tools:node="remove" />
+        <receiver android:name=".widget.KanjoMarket" tools:node="remove" />
+        <activity android:name=".MainActivity">
+            <!-- Keep public payment links and wallet callbacks on the regular app. -->
+            <intent-filter tools:node="removeAll" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="kanjo-preview" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

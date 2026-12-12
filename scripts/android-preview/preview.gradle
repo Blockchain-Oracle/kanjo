@@ -1,0 +1,31 @@
+// Opt-in via -I. Neither the public release nor the Expo dev client gets these settings.
+allprojects { project ->
+    project.pluginManager.withPlugin("com.android.application") {
+        if (project.path != ":app") return
+        // Preview has no Firebase project. Keep the task in Gradle's dependency
+        // graph so consumers of the generated resource directory can resolve it.
+        project.tasks.configureEach { task ->
+            if (task.name == "processPreviewGoogleServices") task.enabled = false
+            if (task.name == "createBundlePreviewJsAndAssets") {
+                // The app imports source directly from the workspace, outside Metro's app root.
+                task.inputs.files(project.fileTree(new File(project.rootDir, "../../../packages")) {
+                    include "*/src/**", "tokens/vendor/coingecko-symbol.png"
+                })
+                ["EXPO_PUBLIC_API_URL", "EXPO_PUBLIC_SHARE_ORIGIN", "EXPO_PUBLIC_KANJO_SITE_URL"].each { key ->
+                    task.inputs.property(key, System.getenv(key) ?: "")
+                }
+            }
+        }
+        def files = new File(project.rootDir, "../../../scripts/android-preview").canonicalFile
+        project.androidComponents.finalizeDsl { android ->
+            def variant = android.buildTypes.create("preview")
+            variant.initWith(android.buildTypes.getByName("release"))
+            variant.applicationIdSuffix = ".preview"
+            variant.versionNameSuffix = "-preview"
+            variant.matchingFallbacks = ["release"]
+            def sources = android.sourceSets.getByName("preview")
+            sources.manifest.srcFile(new File(files, "AndroidManifest.xml"))
+            sources.res.srcDir(new File(files, "res"))
+        }
+    }
+}
