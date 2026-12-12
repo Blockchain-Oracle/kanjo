@@ -1,0 +1,53 @@
+/* Generated from context/design/DESIGN.md by packages/tokens/scripts/build.mjs. Do not edit.
+   Theme colours switch with Uniwind.setTheme('light' | 'dark' | 'system'); type roles live in src/tokens (ember.ts). */
+
+@theme {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-ember-ink: #160700;
+  --color-volt: #DAFC32;
+  --color-volt-ink: #0E1400;
+  --color-qr: #FFFFFF;
+  --font-sans: 'Geist';
+  --font-mono: 'JetBrains Mono';
+  --radius-xs: 2px;
+  --radius-sm: 6px;
+  --radius-sm-plus: 10px;
+  --radius-md: 18px;
+  --radius-md-plus: 22px;
+  --radius-lg: 28px;
+  --radius-full: 999px;
+}
+
+@layer theme {
+  :root {
+    @variant dark {
+      --color-surface: #050505;
+      --color-raised: #111111;
+      --color-inset: #1A1A1A;
+      --color-line: rgba(255, 255, 255, 0.08);
+      --color-fg: #F5F3EC;
+      --color-fg-2: rgba(245, 243, 236, 0.62);
+      --color-fg-3: rgba(245, 243, 236, 0.48);
+      --color-ember: #FF6A12;
+      --color-up: #3DDC84;
+      --color-down: #FF5A4E;
+      --color-fail: #FF5A4E;
+      --color-state: rgba(245, 243, 236, 0.08);
+    }
+    @variant light {
+      --color-surface: #FAFAF7;
+      --color-raised: #FFFFFF;
+      --color-inset: #F2F1EC;
+      --color-line: rgba(10, 10, 10, 0.08);
+      --color-fg: #0B0B0B;
+      --color-fg-2: rgba(11, 11, 11, 0.68);
+      --color-fg-3: rgba(11, 11, 11, 0.57);
+      --color-ember: #F45500;
+      --color-up: #0E7F3F;
+      --color-down: #D92D20;
+      --color-fail: #D92D20;
+      --color-state: rgba(11, 11, 11, 0.06);
+    }
+  }
+}

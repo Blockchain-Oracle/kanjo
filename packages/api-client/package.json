@@ -15,6 +15,7 @@
     "typecheck": "tsc -p tsconfig.check.json"
   },
   "dependencies": {
+    "@kanjo/domain": "0.0.0",
     "hono": "5.0.1"
   },
   "devDependencies": {

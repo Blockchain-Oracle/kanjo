@@ -1,7 +1,14 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  readonly VITE_MWA_REMOTE_HOST_AUTHORITY?: string
+  /** Kanjo's API; defaults to the deployed one. */
+  readonly VITE_API_URL?: string
+  /** Set at build time: a new build discards persisted query answers. */
+  readonly VITE_BUILD_ID?: string
+  /** Privy's public app id (not a secret). */
+  readonly VITE_PRIVY_APP_ID?: string
+  /** Privy's web client id, when the app uses one. */
+  readonly VITE_PRIVY_CLIENT_ID?: string
 }
 
 interface ImportMeta {

@@ -32,3 +32,5 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
 
 export { DetailedError, parseResponse } from 'hono/client'
 export type { InferRequestType, InferResponseType } from 'hono/client'
+
+export { apiProblem, createQueries, QUERY_ROOTS, shouldRetry, type ApiProblem, type Queries } from './queries'

@@ -1,0 +1,275 @@
+/**
+ * Connect a wallet (S02 checks 22, 26): the browser's wallets by name and icon, a phone wallet by QR,
+ * a Seeker, or a new wallet from Google. Connecting signs in with SIWS in the same approval where the
+ * wallet can. Returns to the screen that asked (`then`, an internal path only).
+ */
+import { shortAddress, type ClusterId } from '@kanjo/domain'
+import {
+  SolanaMobileWalletAdapterRemoteWalletName,
+  SolanaMobileWalletAdapterWalletName,
+} from '@solana-mobile/wallet-standard-mobile'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import type { Wallet } from '@wallet-standard/base'
+import { lazy, Suspense, useCallback, useRef, useState } from 'react'
+import { z } from 'zod'
+
+import { usePrefs } from '@/lib/prefs'
+import { CometMark, Icon } from '@/ui/marks'
+import { clusterName } from '@/lib/format'
+import { Avatar, ClusterChip, Label, Problem, StatusBlock } from '@/ui/parts'
+import { Screen } from '@/ui/screen'
+import { Sheet } from '@/ui/sheet'
+import { connectWallet, isMobileWallet } from '@/wallets/connect'
+import { disconnectStandard, isRejection, useStandardWallets } from '@/wallets/standard'
+
+const PrivyCreate = lazy(() => import('@/wallets/privy'))
+
+/** An internal path to return to, never another origin (check 26). */
+const internalPath = z
+  .string()
+  .regex(/^\/(?!\/)[\w\-/]*$/)
+  .optional()
+  .catch(undefined)
+
+export const Route = createFileRoute('/connect')({
+  // Loose, so Privy's OAuth reply parameters survive until its provider reads them.
+  validateSearch: z.looseObject({ then: internalPath, step: z.enum(['create']).optional().catch(undefined) }),
+  component: Connect,
+})
+
+type Phase =
+  | { kind: 'choose' }
+  | { kind: 'connecting'; wallet: Wallet }
+  | { kind: 'rejected' }
+  | { kind: 'failed'; message: string }
+  | { kind: 'connected'; address: string; signedIn: boolean }
+
+function Connect() {
+  const { then, step } = Route.useSearch()
+  const navigate = useNavigate()
+  const { cluster } = usePrefs()
+  const wallets = useStandardWallets(cluster)
+  const [phase, setPhase] = useState<Phase>({ kind: 'choose' })
+  const attempt = useRef(0)
+
+  const finish = () => void navigate({ to: then ?? '/', replace: true })
+  const onPrivyCancel = useCallback(
+    (problem: string | null) => {
+      setPhase(problem ? { kind: 'failed', message: problem } : { kind: 'choose' })
+      void navigate({ to: '/connect', search: { then }, replace: true })
+    },
+    [navigate, then],
+  )
+
+  if (step === 'create') {
+    return (
+      <Suspense
+        fallback={
+          <Screen kind="pushed" title="Connect a wallet" back="/connect" narrow>
+            <div className="stack desk-narrow" aria-busy="true">
+              <StatusBlock glyph="spinner-gap" title="Opening Google">
+                Sign in with Google to create a wallet you own.
+              </StatusBlock>
+            </div>
+          </Screen>
+        }
+      >
+        <PrivyCreate
+          cluster={cluster}
+          // As on the board: a new wallet goes on to test funds on Devnet, or where the person was headed.
+          onConfirmed={() => void navigate({ to: then ?? (cluster === 'devnet' ? '/test-funds' : '/'), replace: true })}
+          onCancel={onPrivyCancel}
+        />
+      </Suspense>
+    )
+  }
+
+  if (phase.kind === 'connected') {
+    return (
+      <Screen
+        kind="pushed"
+        title="Connected"
+        glow="soft"
+        narrow
+        dock={
+          <button type="button" className="button" onClick={finish}>
+            {then === '/test-funds' ? 'Get test funds' : then && then !== '/' ? 'Continue' : 'Go to Home'}
+          </button>
+        }
+      >
+        <div className="stack desk-narrow">
+          <StatusBlock glyph="check" tone="ember" title="Wallet connected">
+            Kanjo can read this wallet's balances on {clusterName(cluster)}. Every payment still asks for your approval
+            in the wallet.
+          </StatusBlock>
+          <div className="card">
+            <div className="payee" style={{ padding: 8 }}>
+              <Avatar address={phase.address} />
+              <div>
+                <p className="row-title">Connected wallet</p>
+                <p className="mono">{shortAddress(phase.address)}</p>
+              </div>
+            </div>
+          </div>
+          {phase.signedIn ? null : (
+            <p className="body-sm">
+              You didn't sign in, so requests and alerts will ask you to sign first. Balances and paying work without
+              it.
+            </p>
+          )}
+        </div>
+      </Screen>
+    )
+  }
+
+  const start = async (wallet: Wallet) => {
+    const id = ++attempt.current
+    setPhase({ kind: 'connecting', wallet })
+    try {
+      const result = await connectWallet(wallet, cluster)
+      if (id !== attempt.current) return
+      setPhase({ kind: 'connected', ...result })
+    } catch (error) {
+      if (id !== attempt.current) return
+      setPhase(isRejection(error) ? { kind: 'rejected' } : { kind: 'failed', message: problemText(error) })
+    }
+  }
+
+  const cancel = () => {
+    if (phase.kind !== 'connecting') return
+    attempt.current += 1
+    void disconnectStandard(phase.wallet.name)
+    setPhase({ kind: 'rejected' })
+  }
+
+  const browserWallets = wallets.filter((wallet) => !isMobileWallet(wallet))
+  const phoneWallet = wallets.find(
+    (wallet) =>
+      wallet.name === SolanaMobileWalletAdapterWalletName || wallet.name === SolanaMobileWalletAdapterRemoteWalletName,
+  )
+  const onThisPhone = phoneWallet?.name === SolanaMobileWalletAdapterWalletName
+
+  return (
+    <Screen kind="pushed" title="Connect a wallet" back="/" narrow>
+      <div className="stack-sm desk-narrow">
+        {phase.kind === 'rejected' ? (
+          <Problem>You declined in your wallet. Nothing was connected. Try again or pick another way.</Problem>
+        ) : null}
+        {phase.kind === 'failed' ? <Problem>{phase.message}</Problem> : null}
+        <p className="body-sm">Kanjo never holds your funds. Your wallet approves every payment.</p>
+        <div className="options">
+          {browserWallets.length ? (
+            browserWallets.map((wallet) => (
+              <WayButton
+                key={wallet.name}
+                icon={<img className="logo sm" src={wallet.icon} alt="" />}
+                title={wallet.name}
+                sub="Installed in this browser"
+                onClick={() => void start(wallet)}
+              />
+            ))
+          ) : (
+            <WayButton
+              glyph="wallet"
+              title="Browser wallet"
+              sub="Any Solana wallet installed in this browser"
+              onClick={() =>
+                setPhase({
+                  kind: 'failed',
+                  message:
+                    'No Solana wallet is installed in this browser. Install one and reload, or pick another way.',
+                })
+              }
+            />
+          )}
+          {phoneWallet ? (
+            <WayButton
+              glyph={onThisPhone ? 'device-mobile' : 'qr-code'}
+              title={onThisPhone ? 'Wallet on this phone' : 'Wallet on your phone'}
+              sub={onThisPhone ? 'Opens the wallet app you already use' : "Scan a QR with your phone's wallet"}
+              onClick={() => void start(phoneWallet)}
+            />
+          ) : null}
+          <WayButton
+            glyph="google-logo"
+            title="Create one with Google"
+            sub="A new wallet you own, recovered by signing in"
+            onClick={() => void navigate({ to: '/connect', search: { then, step: 'create' } })}
+          />
+        </div>
+        <div className="spread">
+          <Label>Network</Label>
+          <ClusterChip cluster={cluster} />
+        </div>
+      </div>
+      <ConnectingSheet open={phase.kind === 'connecting'} cluster={cluster} onCancel={cancel} />
+    </Screen>
+  )
+}
+
+/** What went wrong, said for a person: a missing phone wallet is the common case on Android. */
+function problemText(error: unknown) {
+  const { code, message } = error as { code?: unknown; message?: string }
+  if (code === 'ERROR_WALLET_NOT_FOUND')
+    return 'No wallet app on this phone answered. Install a Solana wallet app, or create a wallet with Google.'
+  const detail = (message ?? String(error)).replace(/\.+$/, '')
+  return `The wallet didn't connect: ${detail}. Try again or pick another way.`
+}
+
+function WayButton({
+  glyph,
+  icon,
+  title,
+  sub,
+  chip,
+  onClick,
+}: {
+  glyph?: Parameters<typeof Icon>[0]['name']
+  icon?: React.ReactNode
+  title: string
+  sub: string
+  chip?: string
+  onClick: () => void
+}) {
+  return (
+    <button type="button" className="option" onClick={onClick}>
+      <span className="row-icon">{icon ?? (glyph ? <Icon name={glyph} /> : null)}</span>
+      <span className="row-main">
+        <span className="row-title">{title}</span>
+        <span className="row-sub">{sub}</span>
+        {chip ? (
+          <span className="option-facts">
+            <span className="chip">{chip}</span>
+          </span>
+        ) : null}
+      </span>
+      <Icon name="caret-right" className="chev" />
+    </button>
+  )
+}
+
+/** Waiting on the wallet: closes only through Cancel, which ends the attempt (check 12). */
+function ConnectingSheet({ open, cluster, onCancel }: { open: boolean; cluster: ClusterId; onCancel: () => void }) {
+  return (
+    <Sheet open={open} onClose={onCancel} locked label="Waiting for your wallet">
+      <div className="stack-sm center">
+        <div className="handoff-visual" aria-hidden="true">
+          <span className="hv-mark">
+            <CometMark />
+          </span>
+          <span className="hv-line" />
+          <span className="hv-wallet">
+            <Icon name="wallet" size="lg" />
+          </span>
+        </div>
+        <h2 className="title">Approve the connection</h2>
+        <p className="body-sm">
+          Your wallet asks to share its address with Kanjo on {clusterName(cluster)}. Connecting never moves funds.
+        </p>
+        <button type="button" className="button secondary" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </Sheet>
+  )
+}

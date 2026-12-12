@@ -2,7 +2,7 @@
   "expo": {
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#050505",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -57,10 +57,14 @@
     },
     "icon": "./assets/images/icon.png",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": "./assets/images/icon.png",
       "bundleIdentifier": "xyz.kanjo.app",
       "buildNumber": "1",
-      "appleTeamId": "86C6ZFJ6V6"
+      "appleTeamId": "86C6ZFJ6V6",
+      "associatedDomains": [
+        "applinks:app.kanjo.84.46.247.92.sslip.io",
+        "webcredentials:app.kanjo.84.46.247.92.sslip.io"
+      ]
     },
     "name": "Kanjo",
     "orientation": "portrait",
@@ -76,15 +80,29 @@
       [
         "expo-splash-screen",
         {
-          "android": {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 120,
+          "resizeMode": "contain",
+          "backgroundColor": "#FAFAF7",
+          "dark": {
             "image": "./assets/images/splash-icon.png",
-            "imageWidth": 76
-          },
-          "backgroundColor": "#208AEF"
+            "backgroundColor": "#050505"
+          }
         }
       ],
       "expo-status-bar",
-      "expo-font",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/Geist-Light.ttf",
+            "./assets/fonts/Geist-Regular.ttf",
+            "./assets/fonts/Geist-Medium.ttf",
+            "./assets/fonts/Geist-SemiBold.ttf",
+            "./assets/fonts/JetBrainsMono-Regular.ttf"
+          ]
+        }
+      ],
       [
         "expo-build-properties",
         {
@@ -96,7 +114,9 @@
           }
         }
       ],
-      "./plugins/with-release-signing.js"
+      "./plugins/with-release-signing.js",
+      "expo-web-browser",
+      "expo-secure-store"
     ],
     "scheme": "kanjo",
     "slug": "kanjo",
@@ -108,9 +128,14 @@
     "extra": {
       "eas": {
         "projectId": "016b3c1e-08f9-4142-a14f-402bdff4559b"
-      }
+      },
+      "apiUrl": "https://api.kanjo.84.46.247.92.sslip.io",
+      "appOrigin": "https://app.kanjo.84.46.247.92.sslip.io",
+      "privyAppId": "cmxjgkr4n002c0gjqw27t5d93",
+      "privyClientId": "client-WY6gdPJfDHMwAuYGJaZVaoUdrP8sjsb61zmYBBFGNxbRt"
     },
     "owner": "0xabu",
-    "version": "1.0.0"
+    "version": "1.0.0",
+    "backgroundColor": "#050505"
   }
 }

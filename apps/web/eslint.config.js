@@ -20,10 +20,9 @@ export default tseslint.config([
     },
   },
   {
-    // `npx shadcn@latest add` owns these files, and the components it writes export their `cva`
-    // variants next to the component. Editing them to satisfy fast refresh would be undone by the
-    // next component added.
-    files: ['src/components/ui/**/*.tsx'],
+    // TanStack Router route files export `Route` beside their components by design; the router
+    // plugin splits each route's component into its own chunk and handles fast refresh for it.
+    files: ['src/routes/**/*.tsx'],
     rules: {
       'react-refresh/only-export-components': 'off',
     },

@@ -1,5 +1,6 @@
+/* Kanjo's native styles: Tailwind's theme and Uniwind, with Ember's tokens generated from
+   DESIGN.md (src/tokens.css). Components take their values from `@kanjo/tokens` through
+   `src/lib/theme.ts`; this file keeps the Uniwind theme in step for any className use. */
 @import 'tailwindcss';
 @import 'uniwind';
-
-@import 'heroui-native/styles';
-@source '../node_modules/heroui-native/lib';
+@import './tokens.css';

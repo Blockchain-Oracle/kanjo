@@ -13,6 +13,7 @@ import { ApiError, ProviderError } from './lib/errors'
 import { clientIp } from './lib/limits'
 import { authRoutes } from './routes/auth'
 import { chainRoutes } from './routes/chain'
+import { imageRoutes } from './routes/img'
 import { internalRoutes } from './routes/internal'
 import { marketRoutes } from './routes/market'
 import type { Services } from './services'
@@ -29,7 +30,7 @@ export function createApp(s: Services) {
     maxAge: 600,
   })
 
-  const v1 = new Hono().route('/', marketRoutes(s)).route('/', chainRoutes(s)).route('/auth', authRoutes(s))
+  const v1 = new Hono().route('/', marketRoutes(s)).route('/', chainRoutes(s)).route('/', imageRoutes()).route('/auth', authRoutes(s))
 
   const app = new Hono()
     .get('/health', async (c) => {

@@ -1,14 +1,36 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-platform="web">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Kanjo</title>
     <meta name="description" content="Ask in your currency. Get paid in USDC on Solana." />
+    <meta name="theme-color" content="#050505" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      // The theme before the first paint (S02 check 8), from the same stored preferences the app reads.
+      ;(function () {
+        var pref = 'system'
+        try {
+          var stored = JSON.parse(localStorage.getItem('kanjo.prefs') || 'null')
+          if (stored && (stored.theme === 'dark' || stored.theme === 'light')) pref = stored.theme
+        } catch (e) {}
+        var theme = pref === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : pref
+        document.documentElement.dataset.theme = theme
+        document
+          .querySelector('meta[name="theme-color"]')
+          .setAttribute('content', theme === 'dark' ? '#050505' : '#FAFAF7')
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.dataset.motion = 'reduce'
+      })()
+    </script>
   </head>
-  <body>
+  <body data-glow="none">
+    <div class="glow" aria-hidden="true"><span class="glow-ember"></span><span class="glow-volt"></span></div>
+    <div class="grain" aria-hidden="true"></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

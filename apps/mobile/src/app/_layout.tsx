@@ -1,62 +1,46 @@
+/**
+ * The app's root: the persisted query cache (S02 check 8), the Ember theme from You (System, Dark or
+ * Light), Privy for new wallets, and one stack whose screens draw their own bars, as on the board.
+ */
 import '../global.css'
 
-import Ionicons from '@expo/vector-icons/Ionicons'
-import { Tabs } from 'expo-router/js-tabs'
-import { AppProviders } from '@/features/core/data-access/app-providers'
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
+import { Stack } from 'expo-router'
+import { StatusBar } from 'expo-status-bar'
+import * as SystemUI from 'expo-system-ui'
+import { useEffect } from 'react'
+import { useColorScheme } from 'react-native'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
 
-export default function Layout() {
+import { persistOptions, queryClient } from '@/lib/api'
+import { resolveTheme, usePrefs } from '@/lib/prefs'
+import { ThemeContext, palette } from '@/lib/theme'
+import { KanjoPrivy } from '@/wallets/privy'
+
+export default function Root() {
+  const { theme } = usePrefs()
+  const system = useColorScheme()
+  const name = resolveTheme(theme, system)
+  const p = palette(name)
+
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(p.surface)
+  }, [p.surface])
+
   return (
-    <AppProviders>
-      <AppTabs />
-    </AppProviders>
-  )
-}
-
-function AppTabs() {
-  const { backgroundColor, isDark, mutedColor, tintColor } = useTheme()
-
-  return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        sceneStyle: { backgroundColor },
-        tabBarActiveTintColor: tintColor,
-        tabBarHideOnKeyboard: true,
-        tabBarInactiveTintColor: mutedColor,
-        tabBarStyle: {
-          backgroundColor,
-          borderTopColor: isDark ? '#1F2937' : '#E5E7EB',
-        },
-      }}
-    >
-      <Tabs.Screen
-        name="(wallet)"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'wallet' : 'wallet-outline'} size={size} />
-          ),
-          title: 'Wallet',
-        }}
-      />
-      <Tabs.Screen
-        name="tools"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'construct' : 'construct-outline'} size={size} />
-          ),
-          title: 'Tools',
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'settings' : 'settings-outline'} size={size} />
-          ),
-          title: 'Settings',
-        }}
-      />
-    </Tabs>
+    <SafeAreaProvider>
+      <ThemeContext.Provider value={p}>
+        <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
+          <KanjoPrivy>
+            <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.surface } }}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
+              <Stack.Screen name="scan" options={{ presentation: 'fullScreenModal' }} />
+            </Stack>
+          </KanjoPrivy>
+        </PersistQueryClientProvider>
+      </ThemeContext.Provider>
+    </SafeAreaProvider>
   )
 }

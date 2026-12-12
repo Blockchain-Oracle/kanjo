@@ -1,0 +1,522 @@
+/**
+ * The shared components (S02 check 14), built on the board's CSS so markup and class names match
+ * `preview/app`. Each takes plain props; navigation uses real links, so open-in-new-tab works.
+ */
+import {
+  COINGECKO_CREDIT_URL,
+  GECKOTERMINAL_CREDIT_URL,
+  CLUSTERS,
+  ago,
+  amountParts,
+  change as changeText,
+  initials,
+  shortAddress,
+  type ClusterId,
+  type FiatCurrency,
+} from '@kanjo/domain'
+import type { IconName } from '@kanjo/tokens'
+import { Link, type LinkProps } from '@tanstack/react-router'
+import { useState, type ReactNode } from 'react'
+
+import { clusterName } from '@/lib/format'
+import { useWidth } from '@/lib/view'
+
+import { Icon } from './marks'
+
+export function Label({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <span className={`label ${className}`.trim()}>/ {children}</span>
+}
+
+// ---------- the amount ----------
+
+/** The light amount: sign, whole, decimals at half size and dimmer; `••••` when hidden. */
+export function Amount({
+  value,
+  currency,
+  locale,
+  hidden = false,
+  ariaPrefix = '',
+  className = '',
+}: {
+  value: number | null
+  currency: FiatCurrency
+  locale: string
+  hidden?: boolean
+  ariaPrefix?: string
+  className?: string
+}) {
+  const width = useWidth()
+  if (hidden) {
+    return (
+      <p className={`amount hidden-value ${className}`} aria-label="Balance hidden" style={fit(width, 4, '', '')}>
+        <span className="amount-whole">••••</span>
+      </p>
+    )
+  }
+  if (value == null) {
+    return (
+      <p className={`amount ${className}`} aria-label={`${ariaPrefix}unavailable`} style={fit(width, 11, '', '')}>
+        <span className="amount-whole muted">Unavailable</span>
+      </p>
+    )
+  }
+  const parts = amountParts(value, { currency, locale })
+  return (
+    <p
+      className={`amount ${className}`}
+      aria-label={`${ariaPrefix}${parts.label}`}
+      style={fit(width, parts.whole.length, parts.symbol, parts.decimals)}
+    >
+      {parts.symbol ? <span className="amount-sym">{parts.symbol}</span> : null}
+      <span className="amount-whole">{parts.whole}</span>
+      {parts.decimals ? <span className="amount-dec">{parts.decimals}</span> : null}
+    </p>
+  )
+}
+
+// The board's fluid size: the amount fills its column without wrapping (ui.js `amount`).
+function fit(width: number, whole: number, symbol: string, decimals: string) {
+  const em = whole * 0.56 + (symbol ? symbol.length * 0.36 + 0.06 : 0) + decimals.length * 0.28
+  const gutter = width <= 374 ? 16 : width >= 1200 ? 48 : width >= 810 ? 32 : 20
+  const column = Math.min(width, 560) - gutter * 2 - 4
+  return {
+    '--fit': `${Math.floor(column / Math.max(em, 1))}px`,
+    '--fit-desk': `${Math.floor(600 / Math.max(em, 1))}px`,
+  } as React.CSSProperties
+}
+
+// ---------- chips, avatars, heads ----------
+
+export function ClusterChip({
+  cluster,
+  short = false,
+  className = '',
+}: {
+  cluster: ClusterId
+  short?: boolean
+  className?: string
+}) {
+  return (
+    <span className={`chip ${className}`.trim()}>
+      <Icon name="globe" />
+      {short ? CLUSTERS[cluster].label : clusterName(cluster)}
+    </span>
+  )
+}
+
+export function Avatar({ address, className = '' }: { address: string | null; className?: string }) {
+  return <span className={`avatar ${className}`.trim()}>{initials(address)}</span>
+}
+
+export function SectionHead({ title, action, level = 2 }: { title: string; action?: ReactNode; level?: 2 | 3 }) {
+  const Heading = level === 2 ? 'h2' : 'h3'
+  return (
+    <div className="section-head">
+      <Heading className="section-title">{title}</Heading>
+      {action}
+    </div>
+  )
+}
+
+export function SeeAll({ text = 'See all', ...link }: LinkProps & { text?: string }) {
+  return (
+    <Link className="text-button" {...link}>
+      {text}
+      <Icon name="caret-right" size="sm" />
+    </Link>
+  )
+}
+
+export function Change({ value, locale }: { value: number | null | undefined; locale: string }) {
+  const result = changeText(value, locale)
+  if (!result) return <span className="muted">No change data</span>
+  return (
+    <span className={`${result.direction} nowrap`} aria-label={result.label}>
+      <Icon name={result.direction === 'up' ? 'arrow-up' : 'arrow-down'} size="sm" /> {result.text}
+    </span>
+  )
+}
+
+// ---------- notices ----------
+
+export function Banner({
+  glyph = 'info',
+  fail = false,
+  children,
+  action,
+}: {
+  glyph?: IconName
+  fail?: boolean
+  children: ReactNode
+  action?: ReactNode
+}) {
+  return (
+    <div className={`banner ${fail ? 'fail' : ''}`.trim()} role={fail ? 'alert' : 'status'}>
+      <Icon name={glyph} />
+      <span>{children}</span>
+      {action}
+    </div>
+  )
+}
+
+export function StatusBlock({
+  glyph,
+  tone = '',
+  title,
+  children,
+  extra,
+  inCard = false,
+}: {
+  glyph: IconName
+  tone?: '' | 'ember' | 'fail'
+  title: string
+  children?: ReactNode
+  extra?: ReactNode
+  /** Inside a card above its button: the board's tighter padding for that placement. */
+  inCard?: boolean
+}) {
+  return (
+    <div className="status-block" style={inCard ? { padding: '18px 10px 12px' } : undefined}>
+      <span className={`status-icon ${tone}`.trim()}>
+        <Icon name={glyph} size="lg" />
+      </span>
+      <h2>{title}</h2>
+      {children ? <p>{children}</p> : null}
+      {extra}
+    </div>
+  )
+}
+
+export function Problem({ children }: { children: ReactNode }) {
+  return (
+    <div className="problem" role="alert">
+      <Icon name="x-circle" />
+      <p>{children}</p>
+    </div>
+  )
+}
+
+export function SkeletonRows({ count = 3 }: { count?: number }) {
+  return (
+    <div className="list skeleton" aria-busy="true" aria-label="Loading">
+      {Array.from({ length: count }, (_, index) => (
+        <div className="row static" key={index}>
+          <span className="logo" />
+          <span className="row-main stack-xs">
+            <span className="bone" />
+            <span className="bone" style={{ width: '40%' }} />
+          </span>
+          <span className="row-end stack-xs">
+            <span className="bone short" />
+            <span className="bone short" style={{ width: 44 }} />
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// ---------- credits ----------
+
+export function Credits({ children }: { children: ReactNode }) {
+  return <p className="credit credits">{children}</p>
+}
+
+/** "Price data by CoinGecko · 2 minutes ago" (S02 check 15, R4). */
+export function PriceCredit({
+  at,
+  stale = false,
+  locale,
+  prefix = '',
+}: {
+  at: string | number | null | undefined
+  stale?: boolean
+  locale: string
+  prefix?: string
+}) {
+  return (
+    <span className="credit-line">
+      {prefix}Price data by{' '}
+      <a href={COINGECKO_CREDIT_URL} target="_blank" rel="noopener">
+        CoinGecko
+      </a>
+      {at != null ? ` · ${stale ? 'last update ' : ''}${ago(at, locale)}` : ''}
+    </span>
+  )
+}
+
+export function TerminalCredit({ at, locale }: { at: string | number | null | undefined; locale: string }) {
+  return (
+    <span className="credit-line">
+      On-chain data by{' '}
+      <a href={GECKOTERMINAL_CREDIT_URL} target="_blank" rel="noopener">
+        GeckoTerminal
+      </a>
+      , a CoinGecko product{at != null ? ` · ${ago(at, locale)}` : ''}
+    </span>
+  )
+}
+
+export function RpcCredit({
+  cluster,
+  at,
+  locale,
+}: {
+  cluster: ClusterId
+  at: string | number | null | undefined
+  locale: string
+}) {
+  return (
+    <span className="credit-line">
+      Balances from {clusterName(cluster)} RPC{at != null ? ` · ${ago(at, locale)}` : ''}
+    </span>
+  )
+}
+
+export function ReceiptRows({ rows }: { rows: Array<[string, ReactNode] | null | false> }) {
+  return (
+    <dl className="receipt-rows">
+      {rows
+        .filter((row): row is [string, ReactNode] => Boolean(row))
+        .map(([name, value]) => (
+          <div key={name} style={{ display: 'contents' }}>
+            <dt className="label">/ {name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+    </dl>
+  )
+}
+
+// ---------- controls ----------
+
+export function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (next: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      className="switch"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={() => onChange(!on)}
+    />
+  )
+}
+
+/** A copy button that confirms with a check (and "Copied" for screen readers). */
+export function CopyButton({ text, label = 'Copy address' }: { text: string; label?: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <button
+      type="button"
+      className="copy"
+      aria-label={copied ? 'Copied' : label}
+      onClick={() => {
+        void navigator.clipboard?.writeText(text).then(() => setCopied(true))
+      }}
+    >
+      <Icon name={copied ? 'check' : 'copy'} />
+    </button>
+  )
+}
+
+/** A settings row: icon, title over sub, then a chevron (link), a control, or nothing. */
+export function Row({
+  glyph,
+  title,
+  sub,
+  end,
+  tone = '',
+  link,
+  onClick,
+  disabled = false,
+}: {
+  glyph: IconName
+  title: ReactNode
+  sub?: ReactNode
+  end?: ReactNode
+  tone?: '' | 'ember' | 'fail'
+  link?: LinkProps
+  onClick?: () => void
+  disabled?: boolean
+}) {
+  const body = (
+    <>
+      <span className={`row-icon ${tone}`.trim()}>
+        <Icon name={glyph} />
+      </span>
+      <span className="row-main">
+        <span className={`row-title ${tone === 'fail' ? 'fail-text' : ''}`.trim()}>{title}</span>
+        {sub ? <span className="row-sub">{sub}</span> : null}
+      </span>
+      {end ?? (link || onClick ? <Icon name={disabled ? 'lock-simple' : 'caret-right'} className="chev" /> : null)}
+    </>
+  )
+  if (link && !disabled) {
+    return (
+      <Link className="row" {...link}>
+        {body}
+      </Link>
+    )
+  }
+  if (onClick) {
+    return (
+      <button type="button" className="row" onClick={onClick} aria-disabled={disabled || undefined} disabled={disabled}>
+        {body}
+      </button>
+    )
+  }
+  return (
+    <div className="row static" aria-disabled={disabled || undefined}>
+      {body}
+    </div>
+  )
+}
+
+export function Group({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section>
+      {title ? <h2 className="label group-title">/ {title}</h2> : null}
+      <div className="group list">{children}</div>
+    </section>
+  )
+}
+
+/** A radio option with its facts (the welcome, the network sheet). */
+export function Option({
+  checked,
+  glyph,
+  tone = '',
+  title,
+  sub,
+  facts = [],
+  onSelect,
+}: {
+  checked: boolean
+  glyph: IconName
+  tone?: '' | 'ember'
+  title: string
+  sub: string
+  facts?: string[]
+  onSelect: () => void
+}) {
+  return (
+    <button type="button" className="option" role="radio" aria-checked={checked} onClick={onSelect}>
+      <span className={`row-icon ${tone}`.trim()}>
+        <Icon name={glyph} />
+      </span>
+      <span className="row-main">
+        <span className="row-title">{title}</span>
+        <span className="row-sub">{sub}</span>
+        {facts.length ? (
+          <span className="option-facts">
+            {facts.map((fact) => (
+              <span className="chip" key={fact}>
+                {fact}
+              </span>
+            ))}
+          </span>
+        ) : null}
+      </span>
+      <span className="radio">
+        <Icon name="check" />
+      </span>
+    </button>
+  )
+}
+
+export type StepState = 'done' | 'waiting' | 'checking' | 'todo'
+
+export function Step({
+  n,
+  state,
+  title,
+  sub,
+  action,
+}: {
+  n: number
+  state: StepState
+  title: string
+  sub: ReactNode
+  action?: ReactNode
+}) {
+  return (
+    <li className={`step ${state === 'done' ? 'done' : state === 'todo' ? '' : 'waiting'}`.trim()}>
+      <span className="step-dot">
+        {state === 'done' ? (
+          <Icon name="check" label="Done" />
+        ) : state === 'checking' ? (
+          <Icon name="spinner-gap" className="spin" label="Checking" />
+        ) : (
+          n
+        )}
+      </span>
+      <span className="step-body">
+        <span className="row-title">{title}</span>
+        <span className="row-sub">{sub}</span>
+        {action}
+      </span>
+    </li>
+  )
+}
+
+// ---------- the wallet chip ----------
+
+export function WalletChip({ address, onOpen }: { address: string | null; onOpen: () => void }) {
+  if (!address) {
+    return (
+      <Link className="wallet-chip" to="/connect">
+        <span className="avatar sm neutral">
+          <Icon name="wallet" size="sm" />
+        </span>
+        Connect
+      </Link>
+    )
+  }
+  return (
+    <button
+      type="button"
+      className="wallet-chip"
+      onClick={onOpen}
+      aria-haspopup="dialog"
+      aria-label={`Wallet ${shortAddress(address)}, switch wallet`}
+    >
+      <span className="avatar sm">{initials(address)}</span>
+      {shortAddress(address)}
+      <Icon name="caret-down" />
+    </button>
+  )
+}
+
+// ---------- quick actions ----------
+
+export function QuickActions({ onMore }: { onMore: () => void }) {
+  return (
+    <div className="actions enter-late">
+      <Link className="action" to="/request">
+        <span className="action-circle">
+          <Icon name="hand-coins" />
+        </span>
+        Request
+      </Link>
+      <Link className="action" to="/add">
+        <span className="action-circle">
+          <Icon name="plus" />
+        </span>
+        Add money
+      </Link>
+      <Link className="action" to="/send">
+        <span className="action-circle">
+          <Icon name="paper-plane-tilt" />
+        </span>
+        Send
+      </Link>
+      <button type="button" className="action" onClick={onMore} aria-haspopup="dialog">
+        <span className="action-circle">
+          <Icon name="dots-three" />
+        </span>
+        More
+      </button>
+    </div>
+  )
+}

@@ -1,0 +1,351 @@
+/* Ported as written from the board (preview/app/public/css/ember.css), from its base rules on: its tokens and
+   fonts live in tokens.css, generated from DESIGN.md. Change the look in DESIGN.md and the board first, then here. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    400 16px/1.5 'Geist',
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
+  font-feature-settings: 'ss01';
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+a {
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.tnum,
+.amount,
+.mono,
+.value {
+  font-variant-numeric: tabular-nums;
+}
+.icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.icon-sm {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.icon-lg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.up {
+  color: var(--up);
+}
+.down {
+  color: var(--down);
+}
+.fail-text {
+  color: var(--fail);
+}
+.muted {
+  color: var(--text-3);
+}
+.dim {
+  color: var(--text-2);
+}
+
+/* Glow and grain carry state: ember is warm money, volt is verified settlement. */
+
+.glow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: var(--glow-opacity);
+  transition: opacity 0.9s var(--ease);
+}
+.glow span {
+  position: absolute;
+  inset: 0;
+  transform-origin: 100% 0%;
+}
+.glow-ember {
+  background: radial-gradient(var(--glow-shape), var(--glow-ember));
+  transition: opacity 0.9s var(--ease);
+}
+.glow-volt {
+  background: radial-gradient(var(--glow-shape), var(--glow-volt));
+  opacity: 0;
+  transform: scale(0.82);
+  transition:
+    opacity 0.9s var(--ease),
+    transform 0.9s var(--ease);
+}
+[data-glow='none'] .glow {
+  opacity: 0;
+}
+[data-glow='soft'] .glow {
+  opacity: calc(var(--glow-opacity) * 0.55);
+}
+[data-glow='checking'] .glow-ember {
+  animation: breathe 2.4s ease-in-out infinite;
+}
+[data-glow='volt'] .glow-ember {
+  opacity: 0;
+}
+[data-glow='volt'] .glow-volt {
+  opacity: 1;
+  transform: scale(1);
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.7;
+    transform: scale(1.04);
+  }
+}
+
+.grain {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: var(--grain-opacity);
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
+}
+
+/* Type roles */
+
+.label {
+  font:
+    400 11px/14px 'JetBrains Mono',
+    ui-monospace,
+    monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.mono {
+  font:
+    400 13px/18px 'JetBrains Mono',
+    ui-monospace,
+    monospace;
+  color: var(--text-2);
+}
+.mono-sm {
+  font:
+    400 12px/16px 'JetBrains Mono',
+    ui-monospace,
+    monospace;
+  color: var(--text-2);
+}
+.title {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.title-lg {
+  font-size: 34px;
+  line-height: 40px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.section-title {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.body {
+  font-size: 16px;
+  line-height: 24px;
+}
+.body-sm {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+.row-title {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.row-sub {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-2);
+}
+.value-sm {
+  font-size: 14px;
+  line-height: 20px;
+}
+.credit {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-3);
+}
+.credit a {
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+}
+.quote-value {
+  font-size: 30px;
+  line-height: 34px;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The amount: Geist 300 at display size, decimals at half size and dimmer. --fit shrinks long amounts. */
+.amount {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: nowrap;
+  font-weight: 300;
+  font-size: min(clamp(64px, 19vw, 84px), var(--fit, 84px));
+  line-height: 0.92;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+}
+.amount-dec {
+  font-size: 0.5em;
+  color: var(--text-2);
+  letter-spacing: -0.03em;
+}
+.amount-unit {
+  font-size: 0.26em;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--text-2);
+  margin-left: 0.45em;
+}
+.amount-sym {
+  font-size: 0.62em;
+  letter-spacing: -0.02em;
+  margin-right: 0.04em;
+  align-self: flex-start;
+  margin-top: 0.12em;
+}
+.amount.hidden-value {
+  letter-spacing: 0.02em;
+  color: var(--text-2);
+}
+
+/* Motion */
+.enter {
+  animation: rise 0.8s var(--ease) both;
+}
+.enter-late {
+  animation: rise 0.8s var(--ease) 0.1s both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise));
+  }
+}
+.tick {
+  display: inline-block;
+  animation: tick 0.35s var(--ease);
+}
+@keyframes tick {
+  from {
+    opacity: 0.2;
+    transform: translateY(0.3em);
+  }
+}
+.spin {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes shimmer {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+@keyframes drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes pulse-ring {
+  from {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+[data-motion='reduce'] *,
+[data-motion='reduce'] *::before,
+[data-motion='reduce'] *::after {
+  animation: none !important;
+  transition: none !important;
+}

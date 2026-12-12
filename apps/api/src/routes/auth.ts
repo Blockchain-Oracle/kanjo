@@ -1,10 +1,11 @@
 /** Sign In With Solana and the session (PLAN §2.6). */
-import { SignInRequestSchema, SignInSubmitSchema } from '@kanjo/domain'
+import { AddressSchema, SignInRequestSchema, SignInSubmitSchema } from '@kanjo/domain'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
+import { z } from 'zod'
 
 import type { SessionInfo } from '../auth/siws'
-import { unauthorized } from '../lib/errors'
+import { notFound, unauthorized } from '../lib/errors'
 import { clientIp } from '../lib/limits'
 import { valid } from '../lib/validate'
 import type { Services } from '../services'
@@ -49,5 +50,11 @@ export function authRoutes(s: Services) {
     .delete('/session', signedIn, async (c) => {
       await s.auth.revoke(c.var.session.id)
       return c.json({ ok: true as const })
+    })
+    // Disconnect one wallet: it leaves the session; the last one out ends the session (session: null).
+    .delete('/wallets/:address', signedIn, valid('param', z.object({ address: AddressSchema })), async (c) => {
+      const { address } = c.req.valid('param')
+      if (!c.var.session.wallets.includes(address)) throw notFound('That wallet is not on this session', 'wallet-not-linked')
+      return c.json({ session: await s.auth.unlink(c.var.session, address) })
     })
 }

@@ -2,10 +2,10 @@
  * Every product number in one place (plan §5). Never inline these elsewhere.
  */
 
-const SECOND_MS = 1_000
-const MINUTE_MS = 60 * SECOND_MS
-const HOUR_MS = 60 * MINUTE_MS
-const DAY_MS = 24 * HOUR_MS
+export const SECOND_MS = 1_000
+export const MINUTE_MS = 60 * SECOND_MS
+export const HOUR_MS = 60 * MINUTE_MS
+export const DAY_MS = 24 * HOUR_MS
 
 // Requests and quotes
 export const RATE_LOCK_MS = 15 * MINUTE_MS
@@ -129,5 +129,20 @@ export const TX_MAX_ACCOUNTS = 64
 // Mints that aren't per-cluster
 export const SKR_MINT = 'SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3'
 
-// CoinGecko attribution (rendered beside every block of its data)
-export const COINGECKO_CREDIT_URL = 'https://www.coingecko.com/en/api?utm_source=longtail&utm_medium=referral'
+// Attribution, as CoinGecko's guide sets it (brand.coingecko.com/resources/attribution-guide, read 12 Dec):
+// "Price data by CoinGecko" links to www.coingecko.com, on-chain data to www.geckoterminal.com, each with the
+// optional referral UTM naming the project. Shown right under every block of their data.
+export const COINGECKO_CREDIT_URL = 'https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral'
+export const GECKOTERMINAL_CREDIT_URL = 'https://www.geckoterminal.com/?utm_source=kanjo&utm_medium=referral'
+
+/** Wrapped SOL's mint; the API reports native SOL under it. */
+export const SOL_MINT = 'So11111111111111111111111111111111111111112'
+
+/** Devnet test funds (S02 check 27): Solana's faucet for SOL, Circle's for Devnet USDC. */
+export const FAUCETS = {
+  sol: 'https://faucet.solana.com/',
+  usdc: 'https://faucet.circle.com/',
+} as const
+
+/** How often the test-funds screen re-reads the wallet while it is open. */
+export const TEST_FUNDS_POLL_MS = 5 * SECOND_MS

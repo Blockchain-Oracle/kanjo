@@ -124,6 +124,22 @@ export class Auth {
     await this.db.update(sessions).set({ revokedAt: new Date() }).where(eq(sessions.id, sessionId))
   }
 
+  /**
+   * Takes one wallet off the session (Disconnect on a device holding several). Removing the last
+   * wallet revokes the session, so a token never outlives every wallet that proved it.
+   */
+  async unlink(session: SessionInfo, wallet: string): Promise<SessionInfo | null> {
+    return this.db.transaction(async (tx) => {
+      await tx.delete(sessionWallets).where(and(eq(sessionWallets.sessionId, session.id), eq(sessionWallets.wallet, wallet)))
+      const left = session.wallets.filter((address) => address !== wallet)
+      if (left.length === 0) {
+        await tx.update(sessions).set({ revokedAt: new Date() }).where(eq(sessions.id, session.id))
+        return null
+      }
+      return { ...session, wallets: left }
+    })
+  }
+
   /** Drops expired nonces (they can't be used anyway; this keeps the table small). */
   async sweepNonces() {
     await this.db.delete(signInNonces).where(lt(signInNonces.expiresAt, new Date()))

@@ -26,6 +26,8 @@ jobs:
         run: npm run lint
       - name: Core tests (fiat to USDC rounding, Token-2022 multiplier)
         run: npm test
+      - name: Design tokens match DESIGN.md (web CSS, Uniwind theme, typed values)
+        run: npm run check -w @kanjo/tokens
       - name: Build the API (Node ESM, imports @kanjo/domain)
         run: npm run build -w @kanjo/api
       - name: Build the web app (Vite)

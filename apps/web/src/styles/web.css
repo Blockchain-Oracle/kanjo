@@ -1,0 +1,95 @@
+/* Web glue: what the React shell needs beyond the board's CSS (links styled as the board's buttons,
+   Base UI's sheet parts, the route announcer). Kept small; the look itself lives in the ported files. */
+
+a.row,
+a.option,
+a.action,
+a.nav-item,
+a.nav-scan,
+a.tab,
+a.tab-scan,
+a.text-button,
+a.button,
+a.chip,
+a.wallet-chip,
+a.holding {
+  text-decoration: none;
+  color: inherit;
+}
+a.button {
+  color: var(--ember-ink);
+}
+a.button.secondary,
+a.button.tonal {
+  color: var(--text);
+}
+
+/* Base UI dialog and drawer parts take the board's sheet classes; these cover the states it adds. */
+.sheet[data-ending-style],
+.scrim[data-ending-style] {
+  opacity: 0;
+  transition: opacity 0.18s var(--ease);
+}
+.sheet:focus-visible {
+  outline: none;
+}
+.sheet[data-swiping] {
+  transition: none;
+}
+.sheet.drawer {
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* A later stage's screen: its title and one line. */
+.later {
+  display: grid;
+  gap: 8px;
+  padding: 32px 0;
+}
+
+/* The copied state of a copy field. */
+.copy-field[data-copied] .icon {
+  color: var(--ember);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .scrim {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Each credit on its own line (the board joined them with <br>). */
+.credit-line {
+  display: block;
+}
+
+/* The drawer's viewport spans the screen for its swipe; only the sheet itself takes presses. */
+.sheet-viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 21;
+  pointer-events: none;
+}
+.sheet-viewport .sheet {
+  pointer-events: auto;
+}
+
+/* A wallet with hundreds of tokens (1,454 seen in S01) stays smooth: rows off screen skip layout. */
+.list > .row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
+}
