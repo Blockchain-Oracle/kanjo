@@ -70,7 +70,7 @@ export { useSend } from './send'
 export { useFunding } from './funding'
 export { useCashOut } from './cash-out'
 export { useCheckPicker, useTokenCheck, marketPanels, type ResearchSection, type ResearchPanel, type Instrument } from './market-panels'
-export { useTrade, newTrade, parseTrade, tradeDetails, type Side } from './trade'
+export { useTrade, useTradeAssets, newTrade, parseTrade, tradeDetails, type Side } from './trade'
 export { useBaskets, type SavedBasket, type Stock } from './baskets'
 export { useBasketOrder, basketActions, type OrderProps } from './basket-order'
 export {

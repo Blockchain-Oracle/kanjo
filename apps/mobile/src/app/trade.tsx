@@ -1,5 +1,6 @@
 import { CLUSTERS, AddressSchema, shortAddress, dateTime, usdcNetwork, ago, COINGECKO_CREDIT_URL } from '@kanjo/domain'
-import type { Side } from '@kanjo/api-client'
+import { useTradeAssets, type Side } from '@kanjo/api-client'
+import { queries } from '@/lib/api'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { SwapAssets } from '@/ui/swap-assets'
@@ -13,6 +14,24 @@ import { Button, CopyButton, TextButton, Logo, ClusterChip } from '@/ui/parts'
 import { T } from '@/ui/text'
 import { Icon } from '@/ui/marks'
 import { useView } from '@/lib/view'
+
+function PairHeading({ mint, counter, side }: { mint: string; counter?: string; side: Side }) {
+  const { from, to } = useTradeAssets(queries, mint, side, counter)
+  if (!from.identified || !to.identified) return <T role="title">{counter ? 'Swap' : 'Trade'} on Mainnet</T>
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+      <Logo symbol={from.symbol} src={from.image} size={32} />
+      <T role="title" style={{ flexShrink: 1 }}>
+        {from.symbol}
+      </T>
+      <T role="bodySm">→</T>
+      <Logo symbol={to.symbol} src={to.image} size={32} />
+      <T role="title" style={{ flexShrink: 1 }}>
+        {to.symbol}
+      </T>
+    </View>
+  )
+}
 
 export default function Trade() {
   const {
@@ -39,16 +58,15 @@ export default function Trade() {
     )
   if (cluster !== 'mainnet')
     return (
-      <Screen kind="pushed" title="Trade" back="/explore" actions={<ClusterChip cluster="devnet" short />}>
+      <Screen
+        kind="pushed"
+        title={counter ? 'Swap' : 'Trade'}
+        back="/explore"
+        actions={<ClusterChip cluster="devnet" short />}
+      >
         <View style={{ gap: 20 }}>
-          <T role="title">This market trades on Mainnet</T>
-          <T role="bodySm">
-            Devnet test funds can’t buy this asset. Mainnet uses real money. Switching networks leaves both balances
-            unchanged.
-          </T>
-          <T role="monoSm" selectable>
-            {mint}
-          </T>
+          <PairHeading mint={mint} counter={counter} side={side === 'sell' ? 'sell' : 'buy'} />
+          <T role="bodySm">This pair trades on Mainnet with real money. Switching networks won’t move your funds.</T>
           <Button onPress={() => setPrefs({ cluster: 'mainnet' })}>Switch to Mainnet</Button>
           <Button kind="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/explore'))}>
             Stay on Devnet

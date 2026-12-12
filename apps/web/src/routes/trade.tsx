@@ -3,7 +3,8 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import gecko from '@kanjo/tokens/coingecko.png'
 import { CLUSTERS, AddressSchema, shortAddress, dateTime, usdcNetwork, ago, COINGECKO_CREDIT_URL } from '@kanjo/domain'
-import type { Side } from '@kanjo/api-client'
+import { useTradeAssets, type Side } from '@kanjo/api-client'
+import { queries } from '@/lib/api'
 import { useTradeTicket, useTrader } from '@/lib/trade'
 import { useView } from '@/lib/view'
 import { setPrefs, usePrefs, LOCALE } from '@/lib/prefs'
@@ -24,6 +25,17 @@ export const Route = createFileRoute('/trade')({
   }),
   component: Trade,
 })
+function PairHeading({ mint, counter, side }: { mint: string; counter?: string; side: Side }) {
+  const { from, to } = useTradeAssets(queries, mint, side, counter)
+  if (!from.identified || !to.identified) return <h2 className="title">{counter ? 'Swap' : 'Trade'} on Mainnet</h2>
+  return (
+    <h2 className="title cluster">
+      <Logo symbol={from.symbol} src={from.image} size="sm" />
+      {from.symbol} → <Logo symbol={to.symbol} src={to.image} size="sm" />
+      {to.symbol}
+    </h2>
+  )
+}
 function Trade() {
   const { mint, counter, side, resume, alert } = Route.useSearch(),
     { cluster } = usePrefs()
@@ -45,14 +57,18 @@ function Trade() {
     )
   if (cluster !== 'mainnet')
     return (
-      <Screen kind="pushed" title="Trade" back="/explore" narrow actions={<ClusterChip cluster="devnet" short />}>
+      <Screen
+        kind="pushed"
+        title={counter ? 'Swap' : 'Trade'}
+        back="/explore"
+        narrow
+        actions={<ClusterChip cluster="devnet" short />}
+      >
         <div className="stack desk-narrow">
-          <h2 className="title">This market trades on Mainnet</h2>
+          <PairHeading mint={mint} counter={counter} side={side} />
           <p className="body-sm">
-            Devnet test funds can’t buy this asset. Mainnet uses real money. Switching networks leaves both balances
-            unchanged.
+            This pair trades on Mainnet with real money. Switching networks won’t move your funds.
           </p>
-          <p className="mono address-full">{mint}</p>
           <button className="button" onClick={() => setPrefs({ cluster: 'mainnet' })}>
             Switch to Mainnet
           </button>

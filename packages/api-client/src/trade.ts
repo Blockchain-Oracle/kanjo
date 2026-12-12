@@ -3,6 +3,7 @@ import {
   holdingMoney,
   CACHE_TTL_MS,
   MAINNET_COINS,
+  SOL_MINT,
   RATE_MAX_AGE_MS,
   type FiatCurrency,
   CLUSTERS,
@@ -120,6 +121,42 @@ export function tradeDetails(order: Order, locale: string) {
   }[order.status]
   return { closed, title, note, rows, details, receive, pay, signature: order.signature, at: r?.time ?? order.updatedAt }
 }
+// The network prompt can resolve the same public pair as the ticket without
+// opening a wallet, fetching balances, starting a quote or changing networks.
+export function useTradeAssets(queries: Queries, mint: string, side: Side, counter?: string) {
+  const token = useQuery({
+    ...queries.token(mint),
+    refetchInterval: CACHE_TTL_MS.markets,
+  })
+  const otherToken = useQuery({
+    ...queries.token(counter || ''),
+    refetchInterval: CACHE_TTL_MS.markets,
+  })
+  const rates = useQuery({
+    ...queries.rates(),
+    refetchInterval: CACHE_TTL_MS.prices,
+  })
+  function asset(key: string, market: typeof token) {
+    const coin = rates.data?.value.coins[MAINNET_COINS[key] ?? '']
+    const known = market.data?.value.symbol || coin?.symbol || (key === SOL_MINT ? 'SOL' : '')
+    return {
+      symbol: known || (market.isPending ? '…' : shortAddress(key)),
+      image: market.data?.value.image || coin?.image,
+      identified: !!known,
+    }
+  }
+  const primary = asset(mint, token)
+  const other = counter
+    ? asset(counter, otherToken)
+    : {
+        symbol: 'USDC',
+        image: rates.data?.value.coins['usd-coin']?.image,
+        identified: true,
+      }
+  const [from, to] = side === 'buy' ? [other, primary] : [primary, other]
+  return { token, otherToken, rates, primary, from, to }
+}
+
 export function useTrade(
   api: ApiClient,
   queries: Queries,
@@ -141,19 +178,14 @@ export function useTrade(
     [busy, working] = useState(false)
   const lock = useRef(false)
   const [local, setLocal] = useState<Order>()
-  const token = useQuery({ ...queries.token(mint), refetchInterval: CACHE_TTL_MS.markets })
-  const rates = useQuery({ ...queries.rates(), refetchInterval: CACHE_TTL_MS.prices })
-  const otherToken = useQuery({ ...queries.token(counter || ''), refetchInterval: CACHE_TTL_MS.markets })
-  const otherImage = counter ? otherToken.data?.value.image : rates.data?.value.coins['usd-coin']?.image
-  const tokenImage = token.data?.value.image
+  const { token, rates, otherToken, primary, from: input, to: output } = useTradeAssets(queries, mint, d.side, counter)
   const otherMint = counter ?? CLUSTERS.mainnet.usdcMint
   const payMint = d.side === 'buy' ? otherMint : mint
   const receiveMint = d.side === 'buy' ? mint : otherMint
   const { available, portion, reserve } = useAssetBalance(queries, 'mainnet', balanceOwner, payMint, receiveMint)
-  const symbol = token.data?.value.symbol || shortAddress(mint)
-  const other = counter ? otherToken.data?.value.symbol || shortAddress(counter) : 'USDC'
-  const pay = d.side === 'buy' ? other : symbol,
-    receive = d.side === 'buy' ? symbol : other
+  const symbol = primary.symbol
+  const pay = input.symbol,
+    receive = output.symbol
   const spendingCash = !counter && (d.side === 'buy') !== !!d.target
   const amount = d.amount
   const valid = /^\d+(?:\.\d+)?$/.test(amount) && /[1-9]/.test(amount) && (!spendingCash || (amount.split('.')[1]?.length ?? 0) <= 6)
@@ -430,8 +462,8 @@ export function useTrade(
     open,
     history: historyItems,
     available,
-    payImage: d.side === 'buy' ? otherImage : tokenImage,
-    receiveImage: d.side === 'buy' ? tokenImage : otherImage,
+    payImage: input.image,
+    receiveImage: output.image,
     estimateRows,
     historyFailed: history.isError,
     orderMissing: activeId && !order,
