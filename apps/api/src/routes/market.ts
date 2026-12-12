@@ -1,3 +1,4 @@
+import { contextFor, holderTrend, marketFlow, tokenHistory, treasury, issuerMarkets } from '../market/research'
 /** Market data and quotes: CoinGecko through our cache, Jupiter through its queue. */
 import { AddressSchema, BASKET_MAX_LEGS, CoinIdSchema } from '@kanjo/domain'
 import { Hono, type Context } from 'hono'
@@ -68,6 +69,33 @@ export function marketRoutes(s: Services) {
     )
     .get('/rwa/:id', valid('param', z.object({ id: CoinIdSchema })), async (c) =>
       c.json(await s.market.rwa(c.req.valid('param').id, gate(c))),
+    )
+    .get('/rwa/:id/issuers', valid('param', z.object({ id: CoinIdSchema })), async (c) =>
+      c.json(await issuerMarkets(s, c.req.valid('param').id, gate(c))),
+    )
+    .get('/rwa/:id/treasury', valid('param', z.object({ id: CoinIdSchema })), async (c) =>
+      c.json({ treasury: await treasury(s, c.req.valid('param').id, gate(c)) }),
+    )
+    .get(
+      '/coins/:id/context',
+      valid('param', z.object({ id: CoinIdSchema })),
+      valid('query', z.object({ before: z.string().datetime().optional() })),
+      async (c) => {
+        const before = c.req.valid('query').before
+        return c.json(await contextFor(s, c.req.valid('param').id, gate(c), before ? Date.parse(before) : Date.now()))
+      },
+    )
+    .get(
+      '/tokens/:mint/chart',
+      valid('param', z.object({ mint: AddressSchema })),
+      valid('query', z.object({ days: z.enum(['1', '7', '30', '365']) })),
+      async (c) => c.json(await tokenHistory(s, c.req.valid('param').mint, c.req.valid('query').days, gate(c))),
+    )
+    .get('/tokens/:mint/trend', valid('param', z.object({ mint: AddressSchema })), async (c) =>
+      c.json(await holderTrend(s, c.req.valid('param').mint, gate(c))),
+    )
+    .get('/tokens/:mint/flow', valid('param', z.object({ mint: AddressSchema })), async (c) =>
+      c.json(await marketFlow(s, c.req.valid('param').mint, gate(c))),
     )
     .get('/stocks', async (c) => c.json(await s.market.stocks()))
     .get('/tokens/:mint', valid('param', z.object({ mint: AddressSchema })), async (c) =>

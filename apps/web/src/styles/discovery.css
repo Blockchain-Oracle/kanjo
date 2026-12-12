@@ -268,3 +268,109 @@
     display: none;
   }
 }
+.research,
+.research section,
+.research .row-main {
+  min-width: 0;
+}
+.research-picks {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.research-picks button {
+  flex: 1;
+  min-height: 48px;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 4px;
+  border-bottom: 2px solid var(--line);
+  cursor: pointer;
+}
+.research-picks button[aria-pressed='true'] {
+  border-color: var(--ember);
+  color: var(--text);
+}
+.research-row {
+  border-top: 1px solid var(--line);
+}
+.research-row a,
+.research-row summary {
+  display: flex;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.research-row summary::-webkit-details-marker {
+  display: none;
+}
+.research-row summary:after {
+  content: '+';
+  margin-left: 10px;
+  color: var(--text-2);
+}
+.research-row details[open] summary:after {
+  content: '−';
+}
+.research-info {
+  min-height: 52px;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+.research-info .row-main {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+}
+.research-info > .tnum {
+  max-width: 46%;
+  text-align: right;
+}
+.research .row-title,
+.research .row-sub,
+.research .address-full,
+.asset-page .title,
+.asset-page .quote-price {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.research-row a:hover,
+.research-row summary:hover {
+  background-color: var(--state-layer);
+}
+.share-line {
+  display: block;
+  overflow: hidden;
+  border-radius: 6px;
+  height: 6px;
+  margin-bottom: 12px;
+  background: var(--inset);
+}
+.share-line.split {
+  background: var(--text-2);
+}
+.share-line > span {
+  display: block;
+  height: 100%;
+  background: var(--ember);
+}
+.amount-mode {
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  min-height: 48px;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

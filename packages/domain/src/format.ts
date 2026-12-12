@@ -87,7 +87,15 @@ export function price(value: number | null | undefined, currency: FiatCurrency, 
 }
 
 export function compactMoney(value: number | null | undefined, currency: FiatCurrency, locale: string): string {
-  return finite(value) ? formatCurrency(currencyFormat(locale, currency, { notation: 'compact', maximumFractionDigits: 2 }), value, currency) : UNAVAILABLE
+  if (!finite(value)) return UNAVAILABLE
+  const format = currencyFormat(locale, currency, { notation: 'compact', maximumFractionDigits: 2 })
+  // Hermes can report compact notation while formatting a full-length currency value.
+  if (Math.abs(value) >= 1000 && format.format(1e6) === currencyFormat(locale, currency).format(1e6)) {
+    for (const [scale, suffix] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']] as const) {
+      if (Math.abs(value) >= scale) return money(value / scale, currency, locale) + suffix
+    }
+  }
+  return formatCurrency(format, value, currency)
 }
 
 /** Signed money for profit and loss: the sign is text ("−", "+"); colour only repeats it. */

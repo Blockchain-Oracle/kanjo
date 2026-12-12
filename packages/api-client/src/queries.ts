@@ -31,6 +31,61 @@ export const QUERY_ROOTS = ['rates', 'fx', 'markets', 'watch', 'holdings', 'pnl'
 export function createQueries(api: ApiClient) {
   const v1 = api.v1
   return {
+    issuerMarkets: (id: string) => ({
+      queryKey: ['issuer-markets', id] as const,
+      queryFn: () => parseResponse(v1.rwa[':id'].issuers.$get({ param: { id } })),
+      enabled: !!id,
+      retry: false,
+      staleTime: CACHE_TTL_MS.markets,
+      refetchInterval: recheckWhileStale,
+    }),
+    treasury: (id: string) => ({
+      queryKey: ['treasury', id] as const,
+      queryFn: () => parseResponse(v1.rwa[':id'].treasury.$get({ param: { id } })),
+      enabled: !!id,
+      retry: false,
+      staleTime: 3600000,
+    }),
+    context: (id: string, before?: string) => ({
+      queryKey: ['market-context', id, before] as const,
+      queryFn: () => parseResponse(v1.coins[':id'].context.$get({ param: { id }, query: { before } })),
+      enabled: !!id,
+      retry: false,
+      staleTime: 900000,
+      refetchInterval: recheckWhileStale,
+    }),
+    mintChart: (mint: string, days: Period) => ({
+      queryKey: ['mint-chart', mint, days] as const,
+      queryFn: () => parseResponse(v1.tokens[':mint'].chart.$get({ param: { mint }, query: { days } })),
+      enabled: !!mint,
+      retry: false,
+      staleTime: CACHE_TTL_MS.chart1d,
+      refetchInterval: recheckWhileStale,
+    }),
+    holders: (mint: string) => ({
+      queryKey: ['holders', mint] as const,
+      queryFn: () => parseResponse(v1.tokens[':mint'].holders.$get({ param: { mint } })),
+      enabled: !!mint,
+      retry: false,
+      staleTime: CACHE_TTL_MS.holders,
+      refetchInterval: recheckWhileStale,
+    }),
+    trend: (mint: string) => ({
+      queryKey: ['holder-trend', mint] as const,
+      queryFn: () => parseResponse(v1.tokens[':mint'].trend.$get({ param: { mint } })),
+      enabled: !!mint,
+      retry: false,
+      staleTime: 3600000,
+      refetchInterval: recheckWhileStale,
+    }),
+    flow: (mint: string) => ({
+      queryKey: ['trades', mint] as const,
+      queryFn: () => parseResponse(v1.tokens[':mint'].flow.$get({ param: { mint } })),
+      enabled: !!mint,
+      retry: false,
+      staleTime: 90000,
+      refetchInterval: recheckWhileStale,
+    }),
     stocks: () => ({
       queryKey: ['stocks'] as const,
       queryFn: () => parseResponse(v1.stocks.$get()),

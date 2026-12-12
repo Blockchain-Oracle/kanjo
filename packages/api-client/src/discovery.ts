@@ -1,3 +1,4 @@
+import { useMarketPrice } from './market-live'
 import { CoinIdSchema, discoverAssets, isBase58Address, precisePrice, type Category, type FiatCurrency, type Period } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -72,8 +73,11 @@ interface View {
   currency: FiatCurrency
   locale: string
 }
-export function useInstrument(queries: Queries, ref: string, view: View) {
+export function useInstrument(queries: Queries, ref: string, view: View, origin = '') {
   const [period, setPeriod] = useState<Period>('1')
+  const [tab, setTab] = useState({ ref, name: '' })
+  const choice = tab.ref === ref ? tab.name : ''
+  const select = (name: string) => setTab({ ref, name })
   const stockId = ref.startsWith('rwa-') ? ref.slice(4) : ''
   const byMint = isBase58Address(ref)
   const coinId = !stockId && !byMint && CoinIdSchema.safeParse(ref).success ? ref : ''
@@ -84,7 +88,16 @@ export function useInstrument(queries: Queries, ref: string, view: View) {
   const coin = useQuery(queries.coin(coinId))
   const mint = byMint ? ref : (coin.data?.value.mint ?? '')
   const token = useQuery(queries.token(mint))
-  const history = useQuery(queries.chart(coinId || token.data?.value.coingeckoId || '', period))
+  const id = coinId || token.data?.value.coingeckoId || ''
+  const global = useQuery(queries.chart(id, period))
+  const onchain = useQuery(
+    queries.mintChart(
+      (!id && token.data?.value.found) || global.isError || (global.isSuccess && global.data.value.points.length < 2) ? mint : '',
+      period,
+    ),
+  )
+  const history = onchain.isEnabled ? onchain : global
+  const feed = useMarketPrice(origin, id)
   const main = stockId ? stock : byMint ? token : coin
   const security = stock.data?.value
   const listing = coin.data?.value
@@ -92,15 +105,27 @@ export function useInstrument(queries: Queries, ref: string, view: View) {
   const name = security?.name ?? listing?.name ?? facts?.name
   const symbol = security?.symbol ?? listing?.symbol ?? facts?.symbol ?? ''
   const image = security?.image ?? listing?.image ?? facts?.image
-  const price = security?.market.price ?? listing?.price ?? facts?.price
+  const time = main.data?.sourceAt ?? main.data?.fetchedAt
+  const live = feed.tick && (!time || Date.parse(feed.tick.at) >= Date.parse(time)) ? feed.tick : null
+  const price = live?.usd ?? security?.market.price ?? listing?.price ?? facts?.price
+  const measure = token.data?.value.found ? mint : ''
+  const flow = useQuery(queries.flow(choice === 'Trades' ? measure : ''))
+  const holders = useQuery(queries.holders(choice === 'Holders' ? measure : ''))
+  const trend = useQuery(queries.trend(choice === 'Holders' ? measure : ''))
+  const issuers = useQuery(queries.issuerMarkets(security?.id ?? ''))
+  const treasury = useQuery(queries.treasury(choice === 'Treasury' && security?.assetType === 'stock' ? security.id : ''))
+  const newsId = security?.solana[0]?.id ?? id
+  const news = useQuery(queries.context(choice === 'News' ? newsId : ''))
   const format = (usd?: number | null) => precisePrice(usd, view.fxRate, view.currency, view.locale)
   const points = history.data?.value.points ?? []
-  const stale = !!(main.data?.stale || history.data?.stale || token.data?.stale)
+  const stale = !!(!live && (main.data?.stale || token.data?.stale))
   const retry = () => {
     if (stockId || byMint || coinId) void main.refetch()
   }
   return {
     name,
+    choice,
+    select,
     symbol,
     image,
     price,
@@ -118,9 +143,24 @@ export function useInstrument(queries: Queries, ref: string, view: View) {
     historyError: history.isError,
     retry,
     unavailable: main.isError || !name || (facts?.found === false && byMint),
-    at: main.data?.sourceAt ?? main.data?.fetchedAt,
+    at: live?.at ?? time,
+    id,
+    live: !!live && feed.live,
+    latest: !!live,
+    mintChart: onchain.isEnabled,
+    issuers,
+    treasury,
+    flow,
+    holders,
+    trend,
+    news,
+    newsId,
+    refreshChart: () => void history.refetch(),
     tokenFailed: token.isError,
+    listingStale: coin.data?.stale ?? false,
+    tokenStale: token.data?.stale ?? false,
     tokenAt: token.data?.sourceAt ?? token.data?.fetchedAt,
     chartAt: history.data?.sourceAt ?? history.data?.fetchedAt,
+    chartStale: history.data?.stale ?? false,
   }
 }

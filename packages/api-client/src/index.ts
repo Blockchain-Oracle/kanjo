@@ -69,3 +69,4 @@ export {
 export { useSend } from './send'
 export { useFunding } from './funding'
 export { useCashOut } from './cash-out'
+export { marketPanels, type ResearchSection, type ResearchPanel, type Instrument } from './market-panels'

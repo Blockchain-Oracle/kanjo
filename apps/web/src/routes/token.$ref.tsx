@@ -1,23 +1,12 @@
-import { useInstrument } from '@kanjo/api-client'
-import {
-  chartShape,
-  nearestPoint,
-  periodChange,
-  PERIOD_LABELS,
-  PERIODS,
-  dateTime,
-  shortAddress,
-  count,
-  percent,
-  compactMoney,
-} from '@kanjo/domain'
+import { useInstrument, marketPanels, type ResearchSection } from '@kanjo/api-client'
+import { chartShape, nearestPoint, periodChange, PERIOD_LABELS, PERIODS, dateTime, shortAddress, CLUSTERS } from '@kanjo/domain'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { z } from 'zod'
-import { queries } from '@/lib/api'
+import { API_URL, queries } from '@/lib/api'
 import { useView } from '@/lib/view'
 import { Logo, Icon } from '@/ui/marks'
-import { CopyButton, PriceCredit, SkeletonRows, StatusBlock } from '@/ui/parts'
+import { CopyButton, TerminalCredit, PriceCredit, SkeletonRows, StatusBlock } from '@/ui/parts'
 import { Screen } from '@/ui/screen'
 
 export const Route = createFileRoute('/token/$ref')({
@@ -35,14 +24,25 @@ function Detail() {
   const { ref } = Route.useParams()
   const { pool } = Route.useSearch()
   const view = useView()
-  const a = useInstrument(queries, ref, view)
+  const a = useInstrument(queries, ref, view, API_URL)
   const [cursor, setCursor] = useState<number | null>(null)
   const { coords, path, lo, hi, narrow } = chartShape(a.points, 500, 195)
   const point = cursor == null ? null : coords[cursor]
   const time = point?.time ?? a.at
-  const compact = (v: number | null | undefined) =>
-    compactMoney(v == null || view.fxRate == null ? null : v * view.fxRate, view.currency, view.locale)
-  const facts = a.facts
+  const [full, setFull] = useState(false)
+  const sections = marketPanels(a, view, pool, full)
+  const value = point?.price ?? a.price
+  const peg =
+    (a.id === 'usd-coin' || a.mint === CLUSTERS.mainnet.usdcMint) && value != null
+      ? '1 USDC = ' + value.toLocaleString(view.locale, { minimumFractionDigits: 5, maximumFractionDigits: 6 }) + ' USD'
+      : null
+  const chartLabel = [
+    a.mintChart ? 'Solana candle closes' : 'Market history',
+    a.chartStale ? 'Last update' : null,
+    a.chartAt ? dateTime(a.chartAt, view.locale) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const display = a.format(point?.price ?? a.price)
   return (
     <Screen kind="pushed" title={a.symbol || 'Market'} back="/explore">
@@ -73,6 +73,7 @@ function Detail() {
             </div>
             <div>
               <p className="quote-price tnum">{display}</p>
+              {peg ? <p className="row-title tnum">{peg}</p> : null}
               <p className="body-sm">
                 {a.points.length
                   ? periodChange(a.points[0]?.[1], point?.price ?? a.points.at(-1)?.[1], view.locale) +
@@ -80,6 +81,7 @@ function Detail() {
                     PERIOD_LABELS[a.period] +
                     ' · '
                   : ''}
+                {!point && a.live ? 'Live · ' : ''}
                 {time ? dateTime(time, view.locale) : ''}
               </p>
             </div>
@@ -148,14 +150,22 @@ function Detail() {
                     <p className="credit">
                       Low {a.format(lo)} · High {a.format(hi)}
                     </p>
+                    <p className="credit">{chartLabel}</p>
                     <p className="credit">
                       {narrow ? 'Magnified scale · the move is below 1%.' : 'Drag or use the arrow keys to inspect prices'}
                     </p>
                   </div>
                 ) : (
-                  <p className="body-sm">Price history unavailable for this market.</p>
+                  <div>
+                    <p className="body-sm">Price history unavailable for this market.</p>
+                    {a.historyError ? (
+                      <button className="button secondary" onClick={a.refreshChart}>
+                        Retry history
+                      </button>
+                    ) : null}
+                  </div>
                 )}
-                {a.listing ? (
+                {a.listing || a.mint ? (
                   <div className="market-tabs" role="group" aria-label="Chart range">
                     {PERIODS.map((id) => (
                       <button
@@ -175,67 +185,17 @@ function Detail() {
               </>
             )}
             <PriceCredit at={a.at} stale={a.stale} locale={view.locale} />
+            {a.mintChart && a.points.length ? <TerminalCredit at={a.chartAt} locale={view.locale} /> : null}
           </section>
-          <div className="stack desk-right">
-            {a.security ? (
-              <section className="stack-sm">
-                <h2 className="title">Solana issuers</h2>
-                {a.security.solana.length ? (
-                  a.security.solana.map((token) => (
-                    <Link key={token.mint} className="row issuer" to="/token/$ref" params={{ ref: token.mint }}>
-                      <span className="row-main">
-                        <span className="row-title">{token.issuer ?? token.name ?? 'Issuer unavailable'}</span>
-                        <span className="row-sub">
-                          {token.symbol} · {shortAddress(token.mint)}
-                        </span>
-                      </span>
-                      <Icon name="caret-right" />
-                    </Link>
-                  ))
-                ) : (
-                  <p className="body-sm">No Solana issuer is listed for this asset.</p>
-                )}
-                <PriceCredit at={a.at} stale={a.stale} locale={view.locale} />
-              </section>
-            ) : null}
-            {facts?.found ? (
-              <section className="stack-sm">
-                <h2 className="title">Solana markets</h2>
-                {pool ? <p className="mono address-full">Selected pool · {pool}</p> : null}
-                <Figures
-                  items={[
-                    ['Pool liquidity', compact(facts.liquidity)],
-                    ['Volume · 24h', compact(facts.volume24h)],
-                    ['Holders', count(facts.holders, view.locale)],
-                    ['Top 10 share', percent(facts.top10, view.locale)],
-                  ]}
-                />
-                {facts.pools?.map((item) => (
-                  <div key={item.address ?? item.name}>
-                    <p className="row-title">{item.name}</p>
-                    <p className="body-sm">
-                      {item.dex?.name} · {compact(item.liquidity)} liquidity · {shortAddress(item.address)}
-                    </p>
-                  </div>
-                ))}
-                <PriceCredit at={a.tokenAt} stale={a.stale} locale={view.locale} />
-              </section>
-            ) : a.tokenFailed ? (
-              <p className="body-sm">Solana market data unavailable.</p>
-            ) : null}
-            {a.listing ? (
-              <section className="stack-sm">
-                <h2 className="title">Global market</h2>
-                <Figures
-                  items={[
-                    ['Market cap', compact(a.listing.marketCap)],
-                    ['Volume · 24h', compact(a.listing.volume)],
-                  ]}
-                />
-                <PriceCredit at={a.at} stale={a.stale} locale={view.locale} />
-              </section>
-            ) : null}
-          </div>
+          <Research
+            key={ref}
+            sections={sections}
+            locale={view.locale}
+            choice={a.choice}
+            select={a.select}
+            full={full}
+            toggleValues={() => setFull((v) => !v)}
+          />
         </div>
       )}
     </Screen>
@@ -252,5 +212,119 @@ function Figures({ items }: { items: [string, string][] }) {
         </div>
       ))}
     </dl>
+  )
+}
+function Research({
+  sections,
+  locale,
+  choice,
+  select,
+  full,
+  toggleValues,
+}: {
+  sections: ResearchSection[]
+  locale: string
+  choice: string
+  select: (name: string) => void
+  full: boolean
+  toggleValues: () => void
+}) {
+  const selected = sections.find((t) => t.name === choice) ?? sections[0]
+  if (!selected) return null
+  const meter = (n: number, split = false) => (
+    <span className={'share-line' + (split ? ' split' : '')}>
+      <span style={{ width: Math.max(0, Math.min(n, 100)) + '%' }} />
+    </span>
+  )
+  return (
+    <div className="stack desk-right research">
+      {sections.length > 1 ? (
+        <div className="research-picks" role="group" aria-label="Market details">
+          {sections.map((t) => (
+            <button type="button" key={t.name} aria-pressed={t === selected} onClick={() => select(t.name)}>
+              {t.name}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {selected.panels.map((item, i) => (
+        <section className="stack-sm" key={item.title + i}>
+          <div className="spread">
+            <h2 className="title">{item.title}</h2>
+            {i === 0 && item.figures && selected.name !== 'Holders' ? (
+              <button className="amount-mode" onClick={toggleValues}>
+                {full ? 'Compact' : 'Full figures'}
+              </button>
+            ) : null}
+          </div>
+          {item.figures ? <Figures items={item.figures} /> : null}
+          {item.split ? meter((100 * item.split.buys) / (item.split.buys + item.split.sells), true) : null}
+          {item.points && item.points.length > 1 ? (
+            <svg viewBox="0 0 320 76" className="market-curve" aria-hidden="true">
+              <path
+                d={chartShape(item.points, 320, 76).path}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+          ) : null}
+          {item.note ? <p className="body-sm">{item.note}</p> : null}
+          {item.rows?.length ? (
+            <div>
+              {item.rows.map((r, j) => {
+                const details = (
+                  <span className="research-info">
+                    {r.logo ? <Logo src={r.logo} symbol={r.label} size="sm" /> : null}
+                    <span className="row-main">
+                      <span className="row-title">{r.label}</span>
+                      {r.sub ? <span className="row-sub">{r.sub}</span> : null}
+                    </span>
+                    {r.value ? <span className="row-title tnum">{r.value}</span> : null}
+                    {r.mint ? <Icon name="caret-right" /> : r.href ? <span aria-hidden="true">↗</span> : null}
+                  </span>
+                )
+                return (
+                  <div key={j} className="research-row">
+                    {r.mint ? (
+                      <Link to="/token/$ref" params={{ ref: r.mint }}>
+                        {details}
+                      </Link>
+                    ) : r.href ? (
+                      <a href={r.href} target="_blank" rel="noopener noreferrer">
+                        {details}
+                      </a>
+                    ) : r.address ? (
+                      <details>
+                        <summary>{details}</summary>
+                        <div className="cluster">
+                          <span className="mono address-full">{r.address}</span>
+                          <CopyButton text={r.address} label="Copy address" />
+                        </div>
+                      </details>
+                    ) : (
+                      details
+                    )}
+                    {r.share != null ? meter(r.share) : null}
+                  </div>
+                )
+              })}
+            </div>
+          ) : null}
+          {item.retry ? (
+            <button className="button secondary" onClick={item.retry}>
+              Retry
+            </button>
+          ) : null}
+          {item.credit ? (
+            <div className="market-context">
+              <PriceCredit at={item.credit.at} locale={locale} stale={item.credit.stale} />
+              {item.credit.chain ? <TerminalCredit at={item.credit.at} locale={locale} /> : null}
+            </div>
+          ) : null}
+        </section>
+      ))}
+    </div>
   )
 }

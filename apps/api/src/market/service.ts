@@ -111,6 +111,8 @@ export interface Pool {
   name: string
   createdAt: string | null
   liquidity: number | null
+  buyers24h?: number | null
+  sellers24h?: number | null
   buys24h: number | null
   sells24h: number | null
   change24h: number | null
@@ -132,6 +134,7 @@ export interface TokenCheck {
   holders?: number | null
   top10?: number | null
   holdersUpdatedAt?: string | null
+  authoritiesChecked?: boolean
   mintAuthority?: string | null
   freezeAuthority?: string | null
   honeypot?: string | boolean | null
@@ -586,7 +589,7 @@ export class Market {
       },
     })
     if (!info.value) return { ...info, value: { mint, found: false } }
-    const detail = await this.read<TokenDetailRaw>(cacheKey('cg', 'token', mint), {
+    const detail = await this.read<TokenDetailRaw>(cacheKey('cg', 'token-v2', mint), {
       ttlMs: CACHE_TTL_MS.token,
       gate,
       source: 'coingecko-onchain',
@@ -596,7 +599,7 @@ export class Market {
     const multiplier = uiMultiplier(config)
     const i = info.value
     const pools = detail.value.pools
-    const sum = (field: 'buys24h' | 'sells24h') => pools.reduce((total, pool) => total + (pool[field] ?? 0), 0)
+    const sum = (field: 'buys24h' | 'sells24h') => pools.length && pools.every((pool) => pool[field] != null) ? pools.reduce((total, pool) => total + pool[field]!, 0) : null
     return combine<TokenCheck>(
       {
         mint,
@@ -610,8 +613,9 @@ export class Market {
         holders: num(i.holders?.count),
         top10: num(i.holders?.distribution_percentage?.top_10),
         holdersUpdatedAt: i.holders?.last_updated ?? null,
-        mintAuthority: (i.mint_authority as string | null) ?? null,
-        freezeAuthority: (i.freeze_authority as string | null) ?? null,
+        authoritiesChecked: config?.isMint === true,
+        mintAuthority: config?.mintAuthority ?? null,
+        freezeAuthority: config?.freezeAuthority ?? null,
         honeypot: (i.is_honeypot as string | boolean | null) ?? null,
         developerHolding: num(i.developer_holding_percentage),
         price: pricePerShownToken(detail.value.priceRaw, multiplier),
@@ -644,6 +648,8 @@ export class Market {
       name: pool.name,
       createdAt: pool.pool_created_at ?? null,
       liquidity: num(pool.reserve_in_usd),
+      buyers24h: pool.transactions?.h24?.buyers ?? null,
+      sellers24h: pool.transactions?.h24?.sellers ?? null,
       buys24h: pool.transactions?.h24?.buys ?? null,
       sells24h: pool.transactions?.h24?.sells ?? null,
       change24h: num(pool.price_change_percentage?.h24),
@@ -1242,7 +1248,7 @@ interface RawTokenDetail {
       name: string
       pool_created_at?: string
       reserve_in_usd?: string
-      transactions?: { h24?: { buys?: number; sells?: number } }
+      transactions?: { h24?: { buys?: number; sells?: number; buyers?: number; sellers?: number } }
       price_change_percentage?: { h24?: string }
       volume_usd?: { h24?: string }
     }
