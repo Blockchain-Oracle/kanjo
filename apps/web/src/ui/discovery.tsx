@@ -42,20 +42,38 @@ export function Discover({ children, category }: { children?: React.ReactNode; c
             </div>
           )}
           {!d.query && d.category === 'Stocks' ? (
-            <>
-              {' '}
-              <Link className="button secondary" to="/basket">
-                Stock baskets
+            <aside className="stock-tools">
+              <Link to="/basket">
+                <span className="stock-pile">
+                  {d.assets.length ? (
+                    d.assets.slice(0, 3).map((asset) => <Logo key={asset.id} src={asset.image} symbol={asset.symbol} />)
+                  ) : (
+                    <Icon name="basket" />
+                  )}
+                </span>
+                <span>
+                  <strong>Build a basket</strong>
+                  <small>Choose stocks and weights</small>
+                </span>
+                <Icon name="caret-right" />
               </Link>
-              <Link className="button secondary" to="/loan">
-                Stock loans
+              <Link to="/loan">
+                <span className="stock-pile">
+                  <Icon name="wallet" />
+                </span>
+                <span>
+                  <strong>Borrow USDC</strong>
+                  <small>Use stock tokens as collateral</small>
+                </span>
+                <Icon name="caret-right" />
               </Link>
-            </>
+            </aside>
           ) : null}
           <div className="market-context">
+            {!d.query ? <h2 className="title">{d.category === 'Crypto' ? 'Crypto' : 'Tokenized ' + d.category.toLowerCase()}</h2> : null}
             <p className="body-sm">
               {d.query
-                ? 'Coins, issuers and Solana pools'
+                ? 'Tokens, stocks, funds and pools'
                 : d.category === 'Crypto'
                   ? 'Crypto prices · 24h change'
                   : 'Token averages · 24h change'}

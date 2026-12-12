@@ -8,7 +8,19 @@ export async function publish(data: Snapshot) {
   const now = new Date()
   const { theme, market, asset, quote, change, marketStamp, priceLink, marketAt, marketStale } = data
   // The price widget must never carry the wallet or portfolio in its app-group timeline.
-  const publicOnly = { theme, market, asset, quote, change, marketStamp, priceLink, marketAt, marketStale }
+  const publicOnly = {
+    logo: data.logo,
+    trend: data.trend,
+    theme,
+    market,
+    asset,
+    quote,
+    change,
+    marketStamp,
+    priceLink,
+    marketAt,
+    marketStale,
+  }
   Balance.updateTimeline([
     { date: now, props: data },
     ...(!data.stale && data.at + 900000 > Date.now() ? [{ date: new Date(data.at + 900000), props: { ...data, stale: true } }] : []),

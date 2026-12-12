@@ -34,9 +34,7 @@ import { Screen } from '@/ui/screen'
 import { Sheet } from '@/ui/sheet'
 import { PnlStrip, Watchlist } from '@/ui/wallet-blocks'
 
-export const Route = createFileRoute('/')({
-  component: Home,
-})
+export const Route = createFileRoute('/')({ component: Home })
 
 /** Home lists the largest holdings; Portfolio lists them all. */
 const HOME_ROWS = 10
@@ -118,7 +116,7 @@ function GuestHome({ view, onMore }: { view: View; onMore: () => void }) {
           <Row
             glyph="chart-line-up"
             title="Tokenized stocks"
-            sub="Compare issuers and markets"
+            sub="Buy and sell with USDC"
             link={{ to: '/explore', search: { category: 'Stocks' } }}
           />
           <Row glyph="basket" title="Funds" sub="Explore tokenized funds" link={{ to: '/explore', search: { category: 'Funds' } }} />

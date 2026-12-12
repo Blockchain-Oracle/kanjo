@@ -299,13 +299,13 @@ export class Chain {
     return String(pda)
   }
 
-  async rentForTokenAccount(cluster: ClusterId): Promise<string> {
-    const answer = await this.cache.get(cacheKey('rent', cluster, String(TOKEN_ACCOUNT_BYTES)), {
+  async rentForTokenAccount(cluster: ClusterId, bytes = TOKEN_ACCOUNT_BYTES): Promise<string> {
+    const answer = await this.cache.get(cacheKey('rent', cluster, String(bytes)), {
       ttlMs: 60 * 60_000,
       source: SOURCE,
       persist: false,
       stretch: false,
-      load: async () => ({ value: String(await this.rpcs[cluster].getMinimumBalanceForRentExemption(TOKEN_ACCOUNT_BYTES).send()) }),
+      load: async () => ({ value: String(await this.rpcs[cluster].getMinimumBalanceForRentExemption(bytes).send()) }),
     })
     return answer.value
   }

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Brand } from '@/components/wordmark';
-import { appUrl, priceCredit } from '@/lib/shared';
+import { GetKanjo } from '@/components/get-kanjo';
+import { priceCredit } from '@/lib/shared';
 import './site.css';
 export default function Layout({ children }: LayoutProps<'/'>) {
   return (
@@ -15,11 +16,9 @@ export default function Layout({ children }: LayoutProps<'/'>) {
         <nav aria-label="Main">
           <Link href="/#features">Features</Link>
           <Link href="/demo">Demo</Link>
-          <Link href="/docs">Guide</Link>
+          <Link href="/docs">Docs</Link>
         </nav>
-        <a className="kj-open" href={appUrl}>
-          Open app <span aria-hidden="true">↗</span>
-        </a>
+        <GetKanjo />
       </header>
       <main id="content">{children}</main>
       <footer className="kj-wrap kj-footer">

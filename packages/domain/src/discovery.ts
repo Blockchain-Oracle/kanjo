@@ -5,12 +5,7 @@ export const CATEGORIES = ['Crypto', 'Stocks', 'Funds'] as const
 export type Category = (typeof CATEGORIES)[number]
 export const PERIODS = ['1', '7', '30', '365'] as const
 export type Period = (typeof PERIODS)[number]
-export const PERIOD_LABELS: Record<Period, string> = {
-  '1': '1D',
-  '7': '7D',
-  '30': '1M',
-  '365': '1Y',
-}
+export const PERIOD_LABELS: Record<Period, string> = { '1': '1D', '7': '7D', '30': '1M', '365': '1Y' }
 export interface SearchHit {
   ref: string
   name: string
@@ -34,12 +29,7 @@ export type DiscoveryStock = {
   symbol: string | null
   image: string | null
   assetType: string | null
-  solana: {
-    mint: string
-    issuer: string | null
-    symbol: string | null
-    name: string | null
-  }[]
+  solana: { mint: string; issuer: string | null; symbol: string | null; name: string | null }[]
   market: { price: number | null; change24h: number | null }
 }
 export function matchesAsset(query: string, values: (string | null | undefined)[]) {
@@ -86,10 +76,7 @@ export function precisePrice(value: number | null | undefined, fx: number | null
     locale,
     Math.abs(converted) < 0.01 && converted !== 0
       ? { maximumSignificantDigits: 6 }
-      : {
-          maximumFractionDigits: Math.abs(converted) < 10 ? 6 : 4,
-          minimumFractionDigits: 2,
-        },
+      : { maximumFractionDigits: Math.abs(converted) < 10 ? 6 : Math.abs(converted) < 100 ? 4 : 2, minimumFractionDigits: 2 },
   )
 }
 export function chartShape(points: [number, number][], width: number, height: number) {

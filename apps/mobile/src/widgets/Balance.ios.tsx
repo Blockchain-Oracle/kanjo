@@ -1,5 +1,8 @@
-import { HStack, VStack, Link, Text, Spacer } from '@expo/ui/swift-ui'
+import { Divider, Image, HStack, VStack, Link, Text, Spacer } from '@expo/ui/swift-ui'
 import {
+  frame,
+  resizable,
+  clipShape,
   containerBackground,
   widgetURL,
   privacySensitive,
@@ -16,6 +19,7 @@ function Balance(data: Snapshot, env: WidgetEnvironment) {
   const bg = dark ? '#101010' : '#FAFAF7'
   const fg = dark ? '#F5F3EC' : '#0B0B0B'
   const mute = dark ? '#BCBBB6' : '#4F4F4D'
+  const tone = (n: number) => (n > 0 ? (dark ? '#60DE99' : '#007439') : n < 0 ? (dark ? '#FF9589' : '#BD291B') : fg)
   const url = widgetURL('kanjo:///portfolio')
   const wide = env.widgetFamily === 'systemMedium'
   const lock = data.lockValue && !data.hidden
@@ -42,7 +46,7 @@ function Balance(data: Snapshot, env: WidgetEnvironment) {
     <HStack spacing={12} modifiers={[url, containerBackground(bg, 'widget'), foregroundStyle(fg)]}>
       <VStack alignment="leading" spacing={3}>
         <HStack>
-          <Text modifiers={[font({ size: 10 }), foregroundStyle('#FF6219')]}>●</Text>
+          {data.brand ? <Image uiImage={data.brand} modifiers={[resizable(), frame({ width: 18, height: 8 })]} /> : null}
           <Text modifiers={[font({ size: 12, weight: 'semibold' })]}>{data.network ?? 'Kanjo'}</Text>
           <Spacer />
           <Text modifiers={[font({ size: 10 }), foregroundStyle(mute), privacySensitive(true)]}>{data.wallet ?? ''}</Text>
@@ -54,11 +58,27 @@ function Balance(data: Snapshot, env: WidgetEnvironment) {
         <Text modifiers={[font({ size: 24, weight: 'semibold' }), lineLimit(1), minimumScaleFactor(0.55), privacySensitive(true)]}>
           {value ?? 'Open Kanjo'}
         </Text>
-        <Text modifiers={[font({ size: 11, weight: 'medium' }), lineLimit(1), minimumScaleFactor(0.65), privacySensitive(true)]}>
+        <Text
+          modifiers={[
+            font({ size: 11, weight: 'medium' }),
+            foregroundStyle(tone(data.pnlDirection)),
+            lineLimit(1),
+            minimumScaleFactor(0.65),
+            privacySensitive(true),
+          ]}
+        >
           {data.line ?? ''}
         </Text>
         {wide && data.second ? (
-          <Text modifiers={[font({ size: 11, weight: 'medium' }), lineLimit(1), minimumScaleFactor(0.65), privacySensitive(true)]}>
+          <Text
+            modifiers={[
+              font({ size: 11, weight: 'medium' }),
+              foregroundStyle(tone(data.realisedDirection)),
+              lineLimit(1),
+              minimumScaleFactor(0.65),
+              privacySensitive(true),
+            ]}
+          >
             {data.second}
           </Text>
         ) : null}
@@ -70,18 +90,29 @@ function Balance(data: Snapshot, env: WidgetEnvironment) {
           modifiers={[font({ size: 10 }), foregroundStyle(mute), lineLimit(1), minimumScaleFactor(0.65)]}
         />
       </VStack>
+      {wide ? <Divider /> : null}
       {wide ? (
         <VStack alignment="leading" spacing={5}>
           <Text modifiers={[font({ size: 11 }), foregroundStyle(mute)]}>{data.heading ?? 'Market · 24h'}</Text>
-          <Text modifiers={[font({ size: 13, weight: 'medium' }), privacySensitive(true), lineLimit(1), minimumScaleFactor(0.6)]}>
-            {data.firstPrice ?? ''}
-          </Text>
-          <Text modifiers={[font({ size: 13, weight: 'medium' }), privacySensitive(true), lineLimit(1), minimumScaleFactor(0.6)]}>
-            {data.secondPrice ?? ''}
-          </Text>
-          <Text modifiers={[font({ size: 13, weight: 'medium' }), privacySensitive(true), lineLimit(1), minimumScaleFactor(0.6)]}>
-            {data.thirdPrice ?? ''}
-          </Text>
+          {(data.rows ?? []).map((row) => (
+            <HStack key={row.symbol} spacing={4} modifiers={[privacySensitive(true)]}>
+              {row.logo ? (
+                <Image uiImage={row.logo} modifiers={[resizable(), frame({ width: 17, height: 17 }), clipShape('circle')]} />
+              ) : null}
+              <Text modifiers={[font({ size: 11, weight: 'medium' }), lineLimit(1), minimumScaleFactor(0.65)]}>{row.symbol}</Text>
+              <Spacer />
+              <Text
+                modifiers={[
+                  font({ size: 11, weight: 'semibold' }),
+                  foregroundStyle(tone(row.direction)),
+                  lineLimit(1),
+                  minimumScaleFactor(0.55),
+                ]}
+              >
+                {row.value}
+              </Text>
+            </HStack>
+          ))}
           <Spacer />
           <HStack spacing={12}>
             <Link label="Scan" destination="kanjo:///scan" modifiers={[font({ size: 13, weight: 'semibold' })]} />

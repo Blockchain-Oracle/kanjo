@@ -1,5 +1,5 @@
 import { useFunding } from '@kanjo/api-client'
-import { cardMethods, PublicIdSchema, CLUSTERS, FIAT_CURRENCIES, lockedFiat } from '@kanjo/domain'
+import { cardMethods, PublicIdSchema, CLUSTERS, lockedFiat } from '@kanjo/domain'
 import { router, useLocalSearchParams } from 'expo-router'
 import * as Browser from 'expo-web-browser'
 import { Platform, TextInput, View } from 'react-native'
@@ -9,6 +9,8 @@ import { usePrefs, useActiveWallet } from '@/lib/prefs'
 import { isSignedIn, useSession } from '@/lib/session'
 import { useEmber } from '@/lib/theme'
 import { useNow } from '@/lib/view'
+import { MoneyCurrency } from '@/ui/preferences'
+import { Sheet } from '@/ui/sheet'
 import { Screen } from '@/ui/screen'
 import { Button, ClusterChip, Option, Row, TextButton } from '@/ui/parts'
 import { T, FACE } from '@/ui/text'
@@ -49,66 +51,8 @@ export default function Card() {
   const spread = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 } as const
   const panel = { backgroundColor: p.inset, padding: 18, borderRadius: 22, gap: 12, borderWidth: 1, borderColor: p.line }
   const input = { fontSize: 16, fontFamily: FACE[400], color: p.fg, minHeight: 50, padding: 10, backgroundColor: p.inset, borderRadius: 14 }
-  if (f.picker) {
-    const picker = f.picker
-    const list = f.countries
-    return (
-      <Screen
-        kind="pushed"
-        title={picker === 'country' ? 'Choose country' : picker === 'method' ? 'Pay with' : 'Payment currency'}
-        dock={
-          <Button
-            kind="secondary"
-            onPress={() => {
-              f.setPicker(null)
-              f.setSearch('')
-            }}
-          >
-            Cancel
-          </Button>
-        }
-      >
-        <View style={{ gap: 10 }}>
-          {picker === 'country' ? (
-            <>
-              <TextInput
-                accessibilityLabel="Search countries"
-                style={input}
-                placeholderTextColor={p.fg2}
-                placeholder="Search countries"
-                value={f.search}
-                onChangeText={f.setSearch}
-                autoCorrect={false}
-              />
-              {list.map((c) => (
-                <Option
-                  key={c.code}
-                  checked={c.code === terms?.country}
-                  title={c.name}
-                  onSelect={() => f.edit({ country: c.code, method: 'card' })}
-                />
-              ))}
-              {!list.length && <T>No countries match.</T>}
-            </>
-          ) : picker === 'method' ? (
-            f.options.map((m) => (
-              <Option
-                key={m}
-                title={cardMethods[m]}
-                checked={d.method === m}
-                marks={m === 'card' ? ['visa', 'mastercard'] : m === 'apple' ? ['apple_pay'] : ['google_pay']}
-                onSelect={() => f.edit({ method: m })}
-              />
-            ))
-          ) : (
-            FIAT_CURRENCIES.map((code) => (
-              <Option key={code} checked={d.currency === code} title={code} onSelect={() => f.edit({ currency: code })} />
-            ))
-          )}
-        </View>
-      </Screen>
-    )
-  }
+  const picker = f.picker,
+    list = f.countries
   return (
     <Screen
       kind="pushed"
@@ -179,12 +123,18 @@ export default function Card() {
             <View style={panel}>
               <View style={spread}>
                 <T role="rowTitle">You pay</T>
-                <TextButton onPress={() => f.setPicker('currency')}>{d.currency} ▾</TextButton>
+                <MoneyCurrency
+                  title="Payment currency"
+                  currency={d.currency}
+                  disabled={f.busy}
+                  select={(currency) => f.edit({ currency })}
+                />
               </View>
               <TextInput
                 accessibilityLabel="Card amount"
                 editable={!f.busy}
                 keyboardType="decimal-pad"
+                returnKeyType="done"
                 value={d.amount}
                 placeholder="0.00"
                 placeholderTextColor={p.fg2}
@@ -265,6 +215,49 @@ export default function Card() {
           </View>
         )}
       </View>
+      <Sheet
+        open={!!picker}
+        onClose={() => {
+          f.setPicker(null)
+          f.setSearch('')
+        }}
+        title={picker === 'country' ? 'Choose country' : 'Pay with'}
+      >
+        <View style={{ gap: 10 }}>
+          {picker === 'country' ? (
+            <>
+              <TextInput
+                accessibilityLabel="Search countries"
+                style={input}
+                placeholderTextColor={p.fg2}
+                placeholder="Search countries"
+                value={f.search}
+                onChangeText={f.setSearch}
+                autoCorrect={false}
+              />
+              {list.map((c) => (
+                <Option
+                  key={c.code}
+                  checked={c.code === terms?.country}
+                  title={c.name}
+                  onSelect={() => f.edit({ country: c.code, method: 'card' })}
+                />
+              ))}
+              {!list.length && <T>No countries match.</T>}
+            </>
+          ) : picker === 'method' ? (
+            f.options.map((m) => (
+              <Option
+                key={m}
+                title={cardMethods[m]}
+                checked={d.method === m}
+                marks={m === 'card' ? ['visa', 'mastercard'] : m === 'apple' ? ['apple_pay'] : ['google_pay']}
+                onSelect={() => f.edit({ method: m })}
+              />
+            ))
+          ) : null}
+        </View>
+      </Sheet>
     </Screen>
   )
 }

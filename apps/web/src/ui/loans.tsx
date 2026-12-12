@@ -44,13 +44,16 @@ function Terms({ v }: { v: StockVault }) {
     </section>
   )
 }
-function VaultLink({ v }: { v: StockVault }) {
+function VaultLink({ v, detail = false }: { v: StockVault; detail?: boolean }) {
   const t = loanTerms(v, useView())
   return (
     <Link className="loan-entry" to="/borrow" search={{ vault: v.id }}>
       <Logo src={v.image} symbol={v.symbol} />
       <span>
-        <span className="row-title">Borrow against {v.symbol}</span>
+        <span className="row-title">
+          {detail ? 'Borrow against ' : ''}
+          {v.symbol}
+        </span>
         <span className="row-sub">{t.summary}</span>
       </span>
       <span aria-hidden>›</span>
@@ -60,7 +63,7 @@ function VaultLink({ v }: { v: StockVault }) {
 export function StockLoan({ mint }: { mint: string }) {
   const q = useLoanVaults(api),
     v = q.data?.items.find((v) => v.mint === mint)
-  return v ? <VaultLink v={v} /> : null
+  return v ? <VaultLink v={v} detail /> : null
 }
 export function LoanStrip({ home = false }: { home?: boolean }) {
   const wallet = useTrader(),
@@ -116,25 +119,6 @@ export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vault
       actions={<ClusterChip cluster={view.cluster} short />}
     >
       <div className="stack desk-narrow trade-ticket loan-page">
-        {devnet ? (
-          <div className="stack-sm">
-            <h2 className="title">Stock loans use Mainnet</h2>
-            <p className="body-sm">
-              You can read the terms here. Borrowing locks stock tokens as collateral. Devnet test funds stay on Devnet.
-            </p>
-            <button className="button" onClick={() => setPrefs({ cluster: 'mainnet' })}>
-              Switch to Mainnet
-            </button>
-          </div>
-        ) : !wallet ? (
-          <div className="stack-sm">
-            <h2 className="title">Check your stock collateral</h2>
-            <p className="body-sm">Verify a Mainnet wallet to see loans and eligible balances.</p>
-            <Link className="button" to="/connect" search={{ then }}>
-              {device ? 'Verify wallet' : 'Set up wallet'}
-            </Link>
-          </div>
-        ) : null}
         {list.isError ? (
           <button className="button secondary" onClick={() => void list.refetch()}>
             Retry vaults
@@ -145,11 +129,8 @@ export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vault
           <>
             <LoanStrip />
             {wallet ? <Recent wallet={wallet} /> : null}
-            <h2 className="title">Borrow against a stock</h2>
-            <p className="body-sm">
-              Receive USDC while keeping stock tokens locked in Jupiter Lend. Interest varies. If the price falls too far, collateral can be
-              sold to cover the debt.
-            </p>
+            <h2 className="title">Choose collateral</h2>
+            <p className="body-sm">Borrow USDC on Mainnet. Interest varies and your collateral can be sold if its value falls.</p>
             {list.data?.incomplete ? <p className="body-sm">Some vaults are unavailable.</p> : null}
             <div>
               {list.data?.items.map((v) => (
@@ -177,7 +158,28 @@ export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vault
             {wallet && !devnet ? (
               <Ticket key={wallet + ':' + vaultId + ':' + positionId} wallet={wallet} vaultId={vaultId} positionId={positionId} />
             ) : (
-              <Terms v={v} />
+              <>
+                <Terms v={v} />
+                {devnet ? (
+                  <div className="stack-sm">
+                    <h2 className="title">Stock loans use Mainnet</h2>
+                    <p className="body-sm">
+                      You can read the terms here. Borrowing locks stock tokens as collateral. Devnet test funds stay on Devnet.
+                    </p>
+                    <button className="button" onClick={() => setPrefs({ cluster: 'mainnet' })}>
+                      Switch to Mainnet
+                    </button>
+                  </div>
+                ) : !wallet ? (
+                  <div className="stack-sm">
+                    <h2 className="title">Check your stock collateral</h2>
+                    <p className="body-sm">Verify a Mainnet wallet to see loans and eligible balances.</p>
+                    <Link className="button" to="/connect" search={{ then }}>
+                      {device ? 'Verify wallet' : 'Set up wallet'}
+                    </Link>
+                  </div>
+                ) : null}
+              </>
             )}
           </>
         )}

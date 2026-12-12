@@ -72,14 +72,14 @@ export class Jupiter {
     private readonly db: Db,
   ) {}
 
-  /** An ExactIn Mainnet quote: buy spends USDC for the token, sell spends the token for USDC. */
-  quote(side: 'buy' | 'sell', mint: string, amount: string): Promise<QuoteOutcome> {
-    const key = `${side}:${mint}:${amount}`
+  /** ExactIn Mainnet quote. USDC remains the default for the single-market views. */
+  quote(side: 'buy' | 'sell', mint: string, amount: string, counter: string = MAINNET_USDC): Promise<QuoteOutcome> {
+    const key = `${side}:${mint}:${counter}:${amount}`
     const cached = this.quotes.get(key)
     if (cached && Date.now() < cached.expiresAt) return Promise.resolve(cached.outcome)
     const running = this.inflight.get(key)
     if (running) return running
-    const [inputMint, outputMint] = side === 'buy' ? [MAINNET_USDC, mint] : [mint, MAINNET_USDC]
+    const [inputMint, outputMint] = side === 'buy' ? [counter, mint] : [mint, counter]
     const work = (async (): Promise<QuoteOutcome> => {
       try {
         const answer = await this.call<RawQuote>('quote', '/swap/v1/quote', {
@@ -227,11 +227,11 @@ export class Jupiter {
   }
 
   // Payment builds share the same bounded lane and per-organisation budget as prices.
-  async paymentQuote(mint: string, amount: string, swapMode: 'ExactOut' | 'ExactIn') {
+  async paymentQuote(mint: string, amount: string, swapMode: 'ExactOut' | 'ExactIn', outputMint: string = MAINNET_USDC) {
     try {
       return await this.call<unknown>('quote', '/swap/v1/quote', {
         inputMint: mint,
-        outputMint: MAINNET_USDC,
+        outputMint,
         amount,
         slippageBps: String(SLIPPAGE_BPS),
         swapMode,

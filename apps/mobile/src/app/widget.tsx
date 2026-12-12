@@ -1,11 +1,14 @@
 import { useNow } from '@/lib/view'
-import { router, useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { Platform, Pressable, View } from 'react-native'
+import Svg, { Path } from 'react-native-svg'
+import { CometMark } from '@/ui/marks'
+import { EmberCorner } from '@/ui/corner'
+import { Image, Platform, Pressable, View } from 'react-native'
 import { Screen } from '@/ui/screen'
 import { Button, TextButton, PriceCredit, Row, Switch } from '@/ui/parts'
 import { T } from '@/ui/text'
-import { mix, useEmber } from '@/lib/theme'
+import { useEmber } from '@/lib/theme'
 import { LOCALE, setPrefs, usePrefs } from '@/lib/prefs'
 import { settings, useWidgetSettings, useWidgetCache, cached, type Snapshot } from '@/widgets/snapshot'
 import { syncWidgets } from '@/widgets/sync'
@@ -14,6 +17,7 @@ import { pinWidget } from '@/widgets/bridge'
 const row = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8 }
 function Preview({ s, wide = false, market = false, lock = false }: { s: Snapshot; wide?: boolean; market?: boolean; lock?: boolean }) {
   const p = useEmber()
+  const tone = (n: number) => (n > 0 ? p.up : n < 0 ? p.down : p.fg2)
   const stamp = market ? s.marketStamp : s.stamp,
     stale = market ? s.marketStale : s.stale
   const foot = stamp ? (stale ? 'Saved ' : '') + stamp : market || !s.line ? 'Open to refresh' : ''
@@ -32,13 +36,17 @@ function Preview({ s, wide = false, market = false, lock = false }: { s: Snapsho
         overflow: 'hidden',
       }}
     >
-      <View
-        style={{ position: 'absolute', bottom: -34, right: -18, width: 78, height: 78, borderRadius: 44, backgroundColor: mix(p.ember, 9) }}
-      />
+      {!lock ? <EmberCorner /> : null}
       <View style={{ flex: 1, gap: 5 }}>
         <View style={row}>
-          <View style={{ backgroundColor: p.ember, width: 6, height: 6, borderRadius: 6 }} />
-          <T role="action">{market ? s.market : s.network}</T>
+          {market && s.logo ? (
+            <Image source={{ uri: s.logo }} style={{ width: 24, height: 24, borderRadius: 12 }} />
+          ) : (
+            <CometMark width={18} />
+          )}
+          <T role="action" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 12, flexShrink: 1 }}>
+            {market ? s.market : s.network}
+          </T>
           {!lock && !market && s.wallet ? (
             <T style={{ flex: 1, textAlign: 'right', fontSize: 11 }} numberOfLines={1} adjustsFontSizeToFit>
               {s.wallet}
@@ -54,12 +62,12 @@ function Preview({ s, wide = false, market = false, lock = false }: { s: Snapsho
           {market ? s.quote : lock && !s.lockValue ? 'Balances hidden' : wide ? s.wide : s.small}
         </T>
         {!lock ? (
-          <T role="rowSub" style={{ fontSize: 12 }}>
+          <T role="rowSub" style={{ fontSize: 12, color: tone(market ? s.trend : s.pnlDirection) }}>
             {market ? s.change : s.line}
           </T>
         ) : null}
-        {wide && s.second ? (
-          <T role="rowSub" style={{ fontSize: 12 }}>
+        {wide && !market && s.second ? (
+          <T role="rowSub" style={{ fontSize: 12, color: tone(s.realisedDirection) }}>
             {s.second}
           </T>
         ) : null}
@@ -72,15 +80,34 @@ function Preview({ s, wide = false, market = false, lock = false }: { s: Snapsho
           Price data by CoinGecko
         </T>
       </View>
-      {wide ? (
-        <View style={{ flex: 0.86, gap: 7, paddingLeft: 10, borderLeftColor: p.line, borderLeftWidth: 1 }}>
-          <T role="rowSub">{s.heading}</T>
-          {[s.firstPrice, s.secondPrice, s.thirdPrice].map((v, i) => (
-            <T key={i} role="action" tnum>
-              {v}
-            </T>
+      {market && s.spark ? (
+        <View style={{ flex: 0.8, justifyContent: 'center' }}>
+          <Svg width="100%" height={60} viewBox="-2 0 124 48">
+            <Path d={s.spark} stroke={tone(s.trend)} strokeWidth={2} fill="none" />
+          </Svg>
+        </View>
+      ) : null}
+      {wide && !market ? (
+        <View style={{ flex: 0.9, gap: 7, paddingLeft: 10, borderLeftColor: p.line, borderLeftWidth: 1, justifyContent: 'space-between' }}>
+          <T role="rowSub" style={{ fontSize: 12 }}>
+            {s.heading}
+          </T>
+          {s.rows.map((v, i) => (
+            <View key={i} style={{ ...row, gap: 4 }}>
+              {v.logo ? <Image source={{ uri: v.logo }} style={{ width: 18, height: 18, borderRadius: 9 }} /> : null}
+              <T style={{ fontSize: 11, flex: 0.42 }} numberOfLines={1} adjustsFontSizeToFit>
+                {v.symbol}
+              </T>
+              <T
+                style={{ fontSize: 12, flex: 0.58, textAlign: 'right', color: v.direction ? tone(v.direction) : p.fg }}
+                tnum
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {v.value}
+              </T>
+            </View>
           ))}
-          <TextButton onPress={() => router.push('/request')}>Request</TextButton>
         </View>
       ) : null}
     </View>
@@ -160,6 +187,7 @@ export default function Widget() {
         {market ? (
           <>
             <Preview s={s} market />
+            {!ios && s.spark ? <Preview s={s} market wide /> : null}
             <T role="bodySm">Only public market data appears here. Tap the widget to open this asset.</T>
             <Button kind="secondary" href="/explore">
               Choose another asset
@@ -219,6 +247,14 @@ export default function Widget() {
             ) : null}
           </>
         )}
+        <View style={{ ...row, flexWrap: 'wrap' }}>
+          <Button kind="secondary" glyph="scan" href="/scan" small style={{ flexGrow: 1, minHeight: 48 }}>
+            Scan
+          </Button>
+          <Button kind="secondary" href="/request" small style={{ flexGrow: 1, minHeight: 48 }}>
+            Request
+          </Button>
+        </View>
         {notice ? (
           <T accessibilityLiveRegion="polite" role="bodySm">
             {notice}

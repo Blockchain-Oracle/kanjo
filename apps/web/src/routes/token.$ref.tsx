@@ -1,3 +1,7 @@
+import { useActiveWallet, setPrefs } from '@/lib/prefs'
+import { Sheet } from '@/ui/sheet'
+import { AssetAlert } from '@/ui/asset-alert'
+import { SwapAssets } from '@/ui/swap-assets'
 import { StockLoan } from '@/ui/loans'
 import { useInstrument, marketPanels, type ResearchSection } from '@kanjo/api-client'
 import {
@@ -18,7 +22,7 @@ import { API_URL, queries } from '@/lib/api'
 import { useView } from '@/lib/view'
 import { Logo, Icon } from '@/ui/marks'
 import { CopyButton, TerminalCredit, PriceCredit, SkeletonRows, StatusBlock } from '@/ui/parts'
-import { Screen } from '@/ui/screen'
+import { DockSlot, Screen } from '@/ui/screen'
 
 export const Route = createFileRoute('/token/$ref')({
   validateSearch: z.object({
@@ -35,14 +39,51 @@ function Detail() {
   const { ref } = Route.useParams()
   const { pool } = Route.useSearch()
   const view = useView()
-  const a = useInstrument(queries, ref, view, API_URL)
+  const wallet = useActiveWallet()
+  const owner = !view.hidden && view.cluster === 'mainnet' && wallet?.cluster === 'mainnet' ? wallet.address : ''
+  const a = useInstrument(queries, ref, view, API_URL, owner)
+  const [sheet, show] = useState<null | 'swap' | 'token' | 'alert' | 'buy' | 'sell'>(null)
+  const navigate = Route.useNavigate()
+  const market = a.mint || a.id
+  const trade = (side: 'buy' | 'sell', confirmed = false) => {
+    if (!a.mint || usdcNetwork(a.mint)) return
+    if (view.cluster === 'devnet' && !confirmed) {
+      show(side)
+      return
+    }
+    if (confirmed) setPrefs({ cluster: 'mainnet' })
+    show(null)
+    void navigate({ to: '/trade', search: { mint: a.mint, side } })
+  }
+  const hasFunds = !!a.mint && Number(a.balance.available) > 0
+  const swap = hasFunds ? (
+    <button className="icon-button" aria-label={'Swap ' + a.symbol} onClick={() => show('swap')}>
+      <Icon name="arrows-left-right" />
+    </button>
+  ) : null
+  const actions =
+    a.mint && !a.unavailable && !usdcNetwork(a.mint) && (a.issuer || a.facts?.found) ? (
+      <div className="trade-actions">
+        <button className="button" onClick={() => trade('buy')}>
+          Buy
+        </button>
+        <button className="button secondary" onClick={() => trade('sell')}>
+          Sell
+        </button>
+        {swap}
+      </div>
+    ) : hasFunds ? (
+      <button className="button" onClick={() => show('swap')}>
+        <Icon name="arrows-left-right" />
+        Swap {a.symbol}
+      </button>
+    ) : null
   const [cursor, setCursor] = useState<number | null>(null)
   const { coords, path, lo, hi, narrow } = chartShape(a.points, 500, 195)
   const point = cursor == null ? null : coords[cursor]
   const time = point?.time ?? a.at
   const [full, setFull] = useState(false)
-  const [order, setOrder] = useState<'price' | 'liquidity'>('liquidity')
-  const sections = marketPanels(a, view, pool, full, order)
+  const sections = marketPanels(a, view, pool, full)
   const value = point?.price ?? a.price
   const peg =
     (a.id === 'usd-coin' || a.mint === CLUSTERS.mainnet.usdcMint) && value != null
@@ -57,7 +98,7 @@ function Detail() {
     .join(' · ')
   const display = a.format(point?.price ?? a.price)
   return (
-    <Screen kind="pushed" title={a.symbol || 'Market'} back="/explore">
+    <Screen kind="pushed" title={a.security?.symbol || a.symbol || 'Market'} back="/explore" dock={actions} slotted>
       {a.loading ? (
         <SkeletonRows count={4} />
       ) : a.unavailable ? (
@@ -70,21 +111,32 @@ function Detail() {
           </button>
         </div>
       ) : (
-        <div className="stack desk-split">
+        <div className="stack desk-split instrument" key={ref}>
           <section className="stack desk-left asset-page">
             <div className="cluster">
               <Logo src={a.image} symbol={a.symbol} size="lg" />
               <div className="row-main">
                 <h2 className="title">{a.name}</h2>
-                <p className="body-sm">
-                  {a.security ? 'Tokenized asset · token average' : a.mint ? 'Solana Mainnet · ' + shortAddress(a.mint) : 'Global market'} ·{' '}
-                  {view.currency}
-                </p>
+                {a.options.length > 1 || (a.options.length && !a.issuer) ? (
+                  <button className="asset-select" aria-label="Choose trading token" onClick={() => show('token')}>
+                    {a.issuer?.symbol ?? 'Choose token'} · Mainnet <Icon name="caret-right" />
+                  </button>
+                ) : (
+                  <p className="body-sm">
+                    {a.issuer
+                      ? a.issuer.symbol + ' · Mainnet'
+                      : a.security
+                        ? 'Average token price'
+                        : a.mint
+                          ? 'Solana · ' + shortAddress(a.mint)
+                          : 'Global market'}
+                  </p>
+                )}
               </div>
-              {a.mint ? <CopyButton text={a.mint} label="Copy Solana mint" /> : null}
+              {a.mint && !a.stockToken ? <CopyButton text={a.mint} label="Copy Solana mint" /> : null}
             </div>
             <div>
-              <p className="quote-price tnum">{display}</p>
+              <p className="quote-price tnum">{a.pricing ? '…' : display}</p>
               {peg ? <p className="row-title tnum">{peg}</p> : null}
               <p className="body-sm">
                 {a.points.length
@@ -97,8 +149,8 @@ function Detail() {
                 {time ? dateTime(time, view.locale) : ''}
               </p>
             </div>
-            {a.security ? (
-              <p className="body-sm">This is the average price of tokens tracking this asset. Each issuer has its own market.</p>
+            {a.security && !a.issuer ? (
+              <p className="body-sm">{a.options.length ? 'Choose a trading token above.' : 'No Solana token is listed for this asset.'}</p>
             ) : (
               <>
                 {a.historyBusy ? (
@@ -143,6 +195,12 @@ function Detail() {
                           <stop offset="1" stopColor="currentColor" stopOpacity="0" />
                         </linearGradient>
                       </defs>
+                      {[1, 97, 194].map((y) => (
+                        <line key={y} y1={y} y2={y} x1={0} x2={500} stroke="var(--line)" strokeDasharray="4 5" />
+                      ))}
+                      {!point && coords.length ? (
+                        <circle cx={coords.at(-1)?.x} cy={coords.at(-1)?.y} r={5} fill="currentColor" stroke="var(--bg)" strokeWidth={2} />
+                      ) : null}
                       <path d={path + ' L500,195 L0,195 Z'} fill="url(#price)" />
                       <path
                         d={path}
@@ -159,13 +217,15 @@ function Detail() {
                         </>
                       ) : null}
                     </svg>
-                    <p className="credit">
-                      Low {a.format(lo)} · High {a.format(hi)}
-                    </p>
-                    <p className="credit">{chartLabel}</p>
-                    <p className="credit">
-                      {narrow ? 'Magnified scale · the move is below 1%.' : 'Drag or use the arrow keys to inspect prices'}
-                    </p>
+                    <div className="spread credit">
+                      <span>Low {a.format(lo)}</span>
+                      <span>High {a.format(hi)}</span>
+                    </div>
+                    {narrow || a.chartStale ? (
+                      <p className="credit">
+                        {[narrow ? 'Magnified scale · move below 1%' : '', a.chartStale ? chartLabel : ''].filter(Boolean).join(' · ')}
+                      </p>
+                    ) : null}
                   </div>
                 ) : (
                   <div>
@@ -198,34 +258,120 @@ function Detail() {
             )}
             <PriceCredit at={a.at} stale={a.stale} locale={view.locale} />
             {a.mintChart && a.points.length ? <TerminalCredit at={a.chartAt} locale={view.locale} /> : null}
-            {a.mint && !usdcNetwork(a.mint) && a.facts?.found ? (
-              <div className="trade-actions">
-                <Link className="button" to="/trade" search={{ mint: a.mint, side: 'buy' }}>
-                  Buy
-                </Link>
-                <Link className="button secondary" to="/trade" search={{ mint: a.mint, side: 'sell' }}>
-                  Sell
-                </Link>
+          </section>
+          <aside className="stack desk-right asset-actions">
+            {actions || market ? (
+              <div className="stack-sm asset-orders">
+                {actions ? (
+                  <>
+                    <h2 className="title asset-order-title">Trade {a.symbol}</h2>
+                    <DockSlot />
+                  </>
+                ) : null}
+                {market ? (
+                  <button className="button secondary" onClick={() => show('alert')}>
+                    <Icon name="bell" />
+                    Set alert
+                  </button>
+                ) : null}
+                {a.balance.amount != null ? (
+                  <div className="spread">
+                    <span className="body-sm">You own</span>
+                    <strong>
+                      {a.balance.amount} {a.symbol}
+                    </strong>
+                  </div>
+                ) : a.balance.unavailable ? (
+                  <button className="text-button" onClick={a.balance.retry}>
+                    Retry balance
+                  </button>
+                ) : null}
+                {a.held.map((t) => (
+                  <button
+                    key={t.mint}
+                    className="row"
+                    onClick={() => {
+                      a.chooseIssuer(t.mint)
+                      setCursor(null)
+                    }}
+                  >
+                    You own {a.balance.find(t.mint)} {t.symbol}
+                    <Icon name="caret-right" />
+                  </button>
+                ))}
+                {a.mint ? <StockLoan mint={a.mint} /> : null}
               </div>
             ) : null}
-          </section>
-          {a.mint || a.id ? (
-            <Link className="button secondary" to="/alerts" search={{ asset: a.mint || a.id }}>
-              Set alert
-            </Link>
+            {a.stockToken ? null : (
+              <Research
+                key={market || ref}
+                sections={sections}
+                locale={view.locale}
+                choice={a.choice}
+                select={a.select}
+                full={full}
+                toggleValues={() => setFull((v) => !v)}
+              />
+            )}
+          </aside>
+          {sheet === 'swap' && hasFunds ? (
+            <SwapAssets
+              source={a.mint}
+              amount={a.balance.amount ?? a.balance.available!}
+              symbol={a.symbol}
+              close={() => show(null)}
+              select={(mint, side, counter) => {
+                show(null)
+                void navigate({ to: '/trade', search: { mint, side, counter } })
+              }}
+            />
           ) : null}
-          {a.mint ? <StockLoan mint={a.mint} /> : null}
-          <Research
-            key={ref}
-            sections={sections}
-            order={order}
-            setOrder={setOrder}
-            locale={view.locale}
-            choice={a.choice}
-            select={a.select}
-            full={full}
-            toggleValues={() => setFull((v) => !v)}
-          />
+          {sheet === 'alert' ? <AssetAlert key={market} asset={market} symbol={a.symbol} image={a.image} close={() => show(null)} /> : null}
+          <Sheet open={sheet === 'token'} title="Choose trading token" onClose={() => show(null)}>
+            {a.options.map((t) => (
+              <button
+                className="row"
+                key={t.mint}
+                aria-pressed={t.mint === a.mint}
+                onClick={() => {
+                  a.chooseIssuer(t.mint)
+                  setCursor(null)
+                  show(null)
+                }}
+              >
+                <Logo src={a.image} symbol={a.symbol} />
+                <span className="row-main">
+                  <span className="row-title">{t.symbol}</span>
+                  <span className="row-sub">{[t.issuer, shortAddress(t.mint)].filter(Boolean).join(' · ')}</span>
+                </span>
+                {t.mint === a.mint ? <Icon name="check" /> : null}
+              </button>
+            ))}
+          </Sheet>
+          <Sheet
+            open={sheet === 'buy' || sheet === 'sell'}
+            title={(sheet === 'sell' ? 'Sell ' : 'Buy ') + a.symbol}
+            onClose={() => show(null)}
+          >
+            <div className="stack">
+              <div className="cluster">
+                <Logo src={a.image} symbol={a.symbol} />
+                <div>
+                  <strong>{a.name}</strong>
+                  <p className="body-sm">
+                    {a.issuer?.issuer ?? 'Solana'} · {shortAddress(a.mint)}
+                  </p>
+                </div>
+              </div>
+              <p>Trading uses real funds on Mainnet. Your Devnet balance stays separate. You’ll review the quote before signing.</p>
+              <button className="button" onClick={() => trade(sheet === 'sell' ? 'sell' : 'buy', true)}>
+                Switch to Mainnet
+              </button>
+              <button className="button secondary" onClick={() => show(null)}>
+                Stay on Devnet
+              </button>
+            </div>
+          </Sheet>
         </div>
       )}
     </Screen>
@@ -245,8 +391,6 @@ function Figures({ items }: { items: [string, string][] }) {
   )
 }
 function Research({
-  order,
-  setOrder,
   sections,
   locale,
   choice,
@@ -254,8 +398,6 @@ function Research({
   full,
   toggleValues,
 }: {
-  order: 'price' | 'liquidity'
-  setOrder: (order: 'price' | 'liquidity') => void
   sections: ResearchSection[]
   locale: string
   choice: string
@@ -271,7 +413,7 @@ function Research({
     </span>
   )
   return (
-    <div className="stack desk-right research">
+    <div className="stack research">
       {sections.length > 1 ? (
         <div className="research-picks" role="group" aria-label="Market details">
           {sections.map((t) => (
@@ -279,18 +421,6 @@ function Research({
               {t.name}
             </button>
           ))}
-        </div>
-      ) : null}
-      {selected.name === 'Issuers' && selected.panels.length > 2 ? (
-        <div className="stack-sm">
-          <h2 className="row-title">Compare issuers</h2>
-          <div className="research-picks" role="group" aria-label="Sort issuers">
-            {(['liquidity', 'price'] as const).map((name) => (
-              <button type="button" key={name} aria-pressed={order === name} onClick={() => setOrder(name)}>
-                {name === 'liquidity' ? 'Most liquid' : 'Lowest price'}
-              </button>
-            ))}
-          </div>
         </div>
       ) : null}
       {selected.panels.map((item, i) => (

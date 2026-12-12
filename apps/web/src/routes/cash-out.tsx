@@ -1,5 +1,6 @@
+import { MoneyCurrency } from '@/ui/preferences'
 import { useCashOut } from '@kanjo/api-client'
-import { quotedFiat, FIAT_CURRENCIES, isFiatCurrency, PublicIdSchema } from '@kanjo/domain'
+import { quotedFiat, PublicIdSchema } from '@kanjo/domain'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { api } from '@/lib/api'
 import { useCashStore } from '@/lib/cash-out'
@@ -130,21 +131,13 @@ function CashOut() {
                 onChange={(e) => f.edit({ amount: e.target.value })}
               />
               <div className="spread">
-                <label htmlFor="sell-currency">Payout currency</label>
-                <span className="bill-select">
-                  <select
-                    id="sell-currency"
-                    value={d.currency}
-                    onChange={(e) => {
-                      const currency = e.target.value
-                      if (isFiatCurrency(currency)) f.edit({ currency, method: undefined })
-                    }}
-                  >
-                    {FIAT_CURRENCIES.map((code) => (
-                      <option key={code}>{code}</option>
-                    ))}
-                  </select>
-                </span>
+                <span>Payout currency</span>
+                <MoneyCurrency
+                  title="Payout currency"
+                  currency={d.currency}
+                  disabled={f.busy}
+                  select={(currency) => f.edit({ currency, method: undefined })}
+                />
               </div>
               {q && (
                 <>

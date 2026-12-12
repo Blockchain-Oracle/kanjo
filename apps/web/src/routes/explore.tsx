@@ -12,7 +12,7 @@ function Explore() {
   const { category } = Route.useSearch()
   return (
     <Screen kind="root" tab="explore" title="Explore">
-      <div className="desk-narrow">
+      <div className="explore-page">
         <Discover key={category} category={category} />
       </div>
     </Screen>

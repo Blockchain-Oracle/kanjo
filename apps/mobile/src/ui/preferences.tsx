@@ -1,9 +1,18 @@
-import { COINGECKO_CREDIT_URL, CURRENCY_FLAG, DISPLAY_CURRENCIES, currencyName, type ClusterId } from '@kanjo/domain'
+import {
+  type FiatCurrency,
+  FIAT_CURRENCIES,
+  COINGECKO_CREDIT_URL,
+  CURRENCY_FLAG,
+  DISPLAY_CURRENCIES,
+  currencyName,
+  type ClusterId,
+} from '@kanjo/domain'
 import type { FlagCode } from '@kanjo/tokens'
-import { View } from 'react-native'
+import { useState } from 'react'
+import { Pressable, View } from 'react-native'
 import { setPrefs, usePrefs } from '@/lib/prefs'
 import { useView } from '@/lib/view'
-import { Flag } from './marks'
+import { Icon, Flag } from './marks'
 import { Option, CreditLink } from './parts'
 import { Sheet, SheetRadioRow } from './sheet'
 import { T } from './text'
@@ -62,5 +71,52 @@ export function CurrencySheet({ open, onClose }: { open: boolean; onClose: () =>
         Rates by <CreditLink url={COINGECKO_CREDIT_URL}>CoinGecko</CreditLink>
       </T>
     </Sheet>
+  )
+}
+
+export function MoneyCurrency({
+  currency,
+  select,
+  title,
+  disabled = false,
+}: {
+  currency: FiatCurrency
+  select: (v: FiatCurrency) => void
+  title: string
+  disabled?: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const view = useView()
+  return (
+    <>
+      <Pressable
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={title + ' ' + currency}
+        onPress={() => setOpen(true)}
+        style={{ minHeight: 48, paddingHorizontal: 8, alignItems: 'center', flexDirection: 'row', gap: 7 }}
+      >
+        <Flag code={CURRENCY_FLAG[currency] as FlagCode} size={22} />
+        <T role="rowTitle">{currency}</T>
+        <Icon name="caret-down" size={15} />
+      </Pressable>
+      <Sheet title={title} open={open} onClose={() => setOpen(false)}>
+        <View accessibilityRole="radiogroup" accessibilityLabel={title}>
+          {FIAT_CURRENCIES.map((code) => (
+            <SheetRadioRow
+              key={code}
+              title={currencyName(code, view.locale)}
+              sub={code}
+              checked={code === currency}
+              lead={<Flag code={CURRENCY_FLAG[code] as FlagCode} size={30} />}
+              onPress={() => {
+                setOpen(false)
+                select(code)
+              }}
+            />
+          ))}
+        </View>
+      </Sheet>
+    </>
   )
 }

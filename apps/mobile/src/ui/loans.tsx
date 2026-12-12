@@ -9,6 +9,8 @@ import {
   type StockVault,
 } from '@kanjo/api-client'
 import { CLUSTERS, shortAddress, percent } from '@kanjo/domain'
+import { router } from 'expo-router'
+import { Icon } from './marks'
 import { Linking, Pressable, TextInput, View } from 'react-native'
 import { api } from '@/lib/api'
 import { useView } from '@/lib/view'
@@ -51,27 +53,26 @@ function Terms({ v }: { v: StockVault }) {
     </View>
   )
 }
-function VaultLink({ v }: { v: StockVault }) {
+function VaultLink({ v, detail = false }: { v: StockVault; detail?: boolean }) {
   const view = useView()
   return (
-    <View style={gap}>
-      <View style={row}>
-        <Logo src={v.image} symbol={v.symbol} size={40} />
-        <View style={{ flex: 1, gap: 4 }}>
-          <T role="rowTitle">{v.symbol}</T>
-          <T role="rowSub">{loanTerms(v, view).summary}</T>
-        </View>
+    <Pressable accessibilityRole="button" style={{ ...row, minHeight: 70, paddingVertical: 10 }} onPress={() => router.push(borrow(v.id))}>
+      <Logo src={v.image} symbol={v.symbol} size={40} />
+      <View style={{ flex: 1, gap: 3 }}>
+        <T role="rowTitle">
+          {detail ? 'Borrow against ' : ''}
+          {v.symbol}
+        </T>
+        <T role="rowSub">{loanTerms(v, view).summary}</T>
       </View>
-      <Button kind="secondary" href={borrow(v.id)}>
-        Borrow against {v.symbol}
-      </Button>
-    </View>
+      <Icon name="caret-right" size={16} />
+    </Pressable>
   )
 }
 export function StockLoan({ mint }: { mint: string }) {
   const q = useLoanVaults(api),
     v = q.data?.items.find((v) => v.mint === mint)
-  return v ? <VaultLink v={v} /> : null
+  return v ? <VaultLink v={v} detail /> : null
 }
 export function LoanStrip({ home = false }: { home?: boolean }) {
   const wallet = useTrader(),
@@ -125,19 +126,6 @@ export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vault
       actions={<ClusterChip cluster={view.cluster} short />}
     >
       <View style={{ gap: 22 }}>
-        {devnet ? (
-          <View style={gap}>
-            <T role="title">Stock loans use Mainnet</T>
-            <T role="bodySm">You can read the terms here. Borrowing locks stock tokens as collateral. Devnet test funds stay on Devnet.</T>
-            <Button onPress={() => setPrefs({ cluster: 'mainnet' })}>Switch to Mainnet</Button>
-          </View>
-        ) : !wallet ? (
-          <View style={gap}>
-            <T role="title">Check your stock collateral</T>
-            <T role="bodySm">Verify a Mainnet wallet to see loans and eligible balances.</T>
-            <Button href={{ pathname: '/connect', params: { then } }}>{device ? 'Verify wallet' : 'Set up wallet'}</Button>
-          </View>
-        ) : null}
         {list.isError ? (
           <Button onPress={() => void list.refetch()}>Retry vaults</Button>
         ) : list.isLoading ? (
@@ -146,11 +134,8 @@ export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vault
           <>
             <LoanStrip />
             {wallet ? <Recent wallet={wallet} /> : null}
-            <T role="title">Borrow against a stock</T>
-            <T role="bodySm">
-              Receive USDC while keeping stock tokens locked in Jupiter Lend. Interest varies. If the price falls too far, collateral can be
-              sold to cover the debt.
-            </T>
+            <T role="title">Choose collateral</T>
+            <T role="bodySm">Borrow USDC on Mainnet. Interest varies and your collateral can be sold if its value falls.</T>
             {list.data?.incomplete ? <T role="bodySm">Some vaults are unavailable.</T> : null}
             {list.data?.items.map((v) => (
               <VaultLink key={v.id} v={v} />
@@ -176,7 +161,24 @@ export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vault
             {wallet && !devnet ? (
               <Ticket key={wallet + ':' + vaultId + ':' + positionId} wallet={wallet} vaultId={vaultId} positionId={positionId} />
             ) : (
-              <Terms v={v} />
+              <>
+                <Terms v={v} />
+                {devnet ? (
+                  <View style={gap}>
+                    <T role="title">Stock loans use Mainnet</T>
+                    <T role="bodySm">
+                      You can read the terms here. Borrowing locks stock tokens as collateral. Devnet test funds stay on Devnet.
+                    </T>
+                    <Button onPress={() => setPrefs({ cluster: 'mainnet' })}>Switch to Mainnet</Button>
+                  </View>
+                ) : !wallet ? (
+                  <View style={gap}>
+                    <T role="title">Check your stock collateral</T>
+                    <T role="bodySm">Verify a Mainnet wallet to see loans and eligible balances.</T>
+                    <Button href={{ pathname: '/connect', params: { then } }}>{device ? 'Verify wallet' : 'Set up wallet'}</Button>
+                  </View>
+                ) : null}
+              </>
             )}
           </>
         )}
@@ -256,6 +258,7 @@ function Ticket(props: LoanProps) {
                     value={t.amount}
                     editable={!t.busy}
                     keyboardType="decimal-pad"
+                    returnKeyType="done"
                     onChangeText={t.edit}
                     placeholderTextColor={p.fg2}
                     style={{ fontFamily: FACE[500], fontSize: 30, color: p.fg, minHeight: 56 }}

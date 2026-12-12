@@ -30,6 +30,7 @@ async function reconcile(s: Services, r: Trade) {
     !keys[0].signer ||
     !keys.some((k) => k.pubkey === r.reference && k.signer) ||
     source < 0 ||
+    (q.bridge && (pos(q.bridge) < 0 || lamports(pos(q.bridge)) !== 0n)) ||
     target < 0
   )
     return finish('checking', sig)
@@ -46,7 +47,7 @@ async function reconcile(s: Services, r: Trade) {
     rent > BigInt(q.rent) ||
     meta.fee !== BigInt(q.fee) ||
     lamports(source) !== 0n ||
-    (q.mint !== SOL_MINT && walletChange !== 0n)
+    (q.input !== SOL_MINT && q.output !== SOL_MINT && walletChange !== 0n)
   )
     return finish('checking', sig)
   await finish('confirmed', sig, {

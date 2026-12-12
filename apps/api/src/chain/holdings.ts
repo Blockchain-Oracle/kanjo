@@ -10,10 +10,12 @@ import { CLUSTERS, type ClusterId, type Fresh } from '@kanjo/domain'
 import { multiplierChangesAt, rawToShown } from '@kanjo/solana'
 
 import { MAINNET_COINS, type Market, type TokenMeta } from '../market/service'
-import { INTEREST_BEARING, SOL_MINT, uiMultiplier, type Chain, type MintConfig } from './service'
+import { INTEREST_BEARING, SOL_MINT, TOKEN_PROGRAM, TOKEN_2022_PROGRAM, uiMultiplier, type Chain, type MintConfig } from './service'
 
 export interface Holding {
   mint: string
+  /** Whether this balance is in the account debited by a trade. */
+  tradeSource?: boolean
   program: 'native' | 'token' | 'token-2022'
   /** The token account (null for SOL, and for Devnet USDC before the wallet has its account). */
   account: string | null
@@ -49,6 +51,9 @@ export interface Holding {
 export interface Holdings {
   owner: string
   cluster: ClusterId
+  tradeReserveLamports?: string
+  tradeWrapLamports?: string
+  tradeAccountBudget?: string
   slot: string
   holdings: Holding[]
   /** Where the names and prices came from, with their own age. */
@@ -80,6 +85,17 @@ export async function readHoldings(chain: Chain, market: Market, cluster: Cluste
     }
   }
 
+  // SOL sales temporarily fund a wrapped account and may open the USDC account.
+  // Leave a conservative 0.0001 SOL fee cushion. The actual costs come from simulation.
+  // A swap into a new Token-2022 account can require more space than a classic
+  // token account. Budget for extensions here and verify actual rent in previewDeltas.
+  const [reserve, accountBudget] =
+    cluster === 'mainnet'
+      ? await Promise.all([
+          chain.rentForTokenAccount(cluster).catch(() => null),
+          chain.rentForTokenAccount(cluster, 256n).catch(() => null),
+        ])
+      : [null, null]
   const holdings: Holding[] = []
   const solCoin = rates?.value.coins.solana
   holdings.push(
@@ -87,6 +103,7 @@ export async function readHoldings(chain: Chain, market: Market, cluster: Cluste
       {
         mint: SOL_MINT,
         program: 'native',
+        tradeSource: true,
         account: null,
         raw: raw.value.lamports,
         decimals: 9,
@@ -132,6 +149,9 @@ export async function readHoldings(chain: Chain, market: Market, cluster: Cluste
           mint: token.mint,
           program: token.program,
           account: token.account,
+          tradeSource:
+            token.account ===
+            (await chain.associatedTokenAccount(owner, token.mint, token.program === 'token-2022' ? TOKEN_2022_PROGRAM : TOKEN_PROGRAM)),
           raw: token.raw,
           decimals: token.decimals,
           shown,
@@ -140,7 +160,11 @@ export async function readHoldings(chain: Chain, market: Market, cluster: Cluste
           matchesRpc: shownFrom !== 'rpc' && shown != null && token.rpcShown != null ? shown === token.rpcShown : null,
           multiplier,
           multiplierChangesAt: changesAt,
-          symbol: coin?.symbol ?? tokenMeta?.symbol ?? config?.symbol ?? (cluster === 'devnet' && token.mint === CLUSTERS.devnet.usdcMint ? 'USDC' : null),
+          symbol:
+            coin?.symbol ??
+            tokenMeta?.symbol ??
+            config?.symbol ??
+            (cluster === 'devnet' && token.mint === CLUSTERS.devnet.usdcMint ? 'USDC' : null),
           name: coin?.name ?? tokenMeta?.name ?? config?.name ?? (devnetToken ? 'Devnet token' : null),
           image: coin?.image ?? tokenMeta?.image ?? null,
           coinId,
@@ -192,6 +216,12 @@ export async function readHoldings(chain: Chain, market: Market, cluster: Cluste
       cluster,
       slot: raw.value.slot,
       holdings,
+      // Leave room for both temporary SOL wrapping and USDC routing accounts.
+      tradeWrapLamports: reserve ? String(2n * BigInt(reserve) + 100000n) : undefined,
+      tradeAccountBudget: accountBudget ?? undefined,
+      tradeReserveLamports: reserve
+        ? String(BigInt(reserve) * (holdings.some((h) => h.tradeSource && h.mint === CLUSTERS.mainnet.usdcMint) ? 1n : 2n) + 100000n)
+        : undefined,
       prices: { source: 'coingecko', fetchedAt: rates?.fetchedAt ?? null, stale: rates?.stale ?? true, available: rates != null && metaOk },
     },
   }

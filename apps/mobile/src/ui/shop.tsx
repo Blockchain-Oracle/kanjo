@@ -1,7 +1,8 @@
 import { useCallback, useMemo, type ReactNode } from 'react'
 import { View, TextInput, Pressable, Alert, Share, BackHandler } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
-import { CLUSTERS, FIAT_CURRENCIES, shortAddress, lockedFiat, counterSheet, type FiatCurrency } from '@kanjo/domain'
+import { MoneyCurrency } from './preferences'
+import { CLUSTERS, shortAddress, lockedFiat, counterSheet, type FiatCurrency } from '@kanjo/domain'
 import {
   useShop,
   useCheckout,
@@ -206,12 +207,10 @@ function Seller({ address }: { address: string }) {
               <Choice name="Fixed price" active={m.fixed} onPress={() => m.setFixed(true)} />
               <Choice name="Customer" active={!m.fixed} onPress={() => m.setFixed(false)} />
             </Options>
-            <T role="rowTitle">Currency</T>
-            <Options>
-              {FIAT_CURRENCIES.map((code) => (
-                <Choice key={code} name={code} active={m.currency === code} onPress={() => m.setCurrency(code)} />
-              ))}
-            </Options>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <T role="rowTitle">Currency</T>
+              <MoneyCurrency title="Counter currency" currency={m.currency} select={m.setCurrency} />
+            </View>
             {m.fixed && <Input label="Price" currency={m.currency} value={m.price} change={m.setPrice} />}
             <T role="bodySm" tone="fg2">
               Every checkout locks a fresh USDC amount. This counter will always pay this {CLUSTERS[cluster].label} wallet.

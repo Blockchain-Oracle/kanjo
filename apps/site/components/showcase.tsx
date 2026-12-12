@@ -31,9 +31,9 @@ const items = [
   {
     label: 'Stocks',
     image: 'issuer',
-    alt: 'Tesla token average and comparison of issuers on Solana',
-    title: 'Compare the actual tokens',
-    body: 'A single stock can have several tokens on Solana. Compare their prices and liquidity, then inspect the mint or choose weights for a basket.',
+    alt: 'Tesla token price chart, alerts and buy and sell actions',
+    title: 'Trade tokenized stocks',
+    body: 'Enter what you want to spend or receive. Buy one stock token, build a basket or borrow USDC against eligible holdings.',
     to: '/docs/markets/stocks',
   },
 ];

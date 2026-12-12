@@ -1,25 +1,29 @@
 ---
 title: Stocks, baskets and loans
-description: Inspect each issuer, choose basket weights and read a loan’s terms before any wallet approval.
+description: Buy and sell stock tokens, choose basket weights and review the terms of a loan.
 ---
 
-<Capture screen="issuer" caption="Tesla tokens on Solana, with issuer prices and liquidity" />
+<Capture screen="issuer" caption="Tesla on Solana with its chart, price alert and trading actions" />
 
-## Compare issuers
+## Trade a stock token
 
-In **Explore → Stocks**, choose the company. Check which tokens contribute to the displayed average. Under **Issuers**, compare prices and liquidity, then open a specific mint. **Treasury** shows company holdings when available. The issuer, token price and quantity in your wallet are separate from the company summary.
+Choose a company in **Explore → Stocks**. Tap the symbol beneath the company name to change the trading token when more than one is available. Check its price chart or tap **Set alert** to track a price change.
+
+Select **Buy** or **Sell**. Enter how much you want to pay or the minimum you want to receive. The arrow reverses the pair and requests a new quote. **Max** uses the available balance for the trade. Mainnet uses real funds. Check the token, minimum received, network fee and any account rent before approving.
+
+If you hold a spendable token on Mainnet, tap the swap arrows beside **Sell**. Search for the token you want and check its symbol and issuer. Tap the available balance to see its value in your preferred currency. Select **25%**, **50%**, **75%** or **Max** to fill the pay amount. For SOL, Kanjo sets aside an allowance for network fees and account rent. A market value on its own cannot be used to approve a trade.
 
 ## Set basket weights
 
 <Capture screen="baskets" caption="Choosing individual xStocks for a basket" />
 
-Clear the search field under **Explore → Stocks**. Choose **Stock baskets** and select up to five different xStocks. Under **Set weights**, use whole percentages adding up to 100. Review the hypothetical return, then save privately or share a link. Anyone with the link can see the basket name, tokens and weights. Revoke it to stop later access through that link.
+Clear the search field under **Explore → Stocks**. Choose **Build a basket** and select up to five different xStocks. Under **Set weights**, use whole percentages adding up to 100. Review the hypothetical return, then save privately or share a link. Anyone with the link can see the basket name, tokens and weights. Revoke it to stop later access through that link.
 
 Use **Trade basket** to review a purchase, a sale or a rebalance. A sale can include eligible tokens bought elsewhere. Check units and the selected percentage. Some orders require several transactions. If execution stops, check which trades finalized before reviewing the remainder.
 
 ## Read loan terms
 
-Clear the search field and open **Explore → Stocks → Stock loans** and choose a supported vault. **Borrow USDC** shows collateral, variable rates, minimum debt, the liquidation threshold and penalty. Review the resulting position before deciding whether to continue.
+Clear the search field and open **Explore → Stocks → Borrow USDC**. Choose a supported stock token. **Borrow USDC** shows collateral, variable rates, minimum debt, the liquidation threshold and penalty. Review the resulting position before deciding whether to continue.
 
 An existing position can offer **Borrow more**, **Repay loan**, **Add collateral** or **Withdraw collateral**. Check how each action changes the displayed loan health. A loan alert can arrive after conditions change. The position remains open until its on-chain state changes.
 

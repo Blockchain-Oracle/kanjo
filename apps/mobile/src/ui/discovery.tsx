@@ -7,7 +7,7 @@ import { useEmber } from '@/lib/theme'
 import { useView } from '@/lib/view'
 
 import { Icon } from './marks'
-import { Button, go, Logo, PriceCredit, SkeletonRows, TextButton, IconButton } from './parts'
+import { go, Logo, PriceCredit, SkeletonRows, TextButton, IconButton } from './parts'
 import { MarketRow } from './rows'
 import { T, FACE } from './text'
 
@@ -53,7 +53,7 @@ export function Discover({ children }: { children?: React.ReactNode }) {
               Search results
             </T>
           ) : (
-            <View style={{ flexDirection: 'row', gap: 6 }}>
+            <View style={{ flexDirection: 'row', backgroundColor: p.inset, borderRadius: 28, padding: 4 }}>
               {CATEGORIES.map((category) => (
                 <Pressable
                   accessibilityRole="button"
@@ -65,7 +65,7 @@ export function Discover({ children }: { children?: React.ReactNode }) {
                     alignItems: 'center',
                     justifyContent: 'center',
                     minHeight: 48,
-                    backgroundColor: category === d.category ? p.fg : p.inset,
+                    backgroundColor: category === d.category ? p.fg : 'transparent',
                     borderRadius: 24,
                   }}
                 >
@@ -77,23 +77,43 @@ export function Discover({ children }: { children?: React.ReactNode }) {
             </View>
           )}
           {!d.query && d.category === 'Stocks' ? (
-            <>
-              {' '}
-              <Button kind="secondary" href="/basket">
-                Stock baskets
-              </Button>
-              <Button kind="secondary" href="/loan">
-                Stock loans
-              </Button>
-            </>
+            <View style={{ gap: 4 }}>
+              {(['basket', 'loan'] as const).map((kind) => (
+                <Pressable
+                  key={kind}
+                  accessibilityRole="button"
+                  onPress={() => go(kind === 'basket' ? '/basket' : '/loan')}
+                  style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 68 }}
+                >
+                  <View style={{ flexDirection: 'row', paddingLeft: 8, width: 60, justifyContent: 'center' }}>
+                    {kind === 'basket' && d.assets.length ? (
+                      d.assets.slice(0, 3).map((asset) => (
+                        <View key={asset.id} style={{ marginLeft: -9, borderRadius: 15, borderColor: p.surface, borderWidth: 1 }}>
+                          <Logo src={asset.image} symbol={asset.symbol} size={24} />
+                        </View>
+                      ))
+                    ) : (
+                      <View style={{ padding: 10, backgroundColor: p.inset, borderRadius: 22 }}>
+                        <Icon name={kind === 'loan' ? 'wallet' : 'basket'} />
+                      </View>
+                    )}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <T role="rowTitle">{kind === 'basket' ? 'Build a basket' : 'Borrow USDC'}</T>
+                    <T role="rowSub">{kind === 'basket' ? 'Choose stocks and weights' : 'Use stock tokens as collateral'}</T>
+                  </View>
+                  <Icon name="caret-right" size={16} color={p.fg2} />
+                </Pressable>
+              ))}
+            </View>
           ) : null}
-          <T role="bodySm">
-            {d.query
-              ? 'Coins, issuers and Solana pools'
-              : d.category === 'Crypto'
-                ? 'Crypto prices · 24h change'
-                : 'Token averages · 24h change'}
-          </T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+            <T role="title" style={{ flex: 1 }}>
+              {d.query ? 'Markets' : d.category === 'Crypto' ? 'Crypto' : d.category === 'Stocks' ? 'Tokenized stocks' : 'Tokenized funds'}
+            </T>
+            <T role="credit">{view.currency} · 24h</T>
+          </View>
+          {!d.query && d.category !== 'Crypto' ? <T role="credit">Average token prices</T> : null}
           <PriceCredit at={d.at} stale={d.stale} locale={view.locale} />
           {d.busy && !d.assets.length ? <SkeletonRows count={3} /> : null}
           {d.assets.map((coin) => (

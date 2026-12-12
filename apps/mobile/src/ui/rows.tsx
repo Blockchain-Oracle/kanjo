@@ -3,7 +3,7 @@
  * holding row, the market row with its sparkline, the PnL strip (check 30) and the watchlist.
  * Values arrive already in the display currency; a missing price reads "No price".
  */
-import { type FiatCurrency, type HoldingLine, holdingMoney, pnlState, price, signedMoney, tokenAmount } from '@kanjo/domain'
+import { ago, type FiatCurrency, type HoldingLine, holdingMoney, pnlState, price, signedMoney, tokenAmount } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
 import type { Href } from 'expo-router'
 import type { ReactNode } from 'react'
@@ -109,7 +109,17 @@ export interface MarketCoin {
   sparkline: number[] | null
 }
 
-export function MarketRow({ coin, fxRate, currency, locale }: { coin: MarketCoin; fxRate: number | null; currency: FiatCurrency; locale: string }) {
+export function MarketRow({
+  coin,
+  fxRate,
+  currency,
+  locale,
+}: {
+  coin: MarketCoin
+  fxRate: number | null
+  currency: FiatCurrency
+  locale: string
+}) {
   const { width } = useWindowDimensions()
   const shown = coin.price == null || fxRate == null ? null : coin.price * fxRate
   return (
@@ -219,6 +229,12 @@ export function Watchlist({ view, credit = true }: { view: ViewState; credit?: b
     <View>
       <SectionHead title="Watchlist" action={<SeeAll href="/explore" text="Explore" />} />
       {watch.data ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
+          {credit ? <PriceCredit at={null} locale={view.locale} /> : null}
+          <T role="credit">{view.currency} · 24h</T>
+        </View>
+      ) : null}
+      {watch.data ? (
         <View style={{ gap: 2 }}>
           {watch.data.value.map((coin) => (
             <MarketRow key={coin.id} coin={coin} fxRate={view.fxRate} currency={view.currency} locale={view.locale} />
@@ -233,7 +249,9 @@ export function Watchlist({ view, credit = true }: { view: ViewState; credit?: b
       )}
       {watch.data && credit ? (
         <Credits>
-          <PriceCredit at={watch.data.sourceAt ?? watch.data.fetchedAt} stale={watch.data.stale} locale={view.locale} />
+          <T role="credit">
+            {watch.data.stale ? 'Prices saved' : 'Prices updated'} {ago(watch.data.sourceAt ?? watch.data.fetchedAt, view.locale)}
+          </T>
         </Credits>
       ) : null}
     </View>

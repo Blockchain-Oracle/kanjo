@@ -5,7 +5,16 @@ import { and, eq, inArray, desc } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { checkedTransaction, partial } from '../chain/payment'
-import { assetUnits, buildTrade, changed, marketEstimate, previewDeltas, tradeIntent, type TradeInput } from '../chain/trade'
+import {
+  assetUnits,
+  buildTrade,
+  changed,
+  marketEstimate,
+  targetEstimate,
+  previewDeltas,
+  tradeIntent,
+  type TradeInput,
+} from '../chain/trade'
 import { trades } from '../db/schema'
 import { ApiError, notFound } from '../lib/errors'
 import { clientIp, MissLimiter } from '../lib/limits'
@@ -16,6 +25,7 @@ const scope = z.object({ cluster: z.literal('mainnet'), wallet: AddressSchema })
 const request = z.object({
   cluster: z.literal('mainnet'),
   mint: AddressSchema,
+  counter: AddressSchema.optional(),
   amount: z.string().regex(/^\d{1,20}(?:\.\d{1,18})?$/),
   side: z.enum(['buy', 'sell']),
 })
@@ -45,7 +55,14 @@ const active = (wallet: string) =>
   and(eq(trades.cluster, 'mainnet'), eq(trades.wallet, wallet), inArray(trades.status, ['approving', 'sent', 'checking']))
 const row = (wallet: string, id: string) => and(eq(trades.id, id), eq(trades.wallet, wallet), eq(trades.cluster, 'mainnet'))
 function replay(r: Trade, input: TradeInput) {
-  if (r.mint !== input.mint || r.review.amount !== input.amount || r.review.side !== input.side) throw changed()
+  if (
+    r.mint !== input.mint ||
+    r.review.counter !== input.counter ||
+    r.review.amount !== input.amount ||
+    r.review.side !== input.side ||
+    r.review.minimumReceive !== input.minimumReceive
+  )
+    throw changed()
   return present(r)
 }
 export function tradeRoutes(s: Services) {
@@ -60,41 +77,60 @@ export function tradeRoutes(s: Services) {
       limits.take(clientIp(c))
       return c.json(await marketEstimate(s, c.req.valid('json')))
     })
-    .post('/trades/prepare', auth, valid('json', request.extend({ wallet: AddressSchema, intent: PublicIdSchema })), async (c) => {
-      const { mint, side, amount, wallet, intent } = c.req.valid('json')
-      verify(wallet, c.var.session.wallets)
+    .post('/trades/target', valid('json', request), async (c) => {
       limits.take(clientIp(c))
-      const input = { mint, side, amount }
-      const key = and(eq(trades.wallet, wallet), eq(trades.cluster, 'mainnet'), eq(trades.intent, intent))
-      const [old] = await s.db.select().from(trades).where(key)
-      if (old) return c.json(replay(old, input))
-      const [live] = await s.db.select({ id: trades.id }).from(trades).where(active(wallet))
-      if (live) throw busy()
-      const ticket = await buildTrade(s, wallet, input)
-      return c.json(
-        await s.db.transaction(async (tx) => {
-          await lockMarket(tx, wallet, false)
-          const [previous] = await tx.select().from(trades).where(key)
-          if (previous) return replay(previous, input)
-          const [pending] = await tx.select({ id: trades.id }).from(trades).where(active(wallet))
-          if (pending) throw busy()
-          await tx
-            .update(trades)
-            .set({ status: 'expired', updatedAt: new Date() })
-            .where(and(eq(trades.wallet, wallet), eq(trades.status, 'quoted')))
-          const [item] = await tx
-            .insert(trades)
-            .values({ ...ticket, status: 'quoted', intent })
-            .returning()
-          if (!item) throw changed()
-          return present(item)
-        }),
-      )
+      return c.json(await targetEstimate(s, c.req.valid('json')))
     })
+    .post(
+      '/trades/prepare',
+      auth,
+      valid('json', request.extend({ wallet: AddressSchema, intent: PublicIdSchema, minimumReceive: request.shape.amount.optional() })),
+      async (c) => {
+        const { mint, counter, side, amount, wallet, intent, minimumReceive } = c.req.valid('json')
+        verify(wallet, c.var.session.wallets)
+        limits.take(clientIp(c))
+        const input = { mint, counter, side, amount, minimumReceive }
+        const key = and(eq(trades.wallet, wallet), eq(trades.cluster, 'mainnet'), eq(trades.intent, intent))
+        const [old] = await s.db.select().from(trades).where(key)
+        if (old) return c.json(replay(old, input))
+        const [live] = await s.db.select({ id: trades.id }).from(trades).where(active(wallet))
+        if (live) throw busy()
+        const ticket = await buildTrade(s, wallet, input)
+        return c.json(
+          await s.db.transaction(async (tx) => {
+            await lockMarket(tx, wallet, false)
+            const [previous] = await tx.select().from(trades).where(key)
+            if (previous) return replay(previous, input)
+            const [pending] = await tx.select({ id: trades.id }).from(trades).where(active(wallet))
+            if (pending) throw busy()
+            await tx
+              .update(trades)
+              .set({ status: 'expired', updatedAt: new Date() })
+              .where(and(eq(trades.wallet, wallet), eq(trades.status, 'quoted')))
+            const [item] = await tx
+              .insert(trades)
+              .values({ ...ticket, status: 'quoted', intent })
+              .returning()
+            if (!item) throw changed()
+            return present(item)
+          }),
+        )
+      },
+    )
     .post(
       '/trades/approve',
       auth,
-      valid('json', order.extend({ mint: AddressSchema, raw: z.string(), minRaw: z.string(), fee: z.string(), rent: z.string() })),
+      valid(
+        'json',
+        order.extend({
+          mint: AddressSchema,
+          counter: AddressSchema.optional(),
+          raw: z.string(),
+          minRaw: z.string(),
+          fee: z.string(),
+          rent: z.string(),
+        }),
+      ),
       async (c) => {
         const approval = c.req.valid('json'),
           { wallet, id } = approval
@@ -109,6 +145,7 @@ export function tradeRoutes(s: Services) {
             if (
               r.status !== 'quoted' ||
               q.mint !== approval.mint ||
+              q.counter !== approval.counter ||
               q.raw !== approval.raw ||
               q.minRaw !== approval.minRaw ||
               q.fee !== approval.fee ||
@@ -120,6 +157,12 @@ export function tradeRoutes(s: Services) {
             if (live) throw busy()
             const facts = await assetUnits(s, q)
             if (
+              facts.from.mint !== q.input ||
+              facts.to.mint !== q.output ||
+              (q.counter &&
+                (facts.other.multiplier !== q.other?.multiplier ||
+                  facts.other.program !== q.other?.program ||
+                  facts.other.decimals !== q.other?.decimals)) ||
               facts.multiplier !== q.multiplier ||
               facts.decimals !== q.decimals ||
               String(facts.qty) !== q.raw ||

@@ -1,5 +1,5 @@
 import { useCashOut } from '@kanjo/api-client'
-import { quotedFiat, FIAT_CURRENCIES } from '@kanjo/domain'
+import { quotedFiat } from '@kanjo/domain'
 import { router, useLocalSearchParams } from 'expo-router'
 import * as Browser from 'expo-web-browser'
 import { TextInput, View } from 'react-native'
@@ -9,6 +9,8 @@ import { usePrefs, useActiveWallet } from '@/lib/prefs'
 import { useSession, isSignedIn } from '@/lib/session'
 import { useEmber } from '@/lib/theme'
 import { useNow } from '@/lib/view'
+import { MoneyCurrency } from '@/ui/preferences'
+import { Sheet } from '@/ui/sheet'
 import { Screen } from '@/ui/screen'
 import { Button, ClusterChip, Option, Row, TextButton } from '@/ui/parts'
 import { T, FACE } from '@/ui/text'
@@ -41,62 +43,6 @@ export default function CashOut() {
   const spread = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 } as const
   const panel = { backgroundColor: p.inset, padding: 18, borderRadius: 22, gap: 12, borderWidth: 1, borderColor: p.line }
   const input = { fontSize: 16, fontFamily: FACE[400], color: p.fg, minHeight: 50, padding: 10, backgroundColor: p.inset, borderRadius: 14 }
-  if (picker)
-    return (
-      <Screen
-        kind="pushed"
-        title={picker === 'country' ? 'Choose country' : picker === 'method' ? 'Payout method' : 'Payout currency'}
-        dock={
-          <Button
-            kind="secondary"
-            onPress={() => {
-              f.setPicker(null)
-              f.setFilter('')
-            }}
-          >
-            Cancel
-          </Button>
-        }
-      >
-        <View style={{ gap: 10 }}>
-          {picker === 'country' ? (
-            <>
-              <TextInput
-                accessibilityLabel="Search countries"
-                style={input}
-                placeholderTextColor={p.fg2}
-                placeholder="Search countries"
-                value={f.filter}
-                onChangeText={f.setFilter}
-                autoCorrect={false}
-              />
-              {f.countries.map((c) => (
-                <Option
-                  key={c.code}
-                  checked={c.code === terms?.country}
-                  title={c.name}
-                  onSelect={() => f.edit({ country: c.code, method: undefined })}
-                />
-              ))}
-              {!f.countries.length && <T>No countries match.</T>}
-            </>
-          ) : picker === 'method' ? (
-            terms?.methods.map((m) => (
-              <Option key={m.id} title={m.name} checked={f.choice?.id === m.id} onSelect={() => f.edit({ method: m.id })} />
-            ))
-          ) : (
-            FIAT_CURRENCIES.map((code) => (
-              <Option
-                key={code}
-                checked={d.currency === code}
-                title={code}
-                onSelect={() => f.edit({ currency: code, method: undefined })}
-              />
-            ))
-          )}
-        </View>
-      </Screen>
-    )
   return (
     <Screen
       kind="pushed"
@@ -175,6 +121,7 @@ export default function CashOut() {
                 accessibilityLabel="Amount to sell"
                 editable={!f.busy}
                 keyboardType="decimal-pad"
+                returnKeyType="done"
                 value={d.amount}
                 maxLength={18}
                 placeholder="0.00"
@@ -184,7 +131,12 @@ export default function CashOut() {
               />
               <View style={spread}>
                 <T role="bodySm">Payout currency</T>
-                <TextButton onPress={() => f.setPicker('currency')}>{d.currency} ▾</TextButton>
+                <MoneyCurrency
+                  title="Payout currency"
+                  currency={d.currency}
+                  disabled={f.busy}
+                  select={(currency) => f.edit({ currency, method: undefined })}
+                />
               </View>
               {q && (
                 <>
@@ -253,6 +205,43 @@ export default function CashOut() {
           </>
         )}
       </View>
+      <Sheet
+        open={!!picker}
+        onClose={() => {
+          f.setPicker(null)
+          f.setFilter('')
+        }}
+        title={picker === 'country' ? 'Choose country' : 'Payout method'}
+      >
+        <View style={{ gap: 10 }}>
+          {picker === 'country' ? (
+            <>
+              <TextInput
+                accessibilityLabel="Search countries"
+                style={input}
+                placeholderTextColor={p.fg2}
+                placeholder="Search countries"
+                value={f.filter}
+                onChangeText={f.setFilter}
+                autoCorrect={false}
+              />
+              {f.countries.map((c) => (
+                <Option
+                  key={c.code}
+                  checked={c.code === terms?.country}
+                  title={c.name}
+                  onSelect={() => f.edit({ country: c.code, method: undefined })}
+                />
+              ))}
+              {!f.countries.length && <T>No countries match.</T>}
+            </>
+          ) : picker === 'method' ? (
+            terms?.methods.map((m) => (
+              <Option key={m.id} title={m.name} checked={f.choice?.id === m.id} onSelect={() => f.edit({ method: m.id })} />
+            ))
+          ) : null}
+        </View>
+      </Sheet>
     </Screen>
   )
 }

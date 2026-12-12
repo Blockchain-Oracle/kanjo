@@ -1,4 +1,6 @@
-import { useSend } from '@kanjo/api-client'
+import { useState } from 'react'
+import { Sheet } from '@/ui/sheet'
+import { useSend, useAssetBalance } from '@kanjo/api-client'
 import { CLUSTERS, shortAddress } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
@@ -15,13 +17,15 @@ import { T, FACE } from '@/ui/text'
 
 export default function Send() {
   const { to, resume } = useLocalSearchParams<{ to?: string; resume?: string }>()
-  const { cluster, currency } = usePrefs()
+  const { cluster, currency, hidden } = usePrefs()
   const wallet = useActiveWallet()
   const sender = wallet?.cluster === cluster ? wallet.address : undefined
   const session = useSession(),
     now = useNow()
   const verified = isSignedIn(sender, session) && Date.parse(session?.expiresAt ?? '') > now
   const p = useEmber()
+  const [contacts, openContacts] = useState(false)
+  const balance = useAssetBalance(queries, cluster, hidden ? '' : (sender ?? ''), CLUSTERS[cluster].usdcMint)
   const rates = useQuery(queries.rates())
   const stores = useSendStores(cluster, verified ? sender : undefined, resume)
   const s = useSend({
@@ -45,6 +49,11 @@ export default function Send() {
     color: p.fg,
     fontFamily: FACE[400],
   }
+  const hasContacts = verified && !!(s.saved.length || s.previous.length)
+  function select(to: string) {
+    s.edit({ to })
+    openContacts(false)
+  }
   return (
     <Screen
       kind="pushed"
@@ -60,7 +69,10 @@ export default function Send() {
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <T role="rowTitle">Recipient</T>
-            <TextButton onPress={() => router.push('/scan')}>Scan QR</TextButton>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              {hasContacts ? <TextButton onPress={() => openContacts(true)}>Contacts</TextButton> : null}
+              <TextButton onPress={() => router.push('/scan')}>Scan QR</TextButton>
+            </View>
           </View>
           <TextInput
             editable={!s.busy}
@@ -99,7 +111,7 @@ export default function Send() {
             </>
           )}
         </View>
-        <View style={{ padding: 16, gap: 8, borderRadius: 22, borderWidth: 1, borderColor: p.line }}>
+        <View style={{ padding: 16, gap: 8, borderRadius: 22, backgroundColor: p.inset }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <T role="rowTitle" style={{ flex: 1 }}>
               You send
@@ -111,12 +123,13 @@ export default function Send() {
             editable={!s.busy}
             accessibilityLabel="USDC amount"
             keyboardType="decimal-pad"
+            returnKeyType="done"
             value={s.amount}
             maxLength={21}
             placeholder="0.00"
             placeholderTextColor={p.fg2}
-            style={{ fontFamily: FACE[300], fontSize: s.amount.length > 10 ? 25 : 44, color: p.fg, minHeight: 64 }}
-            onChangeText={(amount) => s.edit({ amount })}
+            style={{ fontFamily: FACE[500], fontSize: s.amount.length > 10 ? 25 : 44, color: p.fg, minHeight: 64 }}
+            onChangeText={(amount) => s.edit({ amount: amount.replace(',', '.') })}
           />
           {s.amountError ? (
             <T role="bodySm" tone="fail">
@@ -124,6 +137,7 @@ export default function Send() {
             </T>
           ) : null}
           <T role="rowSub" tone="fg2">
+            {balance.amount != null ? balance.amount + ' USDC held · ' : ''}
             {sender ? 'From ' + shortAddress(sender) + ' · ' : ''}Solana {CLUSTERS[cluster].label}
           </T>
         </View>
@@ -137,33 +151,37 @@ export default function Send() {
             Start another send
           </Button>
         ) : null}
-        {verified && s.saved.length > 0 ? (
-          <View>
-            <T role="rowTitle">Saved on this device</T>
-            {s.saved.map((item) => (
-              <Row
-                key={item.address}
-                glyph="wallet"
-                title={item.name}
-                sub={shortAddress(item.address)}
-                onPress={() => s.edit({ to: item.address })}
-              />
-            ))}
-          </View>
-        ) : null}
-        {verified && s.previous.length > 0 ? (
-          <View>
-            <T role="rowTitle">Recent recipients</T>
-            {s.previous.map((item) => (
-              <Row
-                key={item}
-                glyph="clock-counter-clockwise"
-                title={shortAddress(item)}
-                sub="Sent on this network"
-                onPress={() => s.edit({ to: item })}
-              />
-            ))}
-          </View>
+        {hasContacts ? (
+          <Sheet title="Choose recipient" open={contacts} onClose={() => openContacts(false)}>
+            {verified && s.saved.length > 0 ? (
+              <View>
+                <T role="rowTitle">Saved on this device</T>
+                {s.saved.map((item) => (
+                  <Row
+                    key={item.address}
+                    glyph="wallet"
+                    title={item.name}
+                    sub={shortAddress(item.address)}
+                    onPress={() => select(item.address)}
+                  />
+                ))}
+              </View>
+            ) : null}
+            {verified && s.previous.length > 0 ? (
+              <View>
+                <T role="rowTitle">Recent recipients</T>
+                {s.previous.map((item) => (
+                  <Row
+                    key={item}
+                    glyph="clock-counter-clockwise"
+                    title={shortAddress(item)}
+                    sub="Sent on this network"
+                    onPress={() => select(item)}
+                  />
+                ))}
+              </View>
+            ) : null}
+          </Sheet>
         ) : null}
       </View>
     </Screen>

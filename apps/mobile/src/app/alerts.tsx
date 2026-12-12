@@ -339,6 +339,7 @@ function Center({ wallet, seed, review }: { wallet: string; seed: AlertSeed; rev
                           accessibilityLabel={'Threshold in ' + a.unit}
                           style={{ ...field, fontSize: rule.threshold.length > 12 ? 20 : 32, paddingHorizontal: 0 }}
                           keyboardType="decimal-pad"
+                          returnKeyType="done"
                           placeholder="0.00"
                           placeholderTextColor={p.fg2}
                           value={rule.threshold}

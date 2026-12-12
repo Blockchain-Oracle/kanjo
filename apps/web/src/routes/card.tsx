@@ -1,5 +1,6 @@
+import { MoneyCurrency } from '@/ui/preferences'
 import { useFunding } from '@kanjo/api-client'
-import { cardMethods, CLUSTERS, FIAT_CURRENCIES, isFiatCurrency, lockedFiat, PublicIdSchema } from '@kanjo/domain'
+import { cardMethods, CLUSTERS, lockedFiat, PublicIdSchema } from '@kanjo/domain'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { api } from '@/lib/api'
 import { useCardStore } from '@/lib/funding'
@@ -118,21 +119,12 @@ function Card() {
                 <label className="row-title" htmlFor="card-amount">
                   You pay
                 </label>
-                <label className="bill-select">
-                  <select
-                    aria-label="Payment currency"
-                    disabled={f.busy}
-                    value={d.currency}
-                    onChange={(e) => {
-                      const currency = e.target.value
-                      if (isFiatCurrency(currency)) f.edit({ currency })
-                    }}
-                  >
-                    {FIAT_CURRENCIES.map((code) => (
-                      <option key={code}>{code}</option>
-                    ))}
-                  </select>
-                </label>
+                <MoneyCurrency
+                  title="Payment currency"
+                  currency={d.currency}
+                  disabled={f.busy}
+                  select={(currency) => f.edit({ currency })}
+                />
               </div>
               <input
                 id="card-amount"

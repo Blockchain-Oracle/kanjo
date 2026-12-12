@@ -30,9 +30,12 @@ export default function Activity() {
         <Feed key={cluster + address} address={address} cluster={cluster} hidden={hidden} />
       ) : (
         <View style={{ gap: 16 }}>
-          <StatusBlock title="Your payments and requests" glyph="clock-counter-clockwise">
+          <StatusBlock center tone="ember" title="Your payments and requests" glyph="clock-counter-clockwise">
             <T role="bodySm">Sign in with your wallet to see its {CLUSTERS[cluster].label} history and receipts.</T>
           </StatusBlock>
+          <Button href="/request" kind="secondary">
+            Request money
+          </Button>
           <Button href={{ pathname: '/connect', params: { then: '/activity' } }}>{address ? 'Verify this wallet' : 'Set up wallet'}</Button>
         </View>
       )}
@@ -202,6 +205,19 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
                 : 'Your requests and payments will appear here.'
               : 'Try another search or filter.'}
           </T>
+          {a.filter === 'All' && !a.input ? (
+            <Button href="/request">Request money</Button>
+          ) : (
+            <Button
+              kind="secondary"
+              onPress={() => {
+                a.setFilter('All')
+                a.setInput('')
+              }}
+            >
+              Clear filters
+            </Button>
+          )}
         </StatusBlock>
       ) : null}
       {!only &&

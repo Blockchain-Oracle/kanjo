@@ -43,11 +43,15 @@ function Activity() {
         {address && signed ? (
           <Feed key={cluster + address} address={address} cluster={cluster} hidden={hidden} />
         ) : (
-          <section className="bill-card">
+          <section className="bill-card activity-start">
+            <Icon name="clock-counter-clockwise" />
             <h2 className="title">Your payments and requests</h2>
             <p className="body-sm">Sign in with your wallet to see its {CLUSTERS[cluster].label} history and receipts.</p>
             <Link className="button" to="/connect" search={{ then: '/activity' }}>
               {address ? 'Verify this wallet' : 'Set up wallet'}
+            </Link>
+            <Link className="button secondary" to="/request">
+              Request money
             </Link>
           </section>
         )}
@@ -211,6 +215,21 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
                 : 'Your requests and payments will appear here.'
               : 'Try another search or filter.'}
           </p>
+          {a.filter === 'All' && !a.input ? (
+            <Link className="button" to="/request">
+              Request money
+            </Link>
+          ) : (
+            <button
+              className="button secondary"
+              onClick={() => {
+                a.setFilter('All')
+                a.setInput('')
+              }}
+            >
+              Clear filters
+            </button>
+          )}
         </div>
       ) : null}
       {!only &&

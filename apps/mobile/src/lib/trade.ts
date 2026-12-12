@@ -15,10 +15,11 @@ export function useTrader() {
     ? wallet.address
     : ''
 }
-export function useTradeTicket(mint: string, side: Side, address: string, resume?: string, alert?: string) {
+export function useTradeTicket(mint: string, side: Side, address: string, resume?: string, alert?: string, counter?: string) {
   const origin = useTradeOrigin(api, address, mint, LOCALE, alert)
   const fromAlert = alert ? alert + '.' : ''
-  const key = 'kanjo.trade.mainnet.' + mint + '.' + side + '.' + fromAlert
+  const prefix = 'kanjo.trade.mainnet.' + mint + '.' + (counter ? counter + '.' : '')
+  const key = prefix + side + '.' + fromAlert
   const guest = useMemo(() => stored(key + 'guest', () => newTrade(side), parseTrade), [key, side])
   const draft = useMemo(() => (address ? stored(key + address, () => newTrade(side), parseTrade) : guest), [address, key, side, guest])
   useEffect(() => {
@@ -29,17 +30,34 @@ export function useTradeTicket(mint: string, side: Side, address: string, resume
     guest.set(newTrade(side))
   }, [resume, address, draft, guest, side])
   const { signTransfer, checkWallet, device } = useTransferWallet('mainnet', address)
-  const t = useTrade(api, queries, mint, address, draft, useNow(1000), LOCALE, checkWallet)
-  const then = '/trade?mint=' + mint + '&side=' + side + '&resume=' + t.d.intent + (alert ? '&alert=' + alert : '')
+  const wallet = useActiveWallet()
+  const t = useTrade(
+    api,
+    queries,
+    mint,
+    address,
+    draft,
+    useNow(1000),
+    LOCALE,
+    checkWallet,
+    wallet?.cluster === 'mainnet' ? wallet.address : '',
+    counter,
+  )
+  const then =
+    '/trade?mint=' +
+    mint +
+    (counter ? '&counter=' + counter : '') +
+    '&side=' +
+    side +
+    '&resume=' +
+    t.d.intent +
+    (alert ? '&alert=' + alert : '')
   function flip(go: (next: Side) => void) {
     if (t.busy) return
     const next = t.d.side === 'buy' ? 'sell' : 'buy'
-    const opposite = stored(
-      'kanjo.trade.mainnet.' + mint + '.' + next + '.' + fromAlert + (address || 'guest'),
-      () => newTrade(next),
-      parseTrade,
-    )
-    if (!opposite.get().last) opposite.set({ ...newTrade(next), amount: t.estimate && t.seconds ? t.estimate.receive : '' })
+    const opposite = stored(prefix + next + '.' + fromAlert + (address || 'guest'), () => newTrade(next), parseTrade)
+    if (!opposite.get().last)
+      opposite.set({ ...newTrade(next), amount: t.receiveValue || t.payValue, target: !t.receiveValue && !!t.payValue })
     go(next)
   }
   return { ...t, then, signTransfer, device, flip, origin }

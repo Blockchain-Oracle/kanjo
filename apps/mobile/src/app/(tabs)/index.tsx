@@ -11,7 +11,8 @@ import type { FlagCode } from '@kanjo/tokens'
 import { Discover } from '@/ui/discovery'
 import { NetworkSheet, CurrencySheet } from '@/ui/preferences'
 import { useState, type ReactNode } from 'react'
-import { Platform, Pressable, View } from 'react-native'
+import { EmberCorner } from '@/ui/corner'
+import { Platform, Pressable, View, useWindowDimensions } from 'react-native'
 
 import { queries } from '@/lib/api'
 import { setPrefs, useActiveWallet, type DeviceWallet } from '@/lib/prefs'
@@ -51,6 +52,9 @@ const HOME_ROWS = 10
 
 export default function Home() {
   const view = useView()
+  const p = useEmber()
+  const { width, fontScale } = useWindowDimensions()
+  const compact = width / fontScale < 382
   const wallet = useActiveWallet()
   const [sheet, setSheet] = useState<'more' | 'wallets' | 'network' | 'currency' | null>(null)
   return (
@@ -65,8 +69,10 @@ export default function Home() {
           <WalletChip address={wallet.address} onOpen={() => setSheet('wallets')} />
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <CometMark width={28} />
-            <T role="title">Kanjo</T>
+            <CometMark width={compact ? 21 : 28} />
+            <T role="title" style={{ fontSize: compact ? 19 : 22 }}>
+              Kanjo
+            </T>
           </View>
         )
       }
@@ -82,14 +88,24 @@ export default function Home() {
               >
                 <Flag code={CURRENCY_FLAG[view.currency] as FlagCode} size={18} />
                 <T role="small">{view.currency}</T>
+                {!compact ? <Icon name="caret-down" size={12} color={p.fg2} /> : null}
               </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Network"
                 onPress={() => setSheet('network')}
-                style={{ minHeight: 48, paddingHorizontal: 6, justifyContent: 'center' }}
+                style={{
+                  minHeight: 48,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingHorizontal: compact ? 2 : 6,
+                  justifyContent: 'center',
+                }}
               >
-                <T role="rowTitle">{view.cluster === 'devnet' ? 'Devnet' : 'Mainnet'}</T>
+                <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: p.ember }} />
+                <T role="small">{view.cluster === 'devnet' ? 'Devnet' : 'Mainnet'}</T>
+                {!compact ? <Icon name="caret-down" size={12} color={p.fg2} /> : null}
               </Pressable>
             </>
           ) : null}
@@ -121,6 +137,7 @@ function GuestHome({ view, onMore }: { view: ViewState; onMore: () => void }) {
   return (
     <Discover>
       <Card style={{ padding: 18, gap: 12 }}>
+        <EmberCorner top />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <T role="title" accessibilityRole="header">
             Your wallet
@@ -135,13 +152,13 @@ function GuestHome({ view, onMore }: { view: ViewState; onMore: () => void }) {
         <T role="bodySm">
           {mainnet
             ? 'Set up a wallet to see your balance on Mainnet. Mainnet uses real money.'
-            : 'See your balance on Devnet. Test tokens have no cash value.'}
+            : 'See your balance and holdings on Devnet. Test tokens have no cash value.'}
         </T>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           <Button small glyph="wallet" style={{ flexGrow: 1, minHeight: 48 }} href="/connect">
             Set up wallet
           </Button>
-          <Button small kind="secondary" style={{ flexGrow: 1, minHeight: 48 }} href="/test-funds">
+          <Button small kind="secondary" glyph="drop" style={{ flexGrow: 1, minHeight: 48 }} href="/test-funds">
             Test funds
           </Button>
         </View>

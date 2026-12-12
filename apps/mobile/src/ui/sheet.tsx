@@ -5,16 +5,7 @@
  * native form sheet draws no handle on Android.
  */
 import { useEffect, useState, type ReactNode } from 'react'
-import {
-  AccessibilityInfo,
-  Animated,
-  Easing,
-  Modal,
-  Pressable,
-  ScrollView,
-  View,
-  useWindowDimensions,
-} from 'react-native'
+import { AccessibilityInfo, Animated, Easing, Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { mix, useEmber } from '@/lib/theme'
@@ -82,7 +73,7 @@ export function Sheet({
           left: 0,
           right: 0,
           bottom: 0,
-          maxHeight: height * 0.92,
+          maxHeight: height * 0.82,
           backgroundColor: p.raised,
           borderTopLeftRadius: 28,
           borderTopRightRadius: 28,
@@ -94,10 +85,22 @@ export function Sheet({
         }}
       >
         <ScrollView
+          keyboardShouldPersistTaps="handled"
           bounces={false}
           contentContainerStyle={{ paddingTop: 8, paddingHorizontal: gutter, paddingBottom: 16 + insets.bottom }}
         >
-          <View style={{ width: 32, height: 4, borderRadius: 999, backgroundColor: p.fg3, opacity: 0.5, alignSelf: 'center', marginTop: 6, marginBottom: 14 }} />
+          <View
+            style={{
+              width: 32,
+              height: 4,
+              borderRadius: 999,
+              backgroundColor: p.fg3,
+              opacity: 0.5,
+              alignSelf: 'center',
+              marginTop: 6,
+              marginBottom: 14,
+            }}
+          />
           {title ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
               <T role="title" accessibilityRole="header">

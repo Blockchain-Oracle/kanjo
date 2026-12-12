@@ -1,6 +1,6 @@
-import { getCreateAccountInstruction } from '@solana-program/system'
+import { getCreateAccountInstruction, getCreateAccountWithSeedInstruction } from '@solana-program/system'
 import { randomUUID } from 'node:crypto'
-import { CLUSTERS, QUOTE_TTL_MS, SLIPPAGE_BPS, usdcNetwork } from '@kanjo/domain'
+import { divCeil, formatDecimal, parseDecimal, shownToRawAtLeast, CLUSTERS, QUOTE_TTL_MS, SLIPPAGE_BPS, usdcNetwork } from '@kanjo/domain'
 import { rawToShown, shownToRaw } from '@kanjo/solana'
 import {
   getCloseAccountInstruction,
@@ -15,6 +15,7 @@ import {
   compileTransaction,
   compressTransactionMessageUsingAddressLookupTables,
   createNoopSigner,
+  createAddressWithSeed,
   createTransactionMessage,
   fetchAddressesForLookupTables,
   getBase64EncodedWireTransaction,
@@ -25,7 +26,7 @@ import {
   type Transaction,
   type TransactionMessageBytesBase64,
 } from '@solana/kit'
-import { ApiError, badRequest } from '../lib/errors'
+import { ApiError, badRequest, ProviderError } from '../lib/errors'
 import { MAINNET_USDC } from '../market/service'
 import type { Services } from '../services'
 import { referenceSigner } from '../routes/requests'
@@ -34,7 +35,7 @@ import { hash } from './payment'
 import { simulateAtSnapshot } from './rpc'
 import { SOL_MINT, TOKEN_PROGRAM, TOKEN_2022_PROGRAM } from './service'
 
-export type TradeInput = { mint: string; side: 'buy' | 'sell'; amount: string }
+export type TradeInput = { mint: string; counter?: string; side: 'buy' | 'sell'; amount: string; minimumReceive?: string }
 export type TradeReceipt = {
   signature: string
   slot: string
@@ -54,20 +55,14 @@ export const tradeIntent = (r: { id: string; reference: string }) => ({
   cluster: 'mainnet' as const,
   reference: r.reference,
 })
-export async function assetUnits(s: Services, req: TradeInput) {
-  if (usdcNetwork(req.mint)) throw badRequest('Choose a token to trade against USDC.')
-  const facts = await s.chain.mintFacts('mainnet', req.mint)
+async function tradingMint(s: Services, mint: string) {
+  if (usdcNetwork(mint)) throw badRequest('Choose a different Solana market.')
+  const facts = await s.chain.mintFacts('mainnet', mint)
   if (!facts || 'notAMint' in facts || !facts.program || !facts.multiplier || facts.decimals == null || facts.decimals > 18)
     throw badRequest('Couldn’t verify the trading units for this mint.')
-  const buy = req.side === 'buy'
-  const digits = buy ? 6 : facts.decimals
-  const qty = shownToRaw(req.amount, digits, buy ? '1' : facts.multiplier)
-  if (!qty || qty > 18446744073709551615n || (req.amount.split('.')[1]?.length ?? 0) > digits)
-    throw badRequest('Enter a positive amount with up to ' + digits + ' decimal places.')
   if (facts.multiplierChangesAt && Date.parse(facts.multiplierChangesAt) < Date.now() + 120_000) throw changed()
   return {
-    buy,
-    qty,
+    mint,
     decimals: facts.decimals,
     multiplier: facts.multiplier,
     symbol: facts.symbol,
@@ -75,9 +70,24 @@ export async function assetUnits(s: Services, req: TradeInput) {
     program: facts.program === 'token-2022' ? TOKEN_2022_PROGRAM : TOKEN_PROGRAM,
   }
 }
+const cash = { mint: MAINNET_USDC, decimals: 6, multiplier: '1', symbol: 'USDC', controls: [], program: TOKEN_PROGRAM }
+async function pairUnits(s: Services, req: TradeInput) {
+  if (req.counter === req.mint) throw badRequest('Choose two different assets.')
+  const [asset, other] = await Promise.all([tradingMint(s, req.mint), req.counter ? tradingMint(s, req.counter) : cash])
+  const buy = req.side === 'buy'
+  return { ...asset, buy, other, from: buy ? other : asset, to: buy ? asset : other }
+}
+export async function assetUnits(s: Services, req: TradeInput) {
+  const pair = await pairUnits(s, req)
+  const { decimals: digits, multiplier } = pair.from
+  const qty = shownToRaw(req.amount, digits, multiplier)
+  if (!qty || qty > 18446744073709551615n || (req.amount.split('.')[1]?.length ?? 0) > digits)
+    throw badRequest('Enter a positive amount with up to ' + digits + ' decimal places.')
+  return { ...pair, qty }
+}
 export async function marketEstimate(s: Services, req: TradeInput) {
   const u = await assetUnits(s, req)
-  const q = await s.jupiter.quote(req.side, req.mint, String(u.qty))
+  const q = await s.jupiter.quote(req.side, req.mint, String(u.qty), req.counter)
   if (!q.ok) throw new ApiError(409, 'trade-no-route', 'No Jupiter route is available for this amount.')
   const { inAmount, outAmount, minimumOut, slippageBps } = q.quote
   if (
@@ -94,13 +104,60 @@ export async function marketEstimate(s: Services, req: TradeInput) {
     cluster: 'mainnet' as const,
     amount: req.amount,
     multiplier: u.multiplier,
+    counterMultiplier: u.other.multiplier,
     controls: u.controls,
-    pay: rawToShown(u.qty, u.buy ? 6 : u.decimals, u.buy ? '1' : u.multiplier),
-    receive: rawToShown(BigInt(outAmount), u.buy ? u.decimals : 6, u.buy ? u.multiplier : '1'),
-    minimum: rawToShown(BigInt(minimumOut), u.buy ? u.decimals : 6, u.buy ? u.multiplier : '1'),
+    pay: rawToShown(u.qty, u.from.decimals, u.from.multiplier),
+    receive: rawToShown(BigInt(outAmount), u.to.decimals, u.to.multiplier),
+    minimum: rawToShown(BigInt(minimumOut), u.to.decimals, u.to.multiplier),
   }
 }
+/** Size an exact-input trade from a desired *minimum* receive amount.
+ * An ExactOut route is only a sizing hint. Re-quote in the direction that will
+ * actually execute, check the worst fill and bind that minimum to the review. */
+export async function targetEstimate(s: Services, req: TradeInput) {
+  const u = await pairUnits(s, req)
+  const { mint: input, decimals: inDecimals, multiplier: inScale } = u.from
+  const { mint: output, decimals: outDecimals, multiplier: outScale } = u.to
+  const due = shownToRawAtLeast(req.amount, outDecimals, outScale)
+  const limit = 18446744073709551615n
+  if (!due || due > limit || (req.amount.split('.')[1]?.length ?? 0) > outDecimals)
+    throw badRequest('Enter a positive target with up to ' + outDecimals + ' decimal places.')
+  const reverse = await s.jupiter.paymentQuote(input, String(due), 'ExactOut', output).catch((err: unknown) => {
+    // The output router can fail independently on large orders. The forward
+    // path still requires a validated, live market quote and minimum.
+    if (err instanceof ProviderError && err.provider === 'jupiter' && err.status != null && err.status >= 500) return null
+    throw err
+  })
+  let qty: bigint
+  if (reverse) {
+    const q = validated(reverse, input, 'ExactOut', due, output)
+    qty = BigInt(q.otherAmountThreshold)
+  } else {
+    // Some venues only support exact input. Use a real forward quote for the initial size.
+    const unit = 10n ** BigInt(inDecimals)
+    const probe = await s.jupiter.quote(req.side, req.mint, String(unit), req.counter)
+    if (!probe.ok || !/^\d+$/.test(probe.quote.minimumOut) || BigInt(probe.quote.minimumOut) === 0n)
+      throw new ApiError(409, 'trade-no-route', 'No quote for this target. Try entering the amount to pay.')
+    qty = divCeil(unit * due, BigInt(probe.quote.minimumOut))
+  }
+  for (let pass = 0; pass < 3; pass++) {
+    if (!qty || qty > limit) break
+    // Represent the input as display units that round-trip through the regular form.
+    const scale = parseDecimal(inScale)
+    const shown = formatDecimal({ digits: divCeil(qty * scale.digits, 10n ** BigInt(scale.scale)), scale: inDecimals })
+    const q = await marketEstimate(s, { ...req, amount: shown })
+    if (q.multiplier !== u.multiplier || q.counterMultiplier !== u.other.multiplier) throw changed()
+    const min = BigInt(q.minimumOut)
+    if (min >= due && (min * 1000n <= due * 1002n || qty === 1n || (pass === 2 && min * 100n <= due * 102n))) return q
+    if (min * 2n < due) break
+    qty = divCeil(BigInt(q.inAmount) * due * 10001n, min * 10000n)
+  }
+  throw new ApiError(409, 'target-unavailable', 'Can’t quote that amount right now. Try a smaller target or enter the amount to pay.')
+}
+
 type Ticket = TradeInput & {
+  bridge?: string
+  other?: { symbol: string; program: string; decimals: number; multiplier: string; issuer: string | null; controls: string[] }
   wallet: string
   input: string
   output: string
@@ -132,10 +189,10 @@ export type TradeReview = Ticket & {
   solBalance: string
 }
 export const outputText = (r: Ticket, amount: bigint) =>
-  r.side === 'buy' ? rawToShown(amount, r.decimals, r.multiplier) : rawToShown(amount, 6)
+  r.side === 'buy' ? rawToShown(amount, r.decimals, r.multiplier) : rawToShown(amount, r.other?.decimals ?? 6, r.other?.multiplier ?? '1')
 export async function previewDeltas(s: Services, tx: Transaction, r: Ticket) {
   const rpc = s.chain.rpc('mainnet')
-  const accounts = [r.wallet, r.source, r.target].map((k) => address(k))
+  const accounts = [r.wallet, r.source, r.target, ...(r.bridge ? [r.bridge] : [])].map((k) => address(k))
   const [before, fee, wrapRent] = await Promise.all([
     rpc.getMultipleAccounts(accounts, { encoding: 'jsonParsed', commitment: 'confirmed' }).send(),
     rpc
@@ -143,17 +200,19 @@ export async function previewDeltas(s: Services, tx: Transaction, r: Ticket) {
       .send(),
     rpc.getMinimumBalanceForRentExemption(165n, { commitment: 'confirmed' }).send(),
   ])
-  const [wallet, from, to] = before.value
+  const [wallet, from, to, intermediary] = before.value
+  if (r.bridge && intermediary) throw changed()
   const paySol = r.input === SOL_MINT,
     getSol = r.output === SOL_MINT,
     amount = BigInt(r.raw)
   if (fee.value == null) throw changed()
-  if (!wallet || wallet.lamports < fee.value + (paySol ? amount : 0n) + (paySol || getSol ? wrapRent : 0n)) throw insufficient('SOL')
+  if (!wallet || wallet.lamports < fee.value + (paySol ? amount : 0n) + (paySol || getSol ? wrapRent : 0n) + (r.bridge ? wrapRent : 0n))
+    throw insufficient('SOL')
   if ((paySol && from) || (getSol && to)) throw changed()
-  const src = (a: unknown) => info(a, r.wallet, r.input, r.side === 'buy' ? TOKEN_PROGRAM : r.program)
-  const dst = (a: unknown) => info(a, r.wallet, r.output, r.side === 'buy' ? r.program : TOKEN_PROGRAM)
+  const src = (a: unknown) => info(a, r.wallet, r.input, r.side === 'buy' ? (r.other?.program ?? TOKEN_PROGRAM) : r.program)
+  const dst = (a: unknown) => info(a, r.wallet, r.output, r.side === 'buy' ? r.program : (r.other?.program ?? TOKEN_PROGRAM))
   const available = paySol ? wallet.lamports : src(from)
-  if (available < amount) throw insufficient(r.side === 'buy' ? 'USDC' : r.symbol)
+  if (available < amount) throw insufficient(r.side === 'buy' ? (r.other?.symbol ?? 'USDC') : r.symbol)
   const result = await simulateAtSnapshot(() =>
     rpc
       .simulateTransaction(getBase64EncodedWireTransaction(tx), {
@@ -165,10 +224,11 @@ export async function previewDeltas(s: Services, tx: Transaction, r: Ticket) {
       })
       .send(),
   )
-  const [after, spent, credited] = result.value.accounts ?? []
+  const [after, spent, credited, leftover] = result.value.accounts ?? []
   if (
     result.value.err ||
     !after ||
+    (r.bridge && (leftover?.lamports ?? 0n) !== 0n) ||
     (paySol ? (spent?.lamports ?? 0n) !== 0n : !spent) ||
     (getSol ? (credited?.lamports ?? 0n) !== 0n : !credited)
   )
@@ -195,7 +255,10 @@ export async function previewDeltas(s: Services, tx: Transaction, r: Ticket) {
     fee: String(fee.value),
     rent: String(rent),
     simulated: outputText(r, credit),
-    balance: rawToShown(available, r.side === 'buy' ? 6 : r.decimals, r.side === 'buy' ? '1' : r.multiplier),
+    balance:
+      r.side === 'buy'
+        ? rawToShown(available, r.other?.decimals ?? 6, r.other?.multiplier ?? '1')
+        : rawToShown(available, r.decimals, r.multiplier),
     solBalance: rawToShown(wallet.lamports, 9),
   }
 }
@@ -207,15 +270,15 @@ export async function buildTrade(s: Services, wallet: string, req: TradeInput) {
   const [u, reference, meta] = await Promise.all([
     assetUnits(s, req),
     referenceSigner(s, 'mainnet', tradeId(id)),
-    s.market.tokenMeta([mint]).catch(() => null),
+    s.market.tokenMeta(req.counter ? [mint, req.counter] : [mint]).catch(() => null),
   ])
 
-  const { buy, program, qty, decimals, multiplier } = u
-  const input = buy ? MAINNET_USDC : mint,
-    output = buy ? mint : MAINNET_USDC
+  const { from, to, program, qty, decimals, multiplier } = u
+  const input = from.mint,
+    output = to.mint
   const [sourceAta, targetAta, stocks, build] = await Promise.all([
-    s.chain.associatedTokenAccount(wallet, input, buy ? TOKEN_PROGRAM : program),
-    s.chain.associatedTokenAccount(wallet, output, buy ? program : TOKEN_PROGRAM),
+    s.chain.associatedTokenAccount(wallet, input, from.program),
+    s.chain.associatedTokenAccount(wallet, output, to.program),
     s.market.stocks().catch(() => null),
     s.jupiter.tradeBuild(input, output, String(qty), wallet),
   ])
@@ -224,17 +287,37 @@ export async function buildTrade(s: Services, wallet: string, req: TradeInput) {
   const quotedAt = new Date(),
     expiresAt = new Date(quotedAt.getTime() + QUOTE_TTL_MS)
   const q = validated(build, input, 'ExactIn', qty, output)
+  if (req.minimumReceive) {
+    const due = shownToRawAtLeast(req.minimumReceive, to.decimals, to.multiplier)
+    if (!due || BigInt(q.otherAmountThreshold) < due)
+      throw new ApiError(409, 'trade-target-changed', 'The new quote falls below your target. Refresh the amount before reviewing.')
+  }
   const parsed = builtSchema.safeParse(build)
   if (!parsed.success || !BigInt(q.otherAmountThreshold)) throw changed()
   const plan = parsed.data
   // Reuse the unique reference signer as a temporary token account. No
   // existing wrapped SOL account is funded, debited or closed by this trade.
-  const wrapped = mint === SOL_MINT ? (buy ? targetAta : sourceAta) : null
-  if (wrapped) {
-    if (plan.swapInstruction.accounts.some((a) => a.pubkey === reference.address)) throw changed()
-    for (const account of plan.swapInstruction.accounts) if (account.pubkey === wrapped) account.pubkey = String(reference.address)
+  const wrapped = input === SOL_MINT ? sourceAta : output === SOL_MINT ? targetAta : null
+  // A multi-hop route may name the payer's USDC account. Replace it with a new,
+  // empty account that must close in this same transaction. Keep the original
+  // account on the deny list. Never fund a pre-existing intermediate account.
+  const cashAta = req.counter ? await s.chain.associatedTokenAccount(wallet, MAINNET_USDC, TOKEN_PROGRAM) : null
+  const viaCash = cashAta && plan.swapInstruction.accounts.some((a) => a.pubkey === cashAta && a.isWritable)
+  const seed = 'usdc'
+  const bridge = !viaCash
+    ? undefined
+    : !wrapped
+      ? reference.address
+      : await createAddressWithSeed({ baseAddress: reference.address, programAddress: address(TOKEN_PROGRAM), seed })
+  const deny = new Set<string>()
+  if (wrapped) deny.add(wrapped)
+  if (cashAta) deny.add(cashAta)
+  for (const account of plan.swapInstruction.accounts) {
+    if (account.pubkey === reference.address || account.pubkey === bridge) throw changed()
+    if (wrapped && account.pubkey === wrapped) account.pubkey = reference.address
+    if (bridge && account.pubkey === cashAta) account.pubkey = bridge
   }
-  const swap = await checkedSwap(s, plan, q, wallet, source, target, new Set([wrapped ?? String(reference.address)]))
+  const swap = await checkedSwap(s, plan, q, wallet, source, target, deny)
   const keys = plan.addressLookupTableAddresses ?? Object.keys(plan.addressesByLookupTableAddress ?? {})
   if (keys.length > 10) throw changed()
   const [tables, bh] = await Promise.all([
@@ -266,13 +349,30 @@ export async function buildTrade(s: Services, wallet: string, req: TradeInput) {
     { programAddress: compute, data: limit },
     { programAddress: compute, data: price },
   ]
+  const rent = wrapped || bridge ? await rpc.getMinimumBalanceForRentExemption(165n, { commitment: 'confirmed' }).send() : 0n
+  if (bridge) {
+    const base = createNoopSigner(reference.address)
+    const account = { payer, space: 165n, programAddress: address(TOKEN_PROGRAM) }
+    ixs.push(
+      wrapped
+        ? getCreateAccountWithSeedInstruction({
+            ...account,
+            newAccount: bridge,
+            base: reference.address,
+            baseAccount: base,
+            seed,
+            amount: rent,
+          })
+        : getCreateAccountInstruction({ ...account, newAccount: base, lamports: rent }),
+      getInitializeAccount3Instruction({ account: bridge, mint: address(MAINNET_USDC), owner: payer.address }),
+    )
+  }
   if (wrapped) {
-    const rent = await rpc.getMinimumBalanceForRentExemption(165n, { commitment: 'confirmed' }).send()
     ixs.push(
       getCreateAccountInstruction({
         payer,
         newAccount: createNoopSigner(reference.address),
-        lamports: rent + (buy ? 0n : qty),
+        lamports: rent + (input === SOL_MINT ? qty : 0n),
         space: 165n,
         programAddress: address(TOKEN_PROGRAM),
       }),
@@ -280,12 +380,14 @@ export async function buildTrade(s: Services, wallet: string, req: TradeInput) {
     )
   }
   if (output !== SOL_MINT) {
-    const out = ata(target, output, buy ? program : TOKEN_PROGRAM)
-    ixs.push(wrapped ? out : { ...out, accounts: [...out.accounts, { address: reference.address, role: AccountRole.READONLY_SIGNER }] })
+    const out = ata(target, output, to.program)
+    ixs.push(
+      wrapped || bridge ? out : { ...out, accounts: [...out.accounts, { address: reference.address, role: AccountRole.READONLY_SIGNER }] },
+    )
   }
   ixs.push(swap)
-  if (mint === SOL_MINT)
-    ixs.push(getCloseAccountInstruction({ account: address(buy ? target : source), destination: payer.address, owner: payer }))
+  if (bridge) ixs.push(getCloseAccountInstruction({ account: bridge, destination: payer.address, owner: payer }))
+  if (wrapped) ixs.push(getCloseAccountInstruction({ account: reference.address, destination: payer.address, owner: payer }))
   const message = pipe(
     createTransactionMessage({ version: 0 }),
     (m) => setTransactionMessageFeePayer(payer.address, m),
@@ -300,10 +402,23 @@ export async function buildTrade(s: Services, wallet: string, req: TradeInput) {
   } catch {
     throw new ApiError(409, 'route-size', 'This route is too large. Refresh for another route.')
   }
-  const stock = stocks?.value.flatMap((r) => ('solana' in r && r.solana ? r.solana : [])).find((t) => t.mint === mint)
+  const tokens = stocks?.value.flatMap((r) => ('solana' in r && r.solana ? r.solana : []))
+  const stock = tokens?.find((t) => t.mint === mint)
+  const other = req.counter ? tokens?.find((t) => t.mint === req.counter) : undefined
   const symbol = stock?.symbol || u.symbol || meta?.get(mint)?.symbol || mint.slice(0, 5) + '…'
   const ticket: Ticket = {
     ...req,
+    bridge,
+    other: req.counter
+      ? {
+          program: u.other.program,
+          decimals: u.other.decimals,
+          multiplier: u.other.multiplier,
+          controls: u.other.controls,
+          issuer: other?.issuer ?? null,
+          symbol: other?.symbol || u.other.symbol || meta?.get(req.counter)?.symbol || req.counter.slice(0, 5) + '…',
+        }
+      : undefined,
     mint,
     source,
     target,
@@ -330,7 +445,7 @@ export async function buildTrade(s: Services, wallet: string, req: TradeInput) {
     priceImpactPct: q.priceImpactPct ?? null,
     slippageBps: SLIPPAGE_BPS,
     venues: [...new Set(q.routePlan.map((r) => r.swapInfo.label ?? 'Jupiter'))],
-    pay: rawToShown(qty, buy ? 6 : decimals, buy ? '1' : multiplier),
+    pay: rawToShown(qty, from.decimals, from.multiplier),
     receive: outputText(ticket, BigInt(q.outAmount)),
     minimum: outputText(ticket, BigInt(q.otherAmountThreshold)),
   }

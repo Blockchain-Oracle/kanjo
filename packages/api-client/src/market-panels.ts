@@ -1,4 +1,4 @@
-import { ago, compactMoney, money, count, dateTime, percent, shortAddress, tokenAmount, type FiatCurrency } from '@kanjo/domain'
+import { ago, compactMoney, money, count, dateTime, percent, shortAddress, type FiatCurrency } from '@kanjo/domain'
 import type { useInstrument } from './discovery'
 
 export type Instrument = ReturnType<typeof useInstrument>
@@ -24,13 +24,7 @@ export type ResearchPanel = {
 }
 export type ResearchSection = { name: string; panels: ResearchPanel[] }
 type View = { currency: FiatCurrency; locale: string; fxRate: number | null }
-export function marketPanels(
-  a: Instrument,
-  view: View,
-  pool?: string,
-  full = false,
-  sortBy: 'price' | 'liquidity' = 'liquidity',
-): ResearchSection[] {
+export function marketPanels(a: Instrument, view: View, pool?: string, full = false): ResearchSection[] {
   const { locale, currency, fxRate } = view
   const compact = (v?: number | null) => (full ? money : compactMoney)(v == null || fxRate == null ? null : v * fxRate, currency, locale)
   const number = (v?: number | null) => count(v, locale)
@@ -42,93 +36,7 @@ export function marketPanels(
     stale: data?.stale,
   })
   const f = a.facts
-  if (a.security) {
-    const security = a.security
-    const issuers = a.issuers.data?.value.issuers ?? []
-    const compare: ResearchPanel[] = [
-      {
-        title: 'Token average',
-        note: 'Each issuer has a separate Solana market. Differences below compare its token with the average for this asset.',
-        figures: [
-          ['24h change', pct(security.market.change24h, true)],
-          ['24h volume', compact(security.market.volume)],
-          ['24h low', a.format(security.market.low24h)],
-          ['24h high', a.format(security.market.high24h)],
-        ],
-        credit: { at: a.at, stale: a.stale },
-      },
-    ]
-    if (!security.solana.length) compare.push({ title: 'Solana issuers', note: 'No Solana issuer is listed for this asset.' })
-    const markets = security.solana.map((t) => ({ t, data: issuers.find((item) => item.mint === t.mint) }))
-    markets.sort((a, b) => {
-      const first = a.data?.[sortBy],
-        second = b.data?.[sortBy]
-      if (first == null || second == null) return Number(first == null) - Number(second == null)
-      return sortBy === 'price' ? first - second : second - first
-    })
-    for (const { t, data } of markets) {
-      const premium = data?.vsAverage
-      compare.push({
-        title: t.issuer ?? t.name ?? 'Issuer unavailable',
-        rows: [{ label: t.symbol ?? 'Token', value: a.format(data?.price), sub: shortAddress(t.mint) + ' · View token', mint: t.mint }],
-        figures: data
-          ? [
-              ['Against average', pct(premium, true)],
-              ['Liquidity', compact(data.liquidity)],
-              ['24h volume', compact(data.volume)],
-              ['Wallet multiplier', data.multiplier ? '× ' + data.multiplier : 'Unavailable'],
-            ]
-          : undefined,
-        note: data
-          ? data.liquidity == null
-            ? 'Liquidity is unavailable for this mint.'
-            : undefined
-          : a.issuers.isLoading
-            ? 'Checking this market…'
-            : 'Market figures unavailable.',
-        credit: a.issuers.data ? credit(a.issuers.data) : undefined,
-        retry: !data && a.issuers.isError ? () => void a.issuers.refetch() : undefined,
-      })
-    }
-    sections.push({ name: 'Issuers', panels: compare })
-    if (security.assetType === 'stock') {
-      const treasury = a.treasury.data?.treasury,
-        company = treasury?.value
-      sections.push({
-        name: 'Treasury',
-        panels: [
-          {
-            title: company?.company ?? security.name,
-            note: company
-              ? 'Crypto holdings reported for ' +
-                company.symbol +
-                '. These belong to the company. Buying an issuer token does not transfer them.'
-              : a.treasury.isLoading
-                ? 'Checking public disclosures…'
-                : a.treasury.isError
-                  ? 'Company holdings could not be checked.'
-                  : 'No matching public treasury record.',
-            figures: company
-              ? [
-                  ['Total reported', compact(company.total)],
-                  ['Assets', number(company.holdings.length)],
-                ]
-              : undefined,
-            rows: company?.holdings.map((h) => ({
-              label: h.coin.replaceAll('-', ' '),
-              value: compact(h.usd),
-              sub:
-                tokenAmount(h.amount, locale) +
-                ' units' +
-                (h.change != null ? ' · 30d change ' + (h.change > 0 ? '+' : '') + tokenAmount(h.change, locale) : ''),
-            })),
-            credit: treasury ? credit(treasury, false) : undefined,
-            retry: a.treasury.isError ? () => void a.treasury.refetch() : undefined,
-          },
-        ],
-      })
-    }
-  }
+  if (a.stockToken) return []
   const overview: ResearchPanel[] = []
   if (f?.found) {
     const pools = f.pools ?? [],
@@ -171,7 +79,7 @@ export function marketPanels(
                 : 'Unavailable',
         },
       ],
-      note: 'Review the mint and pool before trading. These checks cannot establish that a token is safe.',
+      note: 'Token checks can’t guarantee safety.',
       credit: tokenCredit,
     })
     if (pools.length || pool)
@@ -273,12 +181,14 @@ export function marketPanels(
           : a.holders.isLoading
             ? 'Loading holders…'
             : 'No holder breakdown available.',
-        rows: top.slice(0, 5).map((h) => ({
-          label: h.label || shortAddress(h.address),
-          address: h.address,
-          value: pct(h.percentage),
-          share: h.percentage ?? undefined,
-        })),
+        rows: top
+          .slice(0, 5)
+          .map((h) => ({
+            label: h.label || shortAddress(h.address),
+            address: h.address,
+            value: pct(h.percentage),
+            share: h.percentage ?? undefined,
+          })),
         credit: a.holders.data ? credit(a.holders.data) : undefined,
         retry: a.holders.isError ? () => void a.holders.refetch() : undefined,
       },
@@ -287,7 +197,7 @@ export function marketPanels(
   } else if (a.tokenFailed) overview.push({ title: 'Solana markets', note: 'Solana market data unavailable.' })
   if (a.listing)
     overview.push({
-      title: 'Global market',
+      title: 'Across all markets',
       figures: [
         ['Market cap', compact(a.listing.marketCap)],
         ['24h volume', compact(a.listing.volume)],
@@ -304,8 +214,7 @@ export function marketPanels(
         {
           title: 'Latest from CoinGecko',
           note: items.length
-            ? (a.security ? 'Coverage for ' + a.newsId + '. ' : '') +
-              'News can provide context for a move without establishing its cause.' +
+            ? 'News can provide context for a move without establishing its cause.' +
               (data?.value.partial ? ' Some sources are unavailable.' : '')
             : a.news.isLoading
               ? 'Checking for updates…'

@@ -1,5 +1,7 @@
 import {
   CLUSTERS,
+  chartShape,
+  toBase64,
   AddressSchema,
   CoinIdSchema,
   compactMoney,
@@ -13,7 +15,8 @@ import {
   pnlState,
   timeOnly,
 } from '@kanjo/domain'
-import { queryClient, queries } from '../lib/api'
+import { comet, marks, type Artwork } from './art'
+import { imageUrl, queryClient, queries } from '../lib/api'
 import { LOCALE, prefs, type ThemePref } from '../lib/prefs'
 import { stored } from '../lib/stored'
 
@@ -27,7 +30,15 @@ export const settings = stored<Settings>('kanjo.widget-settings', defaults, (raw
 export function pinMarket(pin: string) {
   if (AddressSchema.safeParse(pin).success || CoinIdSchema.safeParse(pin).success) settings.set((s) => ({ ...s, pin }))
 }
+type QuoteRow = { symbol: string; value: string; logo?: Artwork; direction: number }
 export type Snapshot = {
+  rows: QuoteRow[]
+  brand: Artwork
+  logo?: Artwork
+  trend: number
+  spark: string
+  pnlDirection: number
+  realisedDirection: number
   theme: ThemePref
   hidden: boolean
   lockValue: boolean
@@ -49,10 +60,7 @@ export type Snapshot = {
   priceLink: string
   marketAt: number
   marketStale: boolean
-  firstPrice: string
-  secondPrice: string
   heading: string
-  thirdPrice: string
 }
 export const identity = (p = prefs.get(), s = settings.get()) => {
   return [p.active, p.cluster, p.currency, p.hidden, p.theme, s.pin, s.lockValue].join('.')
@@ -92,9 +100,13 @@ export function blank(p = prefs.get(), opts = settings.get()): Snapshot {
     priceLink: 'kanjo:///token/' + encodeURIComponent(pin),
     marketAt: 0,
     marketStale: true,
-    firstPrice: '',
-    secondPrice: '',
-    thirdPrice: '',
+    brand: comet,
+    rows: [],
+    logo: Object.hasOwn(marks, pin) ? marks[pin] : undefined,
+    trend: 0,
+    spark: '',
+    pnlDirection: 0,
+    realisedDirection: 0,
     heading: cluster === 'devnet' ? 'Mainnet prices' : 'Market · 24h',
   }
 }
@@ -103,17 +115,13 @@ export const cache = stored<{ scope: string; data: Snapshot } | null>(
   () => null,
   (v) => {
     const value = v as { scope: string; data: Snapshot }
-    return value?.data && value.scope === identity() ? value : null
+    return Array.isArray(value?.data?.rows) && value.scope === identity() ? value : null
   },
 )
 export function cached(previous = cache.get(), p = prefs.get(), opts = settings.get(), now = Date.now()) {
   if (previous?.scope !== identity(p, opts)) return blank(p, opts)
   const snap = previous.data
-  return {
-    ...snap,
-    stale: snap.stale || now - snap.at > 900000,
-    marketStale: snap.marketStale || now - snap.marketAt > 900000,
-  }
+  return { ...snap, stale: snap.stale || now - snap.at > 900000, marketStale: snap.marketStale || now - snap.marketAt > 900000 }
 }
 const read = async <T>(options: { queryKey: readonly unknown[]; queryFn: () => Promise<T>; staleTime?: number }) => {
   try {
@@ -121,6 +129,32 @@ const read = async <T>(options: { queryKey: readonly unknown[]; queryFn: () => P
   } catch {
     return undefined
   }
+}
+// Resolve art in the app. Neither a launcher nor a WidgetKit extension should fetch a URL.
+async function artwork(id: string | null, src?: string | null): Promise<Artwork | undefined> {
+  if (id && Object.hasOwn(marks, id)) return marks[id]
+  const url = imageUrl(src)
+  if (!url) return
+  return read({
+    queryKey: ['widget-art', url],
+    staleTime: 86400000,
+    queryFn: async (): Promise<Artwork> => {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 3000)
+      try {
+        const response = await fetch(url, { signal: controller.signal })
+        if (!response.ok) throw new Error('Artwork unavailable')
+        const type = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()
+        if (!type || !/^image\/(png|jpeg|webp)$/.test(type) || Number(response.headers.get('content-length')) > 64000)
+          throw new Error('Unsupported thumbnail')
+        const bytes = new Uint8Array(await response.arrayBuffer())
+        if (!bytes.length || bytes.length > 64000) throw new Error('Unsupported thumbnail size')
+        return ('data:' + type + ';base64,' + toBase64(bytes)) as Artwork
+      } finally {
+        clearTimeout(timer)
+      }
+    },
+  })
 }
 const pending = new Map<string, Promise<Snapshot>>()
 export async function update() {
@@ -137,7 +171,7 @@ async function refresh(key: string): Promise<Snapshot> {
     pin = settings.get().pin
   const byMint = AddressSchema.safeParse(pin).success
   const stock = pin.startsWith('rwa-') && !byMint
-  const [fx, balances, pnl, rates, token, coin, rwa] = await Promise.all([
+  const [fx, balances, pnl, rates, token, coin, rwa, history] = await Promise.all([
     currency !== 'USD' ? read(queries.fx()) : undefined,
     active && !hidden ? read(queries.holdings(cluster, active)) : undefined,
     active && !hidden && main ? read(queries.pnl(active)) : undefined,
@@ -145,6 +179,7 @@ async function refresh(key: string): Promise<Snapshot> {
     byMint ? read(queries.token(pin)) : undefined,
     !stock && !byMint ? read(queries.coin(pin)) : undefined,
     stock ? read(queries.stock(pin.slice(4))) : undefined,
+    !stock && !byMint ? read(queries.chart(pin, '1')) : undefined,
   ])
   if (identity() !== key) return cached()
   const data = blank()
@@ -160,12 +195,20 @@ async function refresh(key: string): Promise<Snapshot> {
   if (current != null && rate && source) {
     data.asset = detail?.symbol ?? rwa?.value.symbol ?? rwa?.value.name ?? shortAddress(pin)
     data.quote = quote(current)
-    data.change = (delta == null ? '' : percent(delta, LOCALE) + ' · 24h') + (rwa ? ' · token average' : '')
+    data.trend = Math.sign(delta ?? 0)
+    data.change = [delta == null ? '' : percent(delta, LOCALE, { signed: true }) + ' · 24h', rwa ? 'Token average' : '']
+      .filter(Boolean)
+      .join(' · ')
+    data.logo = (await artwork(byMint ? (token?.value.coingeckoId ?? null) : pin, detail?.image ?? rwa?.value.image)) ?? last.logo
+    if (history && !history.stale && history.value.points.length > 1) data.spark = chartShape(history.value.points, 120, 48).path
     data.marketAt = oldest(source.sourceAt ?? source.fetchedAt, fxTime)
     data.marketStale = !!(source.stale || fx?.stale || age(data.marketAt))
     data.marketStamp = stamp(data.marketAt)
   } else if (last.marketAt) {
     data.asset = last.asset
+    data.logo = last.logo
+    data.trend = last.trend
+    data.spark = last.spark
     data.quote = last.quote
     data.change = last.change
     data.marketStamp = last.marketStamp
@@ -173,11 +216,28 @@ async function refresh(key: string): Promise<Snapshot> {
   }
   const watched = (id: string, symbol: string) => {
     const market = rates?.value.coins[id]
-    return symbol + '  ' + (main ? (market?.change24h == null ? '—' : percent(market.change24h, LOCALE)) : quote(market?.prices.USD))
+    return {
+      symbol,
+      logo: marks[id],
+      direction: main ? Math.sign(market?.change24h ?? 0) : 0,
+      value: main ? (market?.change24h == null ? '—' : percent(market.change24h, LOCALE, { signed: true })) : quote(market?.prices.USD),
+    }
   }
-  data.firstPrice = main ? watched('seeker', 'SKR') : watched('solana', 'SOL')
-  data.secondPrice = main ? watched('solana', 'SOL') : watched('jupiter-exchange-solana', 'JUP')
-  data.thirdPrice = watched('usd-coin', 'USDC')
+  data.rows = [
+    main ? watched('seeker', 'SKR') : watched('solana', 'SOL'),
+    main ? watched('solana', 'SOL') : watched('jupiter-exchange-solana', 'JUP'),
+    watched('usd-coin', 'USDC'),
+  ]
+  if (rates) {
+    data.at = oldest(rates.sourceAt ?? rates.fetchedAt, fxTime)
+    data.stamp = stamp(data.at)
+    data.stale = !!(rates.stale || fx?.stale || age(data.at))
+  } else if (last.at) {
+    data.rows = last.rows
+    data.at = last.at
+    data.stamp = last.stamp
+    data.heading = last.heading
+  }
   if (!hidden && active && balances && rate) {
     const summary = summarizeWallet(balances.value.holdings, rate, main ? [] : [CLUSTERS.devnet.usdcMint])
     const partial = summary.unnamed + summary.unpriced + summary.rpcDisagrees > 0
@@ -198,6 +258,8 @@ async function refresh(key: string): Promise<Snapshot> {
     } else if (state?.kind === 'full' || state?.kind === 'partial') {
       const limited = state.kind === 'partial' || state.leftOut
       if (limited && !partial) data.label += ' · Partial'
+      data.pnlDirection = Math.sign(state.kind === 'full' ? state.unrealizedUsd : state.unrealizedKnownUsd)
+      data.realisedDirection = Math.sign(state.kind === 'full' ? state.realizedUsd : state.realizedKnownUsd)
       data.line = 'Unrealized ' + profit(state.kind === 'full' ? state.unrealizedUsd : state.unrealizedKnownUsd)
       data.second = 'Realized ' + profit(state.kind === 'full' ? state.realizedUsd : state.realizedKnownUsd)
     } else data.line = state?.kind === 'none' ? 'No trades yet' : 'P&L unavailable'
@@ -210,15 +272,21 @@ async function refresh(key: string): Promise<Snapshot> {
             const v = rates?.value.coins[id]?.change24h
             return v != null && v > -100 ? v : null
           })
-          return move && Number.isFinite(move.value) ? [{ symbol: line.symbol, impact: move.value }] : []
+          return move && Number.isFinite(move.value) ? [{ line, impact: move.value }] : []
         })
         .sort((a, b) => Math.abs(b.impact) - Math.abs(a.impact))
       if (moves.length) {
         data.heading = moves.length === owned.length && !partial ? 'Impact · 24h' : 'Partial · 24h'
-        const rows = moves.slice(0, 3).map((m) => m.symbol + '  ' + signedMoney(m.impact, currency, LOCALE, 1000))
-        data.firstPrice = rows[0] ?? ''
-        data.secondPrice = rows[1] ?? ''
-        data.thirdPrice = rows[2] ?? ''
+        data.rows = await Promise.all(
+          moves
+            .slice(0, 3)
+            .map(async ({ line, impact }) => ({
+              logo: await artwork(line.coinId, line.image),
+              symbol: line.symbol,
+              value: signedMoney(impact, currency, LOCALE, 1000),
+              direction: Math.sign(impact),
+            })),
+        )
       }
     }
     data.at = oldest(balances.fetchedAt, balances.value.prices.fetchedAt, summary.oldestPriceAt, fxTime, pnl?.fetchedAt, rates?.fetchedAt)
@@ -233,9 +301,10 @@ async function refresh(key: string): Promise<Snapshot> {
     data.at = last.at
     data.stamp = last.stamp
     data.heading = last.heading
-    data.firstPrice = last.firstPrice
-    data.secondPrice = last.secondPrice
-    data.thirdPrice = last.thirdPrice
+    data.rows = last.rows
+    data.stale = true
+    data.pnlDirection = last.pnlDirection
+    data.realisedDirection = last.realisedDirection
   }
   if (key === identity()) cache.set({ scope: key, data })
   return data

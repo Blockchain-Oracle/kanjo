@@ -253,6 +253,8 @@ export function Screen({
                 />
               ) : undefined
             }
+            automaticallyAdjustKeyboardInsets={ios}
+            keyboardDismissMode={ios ? "interactive" : "on-drag"}
             keyboardShouldPersistTaps="handled"
           >
             {body}

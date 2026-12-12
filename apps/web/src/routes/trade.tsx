@@ -1,19 +1,21 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { CLUSTERS, AddressSchema, shortAddress, dateTime, usdcNetwork } from '@kanjo/domain'
 import type { Side } from '@kanjo/api-client'
 import { useTradeTicket, useTrader } from '@/lib/trade'
+import { useView } from '@/lib/view'
 import { setPrefs, usePrefs, LOCALE } from '@/lib/prefs'
 import { DockSlot, Screen } from '@/ui/screen'
 import { CopyButton, PriceCredit, ClusterChip } from '@/ui/parts'
-import { Logo } from '@/ui/marks'
+import { Icon, Logo } from '@/ui/marks'
 import '@/styles/trade.css'
 
 const PrivyPayment = lazy(() => import('@/wallets/privy').then((m) => ({ default: m.PrivyPayment })))
 export const Route = createFileRoute('/trade')({
   validateSearch: z.object({
     mint: AddressSchema.optional().catch(undefined),
+    counter: z.string().optional().catch(''),
     side: z.enum(['buy', 'sell']).catch('buy'),
     alert: z.uuid().optional().catch(undefined),
     resume: z.string().optional().catch(undefined),
@@ -21,14 +23,18 @@ export const Route = createFileRoute('/trade')({
   component: Trade,
 })
 function Trade() {
-  const { mint, side, resume, alert } = Route.useSearch(),
+  const { mint, counter, side, resume, alert } = Route.useSearch(),
     { cluster } = usePrefs()
   const address = useTrader()
-  if (!mint || usdcNetwork(mint))
+  if (
+    !mint ||
+    usdcNetwork(mint) ||
+    (counter !== undefined && (!AddressSchema.safeParse(counter).success || usdcNetwork(counter) || counter === mint))
+  )
     return (
       <Screen kind="pushed" title="Trade" back="/explore" narrow>
         <div className="stack desk-narrow">
-          <p>Choose a Solana market to trade against USDC.</p>
+          <p>Choose two different Solana assets.</p>
           <Link className="button" to="/explore">
             Explore markets
           </Link>
@@ -53,13 +59,98 @@ function Trade() {
         </div>
       </Screen>
     )
-  return <Ticket key={mint + side + address + (alert ?? '')} mint={mint} side={side} address={address} resume={resume} alert={alert} />
+  return (
+    <Ticket
+      key={[mint, counter, side, address].join('.') + (alert ?? '')}
+      mint={mint}
+      counter={counter}
+      side={side}
+      address={address}
+      resume={resume}
+      alert={alert}
+    />
+  )
 }
 
-function Ticket({ mint, side, address, resume, alert }: { mint: string; side: Side; address: string; resume?: string; alert?: string }) {
+function Ticket({
+  mint,
+  counter,
+  side,
+  address,
+  resume,
+  alert,
+}: {
+  mint: string
+  counter?: string
+  side: Side
+  address: string
+  resume?: string
+  alert?: string
+}) {
+  const view = useView(),
+    { hidden } = view
+  const [fiat, toggle] = useState(false)
   const navigate = Route.useNavigate()
-  const t = useTradeTicket(mint, side, address, resume, alert)
+  const t = useTradeTicket(mint, side, address, resume, alert, counter)
   const { estimate: q, order, summary, d, open } = t
+  const [expanded, expand] = useState(false)
+  const [showDetails, toggleDetails] = useState(false)
+  const local = t.balanceValue(view.fxRate, view.currency)
+  const field = (out: boolean) => {
+    const symbol = out ? t.receive : t.pay
+    const id = out ? 'receive-size' : 'trade-size'
+    const value = out ? t.receiveValue : t.payValue
+    return (
+      <div className="trade-box">
+        <div className="spread">
+          <label className="body-sm" htmlFor={id}>
+            {out ? (d.target ? 'Receive at least' : 'You receive') : 'You pay'}
+          </label>
+          {!out && !hidden && t.available != null ? (
+            <button className="text-button" disabled={!local} onClick={() => toggle(!fiat)}>
+              {fiat && local ? '≈ ' + local : t.available + ' ' + t.pay} available
+            </button>
+          ) : null}
+          {out && t.checking ? (
+            <span role="status" className="row-sub">
+              Quoting…
+            </span>
+          ) : null}
+        </div>
+        <div className="pair-line">
+          <div className="pair-number">
+            <input
+              id={id}
+              className="tnum trade-amount"
+              disabled={t.busy}
+              inputMode="decimal"
+              autoComplete="off"
+              aria-label={out ? 'Receive in ' + symbol : 'Amount in ' + symbol}
+              value={value}
+              style={{ fontSize: 'clamp(14px,' + Math.floor(150 / Math.max(value.length, 1)) + 'cqi,38px)' }}
+              placeholder={!!d.target !== out && t.checking ? '…' : '0'}
+              onFocus={(e) => {
+                if (!!d.target !== out) e.currentTarget.select()
+              }}
+              onChange={(e) => t.edit(e.target.value, out)}
+            />
+          </div>
+          <button
+            className="trade-unit"
+            aria-label={'Enter ' + symbol + ' amount'}
+            onClick={() => {
+              const el = document.getElementById(id) as HTMLInputElement
+              el.focus()
+              el.select()
+            }}
+          >
+            <Logo src={out ? t.receiveImage : t.payImage} symbol={symbol} size="sm" />
+            {symbol}
+          </button>
+        </div>
+      </div>
+    )
+  }
   const action = (label: string, click: () => void, disabled = false) => (
     <button type="button" className="button" disabled={t.busy || disabled} onClick={click}>
       {t.busy ? 'Checking trade…' : label}
@@ -82,19 +173,25 @@ function Ticket({ mint, side, address, resume, alert }: { mint: string; side: Si
       action(t.approveLabel, () => void t.approve(t.signTransfer), !!t.error)
     )
   ) : open ? (
-    open.mint === mint ? (
+    open.mint === mint && open.review.counter === counter ? (
       action('Check open trade', () => t.reopen(open))
     ) : (
-      <Link className="button" to="/trade" search={{ mint: open.mint, side: open.review.side }}>
+      <Link className="button" to="/trade" search={{ mint: open.mint, counter: open.review.counter, side: open.review.side }}>
         Check open trade
       </Link>
     )
+  ) : t.noRoute ? (
+    <Link className="button" to="/explore">
+      Explore other markets
+    </Link>
+  ) : t.refreshNeeded ? (
+    action('Refresh quote', t.refresh)
   ) : !address ? (
     <Link className="button" to="/connect" search={{ then: t.then }}>
       Set up wallet to trade
     </Link>
   ) : (
-    action(d.side === 'buy' ? 'Review buy' : 'Review sale', () => void t.review(), !t.valid)
+    action(counter ? 'Review swap' : d.side === 'buy' ? 'Review buy' : 'Review sale', () => void t.review(), !t.canReview)
   )
   return (
     <Screen kind="pushed" title="Trade" back="/explore" narrow actions={<ClusterChip cluster="mainnet" short />} dock={cta} slotted>
@@ -103,16 +200,20 @@ function Ticket({ mint, side, address, resume, alert }: { mint: string; side: Si
         <div className="cluster">
           <Logo symbol={t.symbol} src={t.token?.image} size="lg" />
           <div className="row-main">
-            <h2 className="row-title">{t.token?.name ?? t.symbol}</h2>
-            <p className="row-sub">Solana Mainnet · {shortAddress(mint)}</p>
+            <h2 className="row-title">{counter ? t.pay + ' → ' + t.receive : (t.token?.name ?? t.symbol)}</h2>
+            <p className="row-sub">
+              {counter
+                ? shortAddress(d.side === 'buy' ? counter : mint) + ' → ' + shortAddress(d.side === 'buy' ? mint : counter)
+                : 'Solana Mainnet · ' + shortAddress(mint)}
+            </p>
           </div>
-          <CopyButton text={mint} label="Copy mint" />
+          {!counter ? <CopyButton text={mint} label="Copy mint" /> : null}
         </div>
         {order && summary ? (
           <section className="stack-sm">
             <h2 className="title">{summary.title}</h2>
             <p className="trade-amount tnum">
-              {order.receipt?.received ?? order.review.receive} {t.receive}
+              {order.receipt?.received ?? order.review.receive} {summary.receive}
             </p>
             <p className="body-sm">{summary.note}</p>
             {order.status === 'quoted' ? (
@@ -121,10 +222,20 @@ function Ticket({ mint, side, address, resume, alert }: { mint: string; side: Si
               <p className="body-sm">{dateTime(summary.at, LOCALE)}</p>
             )}
             <Figures rows={summary.rows} />
-            <p className="body-sm">Mint · Mainnet</p>
-            <p className="address-full mono">{mint}</p>
-            <p className="body-sm">Wallet · Mainnet</p>
-            <p className="address-full mono">{address}</p>
+            <button type="button" className="text-button" aria-expanded={showDetails} onClick={() => toggleDetails(!showDetails)}>
+              {showDetails ? 'Hide details' : 'Trade details'}
+            </button>
+            {showDetails ? (
+              <>
+                <Figures rows={summary.details} />
+                <p className="body-sm">{summary.pay} · Mainnet</p>
+                <p className="address-full mono">{order.review.input}</p>
+                <p className="body-sm">{summary.receive} · Mainnet</p>
+                <p className="address-full mono">{order.review.output}</p>
+                <p className="body-sm">Wallet · Mainnet</p>
+                <p className="address-full mono">{address}</p>
+              </>
+            ) : null}
             {summary.signature ? (
               <a
                 className="button secondary"
@@ -145,63 +256,68 @@ function Ticket({ mint, side, address, resume, alert }: { mint: string; side: Si
           <p className="body-sm">Checking the saved trade for this wallet…</p>
         ) : (
           <>
-            <div className="trade-box">
-              <div className="spread">
-                <label className="body-sm" htmlFor="trade-size">
-                  You pay · {t.pay}
-                </label>
-                <button
-                  type="button"
-                  className="amount-mode"
-                  disabled={t.busy}
-                  onClick={() => t.flip((next) => void navigate({ search: { mint, side: next, alert }, replace: true }))}
-                >
-                  {d.side === 'buy' ? 'Sell instead' : 'Buy instead'}
-                </button>
-              </div>
-              <input
-                id="trade-size"
-                className="tnum trade-amount"
+            <div className="pair-ticket">
+              {field(false)}
+              <button
+                className="pair-flip"
+                aria-label={counter ? 'Reverse swap' : d.side === 'buy' ? 'Sell instead' : 'Buy instead'}
                 disabled={t.busy}
-                inputMode="decimal"
-                autoComplete="off"
-                aria-label={'Amount in ' + t.pay}
-                value={d.amount}
-                placeholder="0"
-                onChange={(e) => t.edit(e.target.value)}
-              />
-              <p className="body-sm">You receive · estimated</p>
-              <p className="title tnum" role="status">
-                {q && t.seconds ? q.receive + ' ' + t.receive : t.checking ? 'Getting a quote…' : '— ' + t.receive}
-              </p>
+                onClick={() => t.flip((next) => void navigate({ search: { mint, counter, side: next, alert }, replace: true }))}
+              >
+                <Icon name="arrows-down-up" />
+              </button>
+              {field(true)}
             </div>
+            {!hidden && Number(t.available) > 0 ? (
+              <>
+                <div className="market-tabs" aria-label="Use available balance" role="group">
+                  {[25, 50, 75, 100].map((n) => (
+                    <button key={n} disabled={t.busy} onClick={() => t.usePortion(n)}>
+                      {n === 100 ? 'Max' : n + '%'}
+                    </button>
+                  ))}
+                </div>
+                {t.reserve ? <p className="row-sub">{t.reserve} SOL set aside for fees and rent</p> : null}
+              </>
+            ) : null}
+            {t.noRoute ? (
+              <p role="status">
+                No route for {t.pay} to {t.receive} at this amount. Change the amount or choose another market.
+              </p>
+            ) : null}
             {q && t.seconds ? (
               <div className="stack-sm">
-                <p className="body-sm">Jupiter · expires in {t.seconds}s</p>
-                <Figures rows={t.estimateRows} />
+                <div className="spread">
+                  <div>
+                    <strong className="row-title tnum">
+                      {d.target ? 'Est. ' + q.receive : 'Min. ' + q.minimum} {t.receive}
+                    </strong>
+                    <p className="row-sub">Jupiter · {t.seconds}s</p>
+                  </div>
+                  <button type="button" className="text-button" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+                    {expanded ? 'Hide details' : 'Quote details'}
+                  </button>
+                </div>
+                {expanded ? <Figures rows={t.estimateRows} /> : null}
               </div>
-            ) : t.valid && !t.checking ? (
-              <button className="button secondary" onClick={t.refresh}>
-                Refresh quote
-              </button>
+            ) : t.referenceValue ? (
+              <p className="body-sm">{t.referenceValue}</p>
             ) : null}
-            <p className="body-sm">
-              {open
-                ? 'This wallet has an open trade. Check its status first.'
-                : address
-                  ? 'Using ' + shortAddress(address) + '. Review the network fee and account rent before approving.'
-                  : 'You can check a quote before setting up a wallet. Trades use real assets on Mainnet.'}
-            </p>
+            {open ? (
+              <p className="body-sm">Check your open trade first.</p>
+            ) : address ? (
+              <p className="row-sub">From {shortAddress(address)}</p>
+            ) : null}
             {t.history.length ? <h2 className="title">Recent trades</h2> : null}
             {t.history.slice(0, 5).map((r) => (
               <button className="button secondary" key={r.id} onClick={() => t.reopen(r)}>
-                {r.review.side === 'buy' ? 'Buy' : 'Sell'} · {r.status} · {dateTime(r.createdAt, LOCALE)}
+                {r.review.counter ? 'Swap' : r.review.side === 'buy' ? 'Buy' : 'Sell'} · {r.status} · {dateTime(r.createdAt, LOCALE)}
               </button>
             ))}
             {t.historyFailed ? <p className="body-sm">Trade history is unavailable.</p> : null}
           </>
         )}
-        {t.error ? (
+        {t.error && !t.noRoute ? (
           <p className="body-sm" role="alert">
             {t.error}
           </p>

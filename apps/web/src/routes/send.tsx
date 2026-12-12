@@ -1,4 +1,6 @@
-import { useSend } from '@kanjo/api-client'
+import { useState } from 'react'
+import { Sheet } from '@/ui/sheet'
+import { useSend, useAssetBalance } from '@kanjo/api-client'
 import { CLUSTERS, shortAddress } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
@@ -20,12 +22,14 @@ export const Route = createFileRoute('/send')({
 })
 function Send() {
   const { to, resume } = Route.useSearch()
-  const { cluster, currency } = usePrefs()
+  const { cluster, currency, hidden } = usePrefs()
   const wallet = useActiveWallet()
   const sender = wallet?.cluster === cluster ? wallet.address : undefined
   const session = useSession(),
     now = useNow()
   const verified = isSignedIn(sender, session) && Date.parse(session?.expiresAt ?? '') > now
+  const [contacts, openContacts] = useState(false)
+  const balance = useAssetBalance(queries, cluster, hidden ? '' : (sender ?? ''), CLUSTERS[cluster].usdcMint)
   const rates = useQuery(queries.rates())
   const stores = useSendStores(cluster, verified ? sender : undefined, resume)
   const navigate = useNavigate()
@@ -40,6 +44,11 @@ function Send() {
     open: (id) => void navigate({ to: '/r/$id', params: { id } }),
     setup: () => void navigate({ to: '/connect', search: { then: '/send?resume=' + stores.draft.get().key } }),
   })
+  const hasContacts = verified && !!(s.saved.length || s.previous.length)
+  function select(to: string) {
+    s.edit({ to })
+    openContacts(false)
+  }
   return (
     <Screen
       kind="pushed"
@@ -57,11 +66,20 @@ function Send() {
           <label className="row-title" htmlFor="send-to">
             Recipient
           </label>
-          <Link className="text-button" to="/scan">
-            Scan QR
-          </Link>
+          <div className="cluster">
+            {hasContacts ? (
+              <button type="button" className="text-button" onClick={() => openContacts(true)}>
+                Contacts
+              </button>
+            ) : null}
+            <Link className="text-button" to="/scan">
+              Scan QR
+            </Link>
+          </div>
         </div>
-        <input
+        <textarea
+          rows={2}
+          style={{ resize: 'vertical', overflowWrap: 'anywhere' }}
           id="send-to"
           className="bill-note"
           disabled={s.busy}
@@ -75,7 +93,7 @@ function Send() {
           placeholder="Solana wallet address"
           onChange={(e) => s.edit({ to: e.target.value })}
         />
-        {s.valid && <p className="mono">{s.to}</p>}
+
         <p className="body-sm" role={s.problem ? 'alert' : 'status'}>
           {s.verdict}
         </p>
@@ -120,10 +138,11 @@ function Send() {
             value={s.amount}
             maxLength={21}
             placeholder="0.00"
-            onChange={(e) => s.edit({ amount: e.target.value })}
+            onChange={(e) => s.edit({ amount: e.target.value.replace(',', '.') })}
           />
           {s.amountError && <p role="alert">{s.amountError}</p>}
           <p className="body-sm">
+            {balance.amount != null ? balance.amount + ' USDC held · ' : ''}
             {sender ? 'From ' + shortAddress(sender) + ' · ' : ''}Solana {CLUSTERS[cluster].label}
           </p>
         </div>
@@ -133,34 +152,38 @@ function Send() {
             Start another send
           </button>
         )}
-        {verified && s.saved.length > 0 && (
-          <div>
-            <h2 className="row-title">Saved in this browser</h2>
-            {s.saved.map((item) => (
-              <Row
-                key={item.address}
-                glyph="wallet"
-                title={item.name}
-                sub={shortAddress(item.address)}
-                onClick={() => s.edit({ to: item.address })}
-              />
-            ))}
-          </div>
-        )}
-        {verified && s.previous.length > 0 && (
-          <div>
-            <h2 className="row-title">Recent recipients</h2>
-            {s.previous.map((item) => (
-              <Row
-                key={item}
-                glyph="clock-counter-clockwise"
-                title={shortAddress(item)}
-                sub="Sent on this network"
-                onClick={() => s.edit({ to: item })}
-              />
-            ))}
-          </div>
-        )}
+        {hasContacts ? (
+          <Sheet title="Choose recipient" open={contacts} onClose={() => openContacts(false)}>
+            {verified && s.saved.length > 0 && (
+              <div>
+                <h2 className="row-title">Saved in this browser</h2>
+                {s.saved.map((item) => (
+                  <Row
+                    key={item.address}
+                    glyph="wallet"
+                    title={item.name}
+                    sub={shortAddress(item.address)}
+                    onClick={() => select(item.address)}
+                  />
+                ))}
+              </div>
+            )}
+            {verified && s.previous.length > 0 && (
+              <div>
+                <h2 className="row-title">Recent recipients</h2>
+                {s.previous.map((item) => (
+                  <Row
+                    key={item}
+                    glyph="clock-counter-clockwise"
+                    title={shortAddress(item)}
+                    sub="Sent on this network"
+                    onClick={() => select(item)}
+                  />
+                ))}
+              </div>
+            )}
+          </Sheet>
+        ) : null}
       </div>
     </Screen>
   )

@@ -1,9 +1,22 @@
-import { VStack, Link, Text, Spacer } from '@expo/ui/swift-ui'
-import { containerBackground, widgetURL, font, foregroundStyle, lineLimit, minimumScaleFactor } from '@expo/ui/swift-ui/modifiers'
+import { HStack, Image, VStack, Link, Text, Spacer } from '@expo/ui/swift-ui'
+import {
+  clipShape,
+  resizable,
+  frame,
+  containerBackground,
+  widgetURL,
+  font,
+  foregroundStyle,
+  lineLimit,
+  minimumScaleFactor,
+} from '@expo/ui/swift-ui/modifiers'
 import { createWidget, type WidgetEnvironment } from 'expo-widgets'
 import type { Snapshot } from './snapshot'
 function Market(
-  data: Pick<Snapshot, 'theme' | 'market' | 'asset' | 'quote' | 'change' | 'marketStamp' | 'priceLink' | 'marketAt' | 'marketStale'>,
+  data: Pick<
+    Snapshot,
+    'logo' | 'trend' | 'theme' | 'market' | 'asset' | 'quote' | 'change' | 'marketStamp' | 'priceLink' | 'marketAt' | 'marketStale'
+  >,
   env: WidgetEnvironment,
 ) {
   'widget'
@@ -20,11 +33,23 @@ function Market(
         foregroundStyle(dark ? '#F5F3EC' : '#0B0B0B'),
       ]}
     >
-      <Text modifiers={[font({ size: 11 }), foregroundStyle(mute)]}>{data.market ?? 'Kanjo'}</Text>
+      <HStack spacing={6}>
+        {data.logo ? <Image uiImage={data.logo} modifiers={[resizable(), frame({ width: 24, height: 24 }), clipShape('circle')]} /> : null}
+        <Text modifiers={[font({ size: 11 }), foregroundStyle(mute)]}>{data.market ?? 'Kanjo'}</Text>
+      </HStack>
       <Spacer />
       <Text modifiers={[font({ size: 14, weight: 'medium' }), lineLimit(1), minimumScaleFactor(0.6)]}>{data.asset ?? 'Pinned price'}</Text>
       <Text modifiers={[font({ size: 24, weight: 'semibold' }), lineLimit(1), minimumScaleFactor(0.5)]}>{data.quote ?? 'Open Kanjo'}</Text>
-      <Text modifiers={[font({ size: 12 }), lineLimit(1), minimumScaleFactor(0.6)]}>{data.change ?? ''}</Text>
+      <Text
+        modifiers={[
+          font({ size: 12 }),
+          foregroundStyle(data.trend > 0 ? (dark ? '#60DE99' : '#007439') : data.trend < 0 ? (dark ? '#FF9589' : '#BD291B') : mute),
+          lineLimit(1),
+          minimumScaleFactor(0.6),
+        ]}
+      >
+        {data.change ?? ''}
+      </Text>
       <Spacer />
       <Text modifiers={[font({ size: 10 }), foregroundStyle(mute), lineLimit(1), minimumScaleFactor(0.6)]}>
         {(data.marketStale ? 'Saved ' : '') + (data.marketStamp ?? '')}

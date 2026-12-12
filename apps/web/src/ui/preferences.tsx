@@ -1,4 +1,5 @@
-import { COINGECKO_CREDIT_URL, DISPLAY_CURRENCIES, currencyName, type ClusterId } from '@kanjo/domain'
+import { useState } from 'react'
+import { type FiatCurrency, FIAT_CURRENCIES, COINGECKO_CREDIT_URL, DISPLAY_CURRENCIES, currencyName, type ClusterId } from '@kanjo/domain'
 import { setPrefs, usePrefs } from '@/lib/prefs'
 import { useView } from '@/lib/view'
 import { Flag, Icon } from './marks'
@@ -72,5 +73,63 @@ export function CurrencySheet({ open, onClose }: { open: boolean; onClose: () =>
         </a>
       </p>
     </Sheet>
+  )
+}
+
+export function MoneyCurrency({
+  currency,
+  select,
+  title,
+  disabled = false,
+}: {
+  currency: FiatCurrency
+  select: (v: FiatCurrency) => void
+  title: string
+  disabled?: boolean
+}) {
+  const [open, setOpen] = useState(false),
+    view = useView()
+  return (
+    <>
+      <button
+        type="button"
+        className="home-control"
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+        aria-label={title}
+        aria-haspopup="dialog"
+      >
+        <Flag currency={currency} />
+        {currency}
+        <Icon name="caret-down" />
+      </button>
+      <Sheet open={open} title={title} onClose={() => setOpen(false)}>
+        <div className="list" role="radiogroup" aria-label={title}>
+          {FIAT_CURRENCIES.map((code) => (
+            <button
+              key={code}
+              type="button"
+              className="holding"
+              role="radio"
+              aria-checked={code === currency}
+              onClick={() => {
+                select(code)
+                setOpen(false)
+              }}
+            >
+              <Flag currency={code} className="logo sm" size={32} />
+              <span className="row-main">
+                <span className="row-title">{currencyName(code, view.locale)}</span>
+                <span className="row-sub">{code}</span>
+              </span>
+              <span />
+              <span className="radio">
+                <Icon name="check" />
+              </span>
+            </button>
+          ))}
+        </div>
+      </Sheet>
+    </>
   )
 }

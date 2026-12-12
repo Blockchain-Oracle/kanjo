@@ -10,22 +10,12 @@ import {
   type IconName,
   type PayMarkName,
 } from '@kanjo/tokens'
-import { useId } from 'react'
+import { useId, useState } from 'react'
 
 import { imageUrl } from '@/lib/api'
 
 /** A Phosphor Regular icon (check 3), drawn in `currentColor`. Decorative unless given a `label`. */
-export function Icon({
-  name,
-  size,
-  className = '',
-  label,
-}: {
-  name: IconName
-  size?: 'sm' | 'lg'
-  className?: string
-  label?: string
-}) {
+export function Icon({ name, size, className = '', label }: { name: IconName; size?: 'sm' | 'lg'; className?: string; label?: string }) {
   return (
     <svg
       className={`icon${size ? ` icon-${size}` : ''} ${className}`.trim()}
@@ -67,39 +57,31 @@ const flagUrl = (code: FlagCode) => {
 }
 
 /** A round circle-flags flag for a display currency (check 4). */
-export function Flag({
-  currency,
-  className = 'flag',
-  size = 22,
-}: {
-  currency: FiatCurrency
-  className?: string
-  size?: number
-}) {
-  return (
-    <img className={className} src={flagUrl(CURRENCY_FLAG[currency] as FlagCode)} alt="" width={size} height={size} />
-  )
+export function Flag({ currency, className = 'flag', size = 22 }: { currency: FiatCurrency; className?: string; size?: number }) {
+  return <img className={className} src={flagUrl(CURRENCY_FLAG[currency] as FlagCode)} alt="" width={size} height={size} />
 }
 
 /** A token logo through the image proxy, or the token's initial (never a generic icon or dot). */
-export function Logo({
-  src,
-  symbol,
-  size = '',
-}: {
-  src: string | null | undefined
-  symbol: string
-  size?: '' | 'sm' | 'xs' | 'lg'
-}) {
+export function Logo({ src, symbol, size = '' }: { src: string | null | undefined; symbol: string; size?: '' | 'sm' | 'xs' | 'lg' }) {
   const url = imageUrl(src)
-  if (!url) {
+  const [broken, failed] = useState('')
+  if (!url || broken === url) {
     return (
       <span className={`logo logo-fallback ${size}`} aria-hidden="true">
         {symbol.slice(0, 1).toUpperCase()}
       </span>
     )
   }
-  return <img className={`logo ${size}`} src={url} alt="" loading="lazy" decoding="async" />
+  return (
+    <img
+      className={`logo ${size}`}
+      src={url}
+      alt=""
+      onError={() => failed(url)}
+      loading={size === 'lg' ? 'eager' : 'lazy'}
+      decoding="async"
+    />
+  )
 }
 
 /** Payment acceptance marks on their white tiles, only where a payment method is chosen (DESIGN.md). */

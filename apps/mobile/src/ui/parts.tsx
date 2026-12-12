@@ -57,9 +57,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   )
 }
 
-const CARD_SHADOW: ViewStyle = {
-  boxShadow: '0 1px 2px rgba(0,0,0,.06), 0 2px 4px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.06)',
-}
+const CARD_SHADOW: ViewStyle = { boxShadow: '0 1px 2px rgba(0,0,0,.06), 0 2px 4px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.06)' }
 
 // ---------- text pieces ----------
 
@@ -190,16 +188,7 @@ export function Amount({
       {parts.decimals ? (
         <T
           tnum
-          style={[
-            base,
-            {
-              fontSize: s * 0.5,
-              lineHeight: s * 0.5,
-              color: p.fg2,
-              letterSpacing: -s * 0.5 * 0.03,
-              marginBottom: s * 0.07,
-            },
-          ]}
+          style={[base, { fontSize: s * 0.5, lineHeight: s * 0.5, color: p.fg2, letterSpacing: -s * 0.5 * 0.03, marginBottom: s * 0.07 }]}
         >
           {parts.decimals}
         </T>
@@ -266,18 +255,11 @@ export function Avatar({ address, size = 44, neutral = false }: { address: strin
 export function Logo({ src, symbol, size = 40 }: { src: string | null | undefined; symbol: string; size?: number }) {
   const p = useEmber()
   const url = imageUrl(src)
-  const [failed, setFailed] = useState(false)
-  if (!url || failed) {
+  const [failed, setFailed] = useState<string | null>(null)
+  if (!url || failed === url) {
     return (
       <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: 999,
-          backgroundColor: p.inset,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
+        style={{ width: size, height: size, borderRadius: 999, backgroundColor: p.inset, alignItems: 'center', justifyContent: 'center' }}
       >
         <T style={{ fontFamily: FACE[600], fontSize: 13, color: p.fg2 }}>{symbol.slice(0, 1).toUpperCase()}</T>
       </View>
@@ -286,7 +268,7 @@ export function Logo({ src, symbol, size = 40 }: { src: string | null | undefine
   return (
     <Image
       source={{ uri: url }}
-      onError={() => setFailed(true)}
+      onError={() => setFailed(url)}
       style={{ width: size, height: size, borderRadius: 999, backgroundColor: p.inset }}
       accessibilityIgnoresInvertColors
     />
@@ -429,17 +411,7 @@ export function TextButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={[
-        {
-          minHeight: 48,
-          paddingVertical: 12,
-          paddingHorizontal: 8,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
-        },
-        style,
-      ]}
+      style={[{ minHeight: 48, paddingVertical: 12, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }, style]}
     >
       {items.map((child, i) =>
         typeof child === 'string' ? (
@@ -566,16 +538,7 @@ export function StatusBlock({
         alignItems: center ? 'center' : 'flex-start',
       }}
     >
-      <View
-        style={{
-          width: 48,
-          height: 48,
-          borderRadius: 999,
-          backgroundColor: bg,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
+      <View style={{ width: 48, height: 48, borderRadius: 999, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name={glyph} size={24} color={fg} spin={glyph === 'spinner-gap'} />
       </View>
       <T role="title" accessibilityRole="header" style={{ marginTop: 6, textAlign: center ? 'center' : 'left' }}>
