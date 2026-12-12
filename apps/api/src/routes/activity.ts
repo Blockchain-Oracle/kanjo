@@ -1,4 +1,4 @@
-import { AddressSchema, ClusterSchema, PublicIdSchema, UNRESOLVED_ATTEMPT_STATUSES } from '@kanjo/domain'
+import { AddressSchema, ClusterSchema, FIAT_CURRENCIES, formatUnits, PublicIdSchema, UNRESOLVED_ATTEMPT_STATUSES } from '@kanjo/domain'
 import { and, eq, or, sql, desc, exists, inArray, gte, lt } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -9,12 +9,14 @@ import { valid } from '../lib/validate'
 import type { Services } from '../services'
 import type { Receipt } from '../jobs/payments'
 import { requireSession } from './auth'
+import { valuations, walletTrades } from '../market/history'
 import { publicBill } from './requests'
 
 const query = z.object({
   address: AddressSchema,
   cluster: ClusterSchema,
   filter: z.enum(['All', 'Requests', 'Received', 'Sent', 'Pending', 'Shop', 'Settled']).default('All'),
+  currency: z.enum(FIAT_CURRENCIES).optional(),
   q: z.string().trim().max(100).optional(),
   before: z.string().datetime().optional(),
   after: z.string().datetime().optional(),
@@ -24,8 +26,31 @@ const PAGE = 40
 export function activityRoutes(s: Services) {
   const reads = new MissLimiter(180, 3000)
   return new Hono()
+    .get(
+      '/activity/swaps',
+      requireSession(s),
+      valid(
+        'query',
+        z.object({
+          address: AddressSchema,
+          cluster: z.literal('mainnet'),
+          currency: z.enum(FIAT_CURRENCIES),
+          from: z.coerce.number().int(),
+          to: z.coerce.number().int(),
+          cursor: z.string().max(2048).optional(),
+        }),
+      ),
+      async (c) => {
+        const { address, currency, from, to, cursor } = c.req.valid('query')
+        if (!c.var.session.wallets.includes(address))
+          throw new ApiError(403, 'wallet-required', 'Sign in with this wallet to read its trades.')
+        reads.take(clientIp(c))
+        c.header('Cache-Control', 'private, no-store')
+        return c.json(await walletTrades(s, address, currency, from, to, cursor, () => reads.take(clientIp(c))))
+      },
+    )
     .get('/activity', requireSession(s), valid('query', query), async (c) => {
-      const { address, cluster, filter, q, before, cursor, after } = c.req.valid('query')
+      const { address, cluster, filter, q, before, cursor, after, currency } = c.req.valid('query')
       if (!c.var.session.wallets.includes(address))
         throw new ApiError(403, 'wallet-required', 'Sign in with this wallet to read its activity.')
       reads.take(clientIp(c))
@@ -67,7 +92,7 @@ export function activityRoutes(s: Services) {
       const at = sql<Date>`date_trunc('milliseconds',greatest(${requests.updatedAt},${requests.createdAt}))`
       const date = before ? new Date(before) : null
       const search = q
-        ? sql`position(lower(${q}) in lower(concat_ws(' ',${requests.id},${requests.label},${requests.recipient},${requests.fiatCurrency},${requests.kind},${requests.status},'USDC',${receipts.body}->>'payer',${receipts.body}->>'signature',${requests.usdcBase}::numeric / 1000000,${requests.fiatMinor}::numeric / 100)))>0`
+        ? sql`position(lower(${q}) in lower(concat_ws(' ',${requests.id},${requests.label},${requests.recipient},${requests.fiatCurrency},${requests.kind},${requests.status},'USDC',case when ${receipts.body}->>'paidSol' is not null then 'SOL Raydium' end,${receipts.body}->'jupiter'->>'symbol',${receipts.body}->'jupiter'->>'mint',${receipts.body}->>'payer',${receipts.body}->>'signature',${requests.usdcBase}::numeric / 1000000,${requests.fiatMinor}::numeric / 100)))>0`
         : undefined
       const rows = await s.db
         .select({
@@ -92,17 +117,22 @@ export function activityRoutes(s: Services) {
         )
         .orderBy(desc(at), desc(requests.id))
         .limit(PAGE + 1)
-      const items = rows.slice(0, PAGE).map(({ bill, receipt, needsReview, reviewBase }) => {
-        const body = receipt?.body as Receipt | undefined
-        return {
-          ...publicBill(bill, receipt?.id ?? null),
-          at: new Date(Math.max(bill.updatedAt.getTime(), bill.createdAt.getTime())).toISOString(),
-          incoming: bill.recipient === address,
-          needsReview,
-          reviewBase,
-          receipt: body ?? null,
-        }
-      })
+      const price = cluster === 'mainnet' && currency ? valuations(s, currency, () => reads.take(clientIp(c))) : null
+      const items = await Promise.all(
+        rows.slice(0, PAGE).map(async ({ bill, receipt, needsReview, reviewBase }) => {
+          const body = receipt?.body as Receipt | undefined
+          return {
+            ...publicBill(bill, receipt?.id ?? null),
+            at: new Date(Math.max(bill.updatedAt.getTime(), bill.createdAt.getTime())).toISOString(),
+            incoming: bill.recipient === address,
+            needsReview,
+            reviewBase,
+            receipt: body ?? null,
+            observed:
+              price && body ? await price(body.blockTime ?? body.finalizedAt, formatUnits(BigInt(body.creditedBase), 6), 'usdc') : null,
+          }
+        }),
+      )
       const last = items.at(-1)
       return c.json({ items, next: last && rows.length > PAGE ? { before: last.at, cursor: last.id } : null })
     })

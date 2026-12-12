@@ -162,7 +162,7 @@ export function useAlerts(api: ApiClient, queries: Queries, wallet: string, view
   const chartData = mintTrend.isEnabled ? mintTrend.data : trend.data
   const fx = rule?.currency === 'USD' ? 1 : rule?.currency === currency ? view.fxRate : null
   const timeline =
-    boundary && fx && chartData && !chartData.stale
+    boundary && fx && chartData
       ? (chartData.value.points ?? []).map(([at, usd]) => ({ at: new Date(at).toISOString(), value: String(usd * fx), target: boundary }))
       : []
   const observed = snap?.series ?? (boundary && !loan ? draft?.series?.map((p) => ({ ...p, target: boundary })) : undefined)
@@ -265,6 +265,7 @@ export function useAlerts(api: ApiClient, queries: Queries, wallet: string, view
     buffers: LOAN_ALERT_BUFFERS_PCT,
     format,
     chart,
+    chartStale: !observed?.length && !!chartData?.stale,
     boundary,
     loan,
     mint,

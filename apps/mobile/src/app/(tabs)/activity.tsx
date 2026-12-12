@@ -1,7 +1,7 @@
-import { ACTIVITY_FILTERS, useActivity, sayProblem } from '@kanjo/api-client'
+import { useActivity, sayProblem } from '@kanjo/api-client'
 import { CLUSTERS, shortAddress, type ClusterId } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
-import { Pressable, TextInput, ScrollView, View } from 'react-native'
+import { Linking, Pressable, TextInput, ScrollView, View } from 'react-native'
 import { api, queries } from '@/lib/api'
 import { LOCALE, usePrefs, useActiveWallet } from '@/lib/prefs'
 import { useSession, isSignedIn } from '@/lib/session'
@@ -9,7 +9,7 @@ import { useEmber } from '@/lib/theme'
 import { useNow } from '@/lib/view'
 import { Screen } from '@/ui/screen'
 import { T, FACE } from '@/ui/text'
-import { go, Button, IconButton, Logo, SkeletonRows, StatusBlock } from '@/ui/parts'
+import { PriceCredit, RpcCredit, TerminalCredit, go, Button, IconButton, Logo, SkeletonRows, StatusBlock } from '@/ui/parts'
 import { Icon } from '@/ui/marks'
 
 export default function Activity() {
@@ -43,13 +43,17 @@ export default function Activity() {
 function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: string; hidden: boolean }) {
   const p = useEmber()
   const rates = useQuery(queries.rates())
-  const a = useActivity(api, { cluster, address }, LOCALE, hidden)
+  const { currency } = usePrefs()
+  const a = useActivity(api, { cluster, address, currency }, LOCALE, hidden)
+  const { swaps } = a
+  const showSwaps = cluster === 'mainnet' && (a.filter === 'All' || a.filter === 'Swaps')
+  const only = a.filter === 'Swaps'
   const { feed, summary } = a
-  const search = 'Search payments and requests'
+  const search = showSwaps ? 'Search activity' : 'Search payments'
   return (
     <View style={{ gap: 16 }}>
       <T role="rowSub" tone="fg2">
-        {CLUSTERS[cluster].label} · {shortAddress(address)} · Kanjo payments
+        {CLUSTERS[cluster].label} · {shortAddress(address)} · {cluster === 'mainnet' ? 'Payments and swaps' : 'Kanjo payments'}
       </T>
       <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 18, backgroundColor: p.inset, paddingLeft: 14, gap: 8 }}>
         <Icon name="magnifying-glass" color={p.fg2} />
@@ -85,7 +89,7 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
         </View>
       ) : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {ACTIVITY_FILTERS.map((value) => (
+        {a.filters.map((value) => (
           <Pressable
             key={value}
             onPress={() => a.setFilter(value)}
@@ -105,7 +109,81 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
           </Pressable>
         ))}
       </ScrollView>
-      {feed.isError ? (
+      {showSwaps ? (
+        <View style={{ gap: 12 }}>
+          {swaps.history.isError ? (
+            <Button kind="secondary" onPress={() => void swaps.history.refetch()}>
+              Retry swap history
+            </Button>
+          ) : null}
+          {swaps.history.isPending ? <SkeletonRows count={1} /> : null}
+          {swaps.summary ? (
+            <View style={{ gap: 5 }}>
+              <T role="rowTitle">Swaps · last 7 days</T>
+              <T>{swaps.summary}</T>
+              {swaps.realized ? <T role="rowSub">{swaps.realized}</T> : null}
+            </View>
+          ) : null}
+          {swaps.partial ? <T role="bodySm">Some swaps may be missing or out of date.</T> : null}
+          {only && !swaps.groups.length && swaps.history.data ? <T role="bodySm">No matching swaps in the loaded dates.</T> : null}
+          {(only ? swaps.groups : swaps.groups.slice(0, 3)).map((g) => (
+            <View key={g.id} style={{ gap: 8, paddingVertical: 8, borderBottomColor: p.line, borderBottomWidth: 1 }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: g.id === swaps.selected }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 66 }}
+                onPress={() => swaps.select(swaps.selected === g.id ? '' : g.id)}
+              >
+                <Logo src={g.image} symbol={g.symbol} size={36} />
+                <View style={{ flex: 1, gap: 4 }}>
+                  <T role="rowTitle">{g.title}</T>
+                  <T role="rowSub">{g.time}</T>
+                  <T role="rowSub">{g.note}</T>
+                </View>
+                <T role="rowTitle" style={{ maxWidth: '40%', textAlign: 'right' }}>
+                  {g.amount} ›
+                </T>
+              </Pressable>
+              {g.id === swaps.selected ? (
+                <View style={{ gap: 12, padding: 14, backgroundColor: p.inset, borderRadius: 18 }}>
+                  <T role="rowTitle">{g.evidence}</T>
+                  {g.lines.map((l) => (
+                    <View key={l.id} style={{ gap: 5 }}>
+                      <T role="bodySm">{l.name}</T>
+                      <T role="monoSm">{l.mints}</T>
+                      <T role="rowTitle">{l.price}</T>
+                      <T role="rowSub">{l.source}</T>
+                    </View>
+                  ))}
+                  <T role="bodySm">Network fee · {g.fee}</T>
+                  <Button kind="secondary" onPress={() => void Linking.openURL(g.url)}>
+                    Open Solana Explorer
+                  </Button>
+                </View>
+              ) : null}
+            </View>
+          ))}
+          {only && swaps.from ? <T role="rowSub">Showing back to {swaps.from}</T> : null}
+          {only && swaps.history.hasNextPage ? (
+            <Button kind="secondary" busy={swaps.history.isFetchingNextPage} onPress={() => void swaps.history.fetchNextPage()}>
+              {swaps.isMore ? 'More swaps' : 'Previous 30 days'}
+            </Button>
+          ) : null}
+          {!only && (swaps.groups.length > 3 || swaps.history.hasNextPage) ? (
+            <Button kind="secondary" onPress={() => a.setFilter('Swaps')}>
+              View swap history
+            </Button>
+          ) : null}
+          {swaps.groups.length || swaps.summary ? (
+            <>
+              <PriceCredit locale={LOCALE} at={swaps.at} />
+              <TerminalCredit locale={LOCALE} at={swaps.at} />
+              <RpcCredit cluster={cluster} locale={LOCALE} at={null} />
+            </>
+          ) : null}
+        </View>
+      ) : null}
+      {!only && feed.isError ? (
         <View style={{ gap: 8 }}>
           <T role="bodySm">{sayProblem(feed.error, 'Couldn’t refresh your activity. Try again.')}</T>
           <Button kind="secondary" onPress={() => void feed.refetch()}>
@@ -113,50 +191,57 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
           </Button>
         </View>
       ) : null}
-      {feed.isPending ? (
+      {!only && feed.isPending ? (
         <SkeletonRows count={4} />
-      ) : !feed.isError && !a.groups.length ? (
+      ) : !only && !feed.isError && !a.groups.length && !(showSwaps && (swaps.groups.length || swaps.history.isPending)) ? (
         <StatusBlock glyph="clock-counter-clockwise" title={a.empty}>
           <T role="bodySm">
-            {a.filter === 'All' && !a.input ? 'Your requests and payments will appear here.' : 'Try another search or filter.'}
+            {a.filter === 'All' && !a.input ? '{cluster==='mainnet'?'Your payments, requests and swaps will appear here.':'Your requests and payments will appear here.'}' : 'Try another search or filter.'}
           </T>
         </StatusBlock>
       ) : null}
-      {a.groups.map(([day, rows]) => (
-        <View key={day} style={{ gap: 6 }}>
-          <T role="rowTitle" tone="fg2" accessibilityRole="header">
-            {day}
-          </T>
-          {rows.map((row) => (
-            <Pressable
-              key={row.id}
-              accessibilityRole="button"
-              onPress={() => go({ pathname: '/r/[id]', params: { id: row.id } })}
-              style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 12, minHeight: 66 }}
-            >
-              <Logo
-                symbol={row.symbol}
-                src={row.image !== undefined ? row.image : rates.data?.value.coins[row.symbol === 'SOL' ? 'solana' : 'usd-coin']?.image}
-                size={36}
-              />
-              <View style={{ flex: 1, gap: 4 }}>
-                <T role="rowTitle">{row.name}</T>
-                <T role="rowSub" tone="fg2" numberOfLines={2}>
-                  {row.detail}
-                </T>
-              </View>
-              <View style={{ alignItems: 'flex-end', gap: 4, maxWidth: '45%' }}>
-                <T role="rowTitle" style={{ textAlign: 'right' }} tone={row.positive ? 'up' : 'fg'}>
-                  {row.amount}
-                </T>
-                <T role="rowSub" tone="fg2">
-                  {row.time}
-                </T>
-              </View>
-            </Pressable>
-          ))}
-        </View>
-      ))}
+      {!only &&
+        a.groups.map(([day, rows]) => (
+          <View key={day} style={{ gap: 6 }}>
+            <T role="rowTitle" tone="fg2" accessibilityRole="header">
+              {day}
+            </T>
+            {rows.map((row) => (
+              <Pressable
+                key={row.id}
+                accessibilityRole="button"
+                onPress={() => go({ pathname: '/r/[id]', params: { id: row.id } })}
+                style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 12, minHeight: 66 }}
+              >
+                <Logo
+                  symbol={row.symbol}
+                  src={row.image !== undefined ? row.image : rates.data?.value.coins[row.symbol === 'SOL' ? 'solana' : 'usd-coin']?.image}
+                  size={36}
+                />
+                <View style={{ flex: 1, gap: 4 }}>
+                  <T role="rowTitle">{row.name}</T>
+                  <T role="rowSub" tone="fg2" numberOfLines={2}>
+                    {row.detail}
+                  </T>
+                </View>
+                <View style={{ alignItems: 'flex-end', gap: 4, maxWidth: '45%' }}>
+                  <T role="rowTitle" style={{ textAlign: 'right' }} tone={row.positive ? 'up' : 'fg'}>
+                    {row.amount}
+                  </T>
+                  <T role="rowSub" tone="fg2">
+                    {row.time}
+                  </T>
+                  {row.value ? (
+                    <T role="rowSub" style={{ textAlign: 'right' }}>
+                      {row.value}
+                    </T>
+                  ) : null}
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        ))}
+      {!only && a.groups.length && cluster === 'mainnet' ? <PriceCredit locale={LOCALE} at={null} /> : null}
       {feed.hasNextPage ? (
         <Button kind="secondary" busy={feed.isFetchingNextPage} onPress={() => void feed.fetchNextPage()}>
           Show earlier activity

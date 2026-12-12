@@ -13,7 +13,7 @@ import { Icon } from '@/ui/marks'
 import { useEmber } from '@/lib/theme'
 
 export default function Export() {
-  const { cluster } = usePrefs()
+  const { cluster, currency } = usePrefs()
   const address = useActiveWallet()?.address
   const signed = isSignedIn(address, useSession())
   const p = useEmber()
@@ -25,9 +25,9 @@ export default function Export() {
     setBusy(true)
     setMessage('')
     try {
-      const file = await paymentCsv(api, { address, cluster }, range)
+      const file = await paymentCsv(api, { address, cluster, currency }, range)
       if (!file) {
-        setMessage('No completed payments in this period.')
+        setMessage('No completed activity in this period.')
         return
       }
       if (prefs.get().active !== address || prefs.get().cluster !== cluster || !isSignedIn(address)) return
@@ -48,7 +48,7 @@ export default function Export() {
         }
       }
     } catch (e) {
-      setMessage(sayProblem(e, 'Couldn’t export your payments. Try again.'))
+      setMessage(sayProblem(e, 'Couldn’t export your activity. Try again.'))
     } finally {
       setBusy(false)
     }
@@ -61,7 +61,12 @@ export default function Export() {
             {CLUSTERS[cluster].label} · {shortAddress(address)}
           </T>
           <T role="bodySm">
-            This CSV includes full amounts, wallet addresses, network fees and transaction signatures for completed Kanjo payments.
+            This CSV includes full amounts, addresses, available network fees and signatures for completed Kanjo payments.
+            {cluster === 'mainnet'
+              ? ' It also lists each swap fill. Fees appear once per transaction. Historical values in ' +
+                currency +
+                ' are estimates. Missing prices stay blank.'
+              : ''}
           </T>
           <View accessibilityRole="radiogroup">
             {EXPORT_RANGES.map((item) => (

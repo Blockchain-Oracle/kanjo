@@ -9,7 +9,7 @@ import { Screen } from '@/ui/screen'
 
 export const Route = createFileRoute('/export')({ component: Export })
 function Export() {
-  const { cluster } = usePrefs()
+  const { cluster, currency } = usePrefs()
   const address = useActiveWallet()?.address
   const signed = isSignedIn(address, useSession())
   const [range, setRange] = useState<(typeof EXPORT_RANGES)[number]>('30 days')
@@ -20,9 +20,9 @@ function Export() {
     setBusy(true)
     setMessage('')
     try {
-      const file = await paymentCsv(api, { address, cluster }, range)
+      const file = await paymentCsv(api, { address, cluster, currency }, range)
       if (!file) {
-        setMessage('No completed payments in this period.')
+        setMessage('No completed activity in this period.')
         return
       }
       if (prefs.get().active !== address || prefs.get().cluster !== cluster || !isSignedIn(address)) return
@@ -33,7 +33,7 @@ function Export() {
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 60000)
     } catch (e) {
-      setMessage(sayProblem(e, 'Couldn’t export your payments. Try again.'))
+      setMessage(sayProblem(e, 'Couldn’t export your activity. Try again.'))
     } finally {
       setBusy(false)
     }
@@ -46,7 +46,12 @@ function Export() {
             {CLUSTERS[cluster].label} · {shortAddress(address)}
           </h2>
           <p className="body-sm">
-            This CSV includes full amounts, wallet addresses, network fees and transaction signatures for completed Kanjo payments.
+            This CSV includes full amounts, addresses, available network fees and signatures for completed Kanjo payments.
+            {cluster === 'mainnet'
+              ? ' It also lists each swap fill. Fees appear once per transaction. Historical values in ' +
+                currency +
+                ' are estimates. Missing prices stay blank.'
+              : ''}
           </p>
           <div className="bill-card" role="radiogroup" aria-label="Period">
             {EXPORT_RANGES.map((item) => (

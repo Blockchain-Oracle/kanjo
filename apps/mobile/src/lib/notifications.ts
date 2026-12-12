@@ -113,7 +113,13 @@ export function usePush(wallet: string) {
     const saved = await registration()
     const os = await Notifications.getPermissionsAsync()
     const allowed = await permission()
-    set(allowed && saved?.wallet === wallet ? 'on' : !allowed && (!os.canAskAgain || os.granted) ? 'settings' : 'off')
+    set(
+      allowed && saved?.wallet === wallet
+        ? 'on'
+        : !allowed && (!os.canAskAgain || os.granted || os.status === 'denied')
+          ? 'settings'
+          : 'off',
+    )
   }, [wallet])
   useEffect(() => {
     const check = () => void refresh().catch(() => set('error'))

@@ -79,7 +79,7 @@ function Plot({ a }: { a: AlertCenter }) {
         <Circle cx={294} cy={c.y} r={4} stroke={p.ember} strokeWidth={3} fill={p.inset} />
       </Svg>
       <T role="rowSub">
-        Dashed line · {a.format(a.boundary)}
+        {a.chartStale ? 'Last available chart · ' : ''}Dashed line · {a.format(a.boundary)}
         {a.loan ? ' at crossing' : ''}
         {'\n'}
         {dateTime(c.start, a.locale)} – {dateTime(c.end, a.locale)}
