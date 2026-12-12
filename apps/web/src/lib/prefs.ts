@@ -51,8 +51,8 @@ const defaults = (): Prefs => ({
   welcomed: false,
   active: null,
   wallets: [],
-  notifyPayments: true,
-  notifyDigest: true,
+  notifyPayments: false,
+  notifyDigest: false,
 })
 
 function parse(raw: unknown): Prefs | null {
@@ -74,8 +74,8 @@ function parse(raw: unknown): Prefs | null {
     welcomed: value.welcomed === true,
     active,
     wallets,
-    notifyPayments: value.notifyPayments !== false,
-    notifyDigest: value.notifyDigest !== false,
+    notifyPayments: value.notifyPayments === true,
+    notifyDigest: value.notifyDigest === true,
   }
 }
 

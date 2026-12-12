@@ -60,6 +60,12 @@ export function createQueries(api: ApiClient) {
       queryFn: () => parseResponse(v1.accounts[':address'].$get({ param: { address }, query: { cluster } })),
       staleTime: CACHE_TTL_MS.account,
     }),
+    /** Which sign-ins create a wallet now (Privy's dashboard), so Connect offers only those. */
+    signInMethods: () => ({
+      queryKey: ['sign-in-methods'] as const,
+      queryFn: () => parseResponse(v1.auth.methods.$get()),
+      staleTime: 60_000,
+    }),
     /** The signed-in session for `tokenId` (a short fingerprint of the token, never the token). */
     session: (tokenId: string) => ({
       queryKey: ['session', tokenId] as const,

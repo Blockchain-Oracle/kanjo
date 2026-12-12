@@ -16,6 +16,8 @@ const Env = z.object({
   JUPITER_API_KEY: z.string().min(10),
   /** Helius free plan for both clusters; without it the public RPCs answer alone. */
   HELIUS_API_KEY: z.string().min(10).optional(),
+  /** Privy's public app ID: which sign-ins its dashboard has on (`/v1/auth/methods`). */
+  PRIVY_APP_ID: z.string().min(10).optional(),
   /** Bearer token for `/internal/status`. */
   INTERNAL_STATUS_TOKEN: z.string().min(32),
 })

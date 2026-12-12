@@ -37,7 +37,7 @@ export default {
       name: "welcome-mainnet",
       path: "/welcome",
       prefs: { welcomed: false },
-      actions: [click("Solana Mainnet")],
+      actions: [click("Solana\u00a0Mainnet")],
     },
     { name: "home-guest-devnet", path: "/" },
     { name: "home-guest-mainnet", path: "/", prefs: { cluster: "mainnet" } },

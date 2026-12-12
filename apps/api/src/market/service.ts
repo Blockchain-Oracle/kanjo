@@ -568,7 +568,7 @@ export class Market {
    * page and every figure was there (pre-mortem #15).
    */
   pnl(owner: string, gate?: () => void) {
-    return this.read(cacheKey('cg', 'pnl', 'v3', owner), {
+    return this.read(cacheKey('cg', 'pnl', 'v4', owner), {
       ttlMs: CACHE_TTL_MS.pnl,
       gate,
       source: 'coingecko-onchain',
@@ -597,6 +597,8 @@ export class Market {
           return {
             mint: stat.address,
             symbol: stat.symbol ?? null,
+            /** Average cost per whole token, for the cost basis of what's still held (Portfolio). */
+            averageBuyUsd: avgBuy,
             realizedUsd: matched == null ? null : matched === 0 ? 0 : avgBuy != null && avgSell != null ? matched * (avgSell - avgBuy) : null,
             unrealizedUsd: num(stat.unrealized_pnl_usd),
             unmatchedSales: buys != null && sells > buys * 1.001,

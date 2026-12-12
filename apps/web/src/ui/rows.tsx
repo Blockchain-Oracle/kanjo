@@ -2,7 +2,7 @@
  * List rows that show tokens and coins (S02 check 14): the holding row and the market row with its
  * sparkline. Values arrive already in the display currency; a missing price reads "No price".
  */
-import { money, price, tokenAmount, type FiatCurrency, type HoldingLine } from '@kanjo/domain'
+import { holdingMoney, price, tokenAmount, type FiatCurrency, type HoldingLine } from '@kanjo/domain'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
@@ -54,7 +54,7 @@ export function HoldingRow({
           </>
         ) : (
           <>
-            <span className="row-title tnum">{money(line.value, currency, locale)}</span>
+            <span className="row-title tnum">{holdingMoney(line.value, currency, locale)}</span>
             <span className="row-sub">{end ?? <Change value={change24h} locale={locale} />}</span>
           </>
         )}

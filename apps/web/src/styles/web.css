@@ -67,10 +67,6 @@ a.button.tonal {
   padding: 32px 0;
 }
 
-/* The copied state of a copy field. */
-.copy-field[data-copied] .icon {
-  color: var(--ember);
-}
 
 @media (prefers-reduced-motion: reduce) {
   .sheet,
@@ -108,11 +104,36 @@ a.button.tonal {
    44px avatar, which then spills into the gap and touches the address. It takes the board's own
    small avatar size (.avatar.sm). */
 @media (max-width: 374px) {
-  .holding > .avatar {
+  .holding > .avatar,
+  .profile > .avatar {
     width: 32px;
     height: 32px;
     font-size: 12px;
   }
+  /* You's profile beside the "Solana Devnet" chip: the copy icon stays on the address's line. */
+  .profile {
+    gap: 10px;
+  }
+}
+.profile .mono {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+/* Sheet rows wrap their sub-lines: the More sheet cut "for a counter" mid-word at 390, and the wallets
+   sheet cut "USDC" to "USD…" (You review #13, #14). Each token is glued, so a wrap falls between them. */
+.sheet .row-main .row-sub {
+  white-space: normal;
+  overflow: visible;
+}
+/* The sheet's credits start at the note's and the button's edge (You review #10). */
+.sheet .credits {
+  padding-inline: 0;
+}
+/* Settings-type sub-lines wrap (DESIGN.md); only list rows shorten. Guest You's line was cut at 320. */
+.profile .row-main .row-sub {
+  white-space: normal;
 }
 
 /* The phone QR in the connecting sheet: the board's handoff card (components.css), its text set from

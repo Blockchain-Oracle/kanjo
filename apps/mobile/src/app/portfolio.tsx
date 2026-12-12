@@ -2,7 +2,7 @@
  * Portfolio (S02 check 31), as on web: the total, the 24-hour move from price changes, the
  * allocation bar with a text legend, every holding with its share, and stats.
  */
-import { CLUSTERS, dayMove, money, percent, summarizeWallet } from '@kanjo/domain'
+import { CLUSTERS, costBasis, dayMove, money, percent, share, summarizeWallet } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
 import { Redirect } from 'expo-router'
 import { View } from 'react-native'
@@ -75,9 +75,12 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
           ...priced.slice(0, 2).map((line) => ({ key: line.mint, name: line.symbol, share: line.share! })),
           { key: 'other', name: `${priced.length - 2} others`, share: priced.slice(2).reduce((sum, line) => sum + line.share!, 0) },
         ]
-  const tones = [p.fg, p.fg3, p.line]
+  // DESIGN.md's steps: 100%, 72%, 48% of the text colour.
+  const tones = [1, 0.72, 0.48]
   const pnlValue = pnl.data?.value
   const up = (move?.value ?? 0) >= 0
+  // What the held tokens cost at CoinGecko's average buy price, for the tokens it saw bought.
+  const basis = costBasis(lines, pnlValue?.tokens, view.fxRate)
 
   return (
     <Screen kind="pushed" title="Portfolio" parent="Home" actions={eye} refresh glow="soft">
@@ -85,6 +88,11 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
         <View style={{ gap: 8 }}>
           <Label>{mainnet ? 'Balance · Mainnet' : 'Test value · Devnet'}</Label>
           <Amount value={summary.total} currency={view.currency} locale={view.locale} hidden={view.hidden} ariaPrefix={mainnet ? 'Balance ' : 'Test value '} />
+          {mainnet && summary.unpriced ? (
+            <T role="bodySm" tone="fg2">
+              {summary.unpriced === 1 ? '1 token has' : `${summary.unpriced} tokens have`} no price, so the total leaves {summary.unpriced === 1 ? 'it' : 'them'} out.
+            </T>
+          ) : null}
           {move ? (
             // As on the board, the arrow carries the direction; the word is in the label screen readers read.
             <View
@@ -111,19 +119,21 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
             <SectionHead title="Allocation" />
             <View
               accessibilityRole="image"
-              accessibilityLabel={parts.map((part) => `${part.name} ${Math.round(part.share)}%`).join(', ')}
+              accessibilityLabel={parts.map((part) => `${part.name} ${share(part.share, view.locale)}`).join(', ')}
               style={{ flexDirection: 'row', gap: 3, height: 10, borderRadius: 999, overflow: 'hidden' }}
             >
               {parts.map((part, index) => (
-                <View key={part.key} style={{ flex: part.share, backgroundColor: tones[index] }} />
+                <View key={part.key} style={{ flex: part.share, backgroundColor: p.fg, opacity: tones[index] }} />
               ))}
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 8 }}>
               {parts.map((part, index) => (
+                // As on the board: swatch, name and figure are three items 8 apart.
                 <View key={part.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <View style={{ width: 10, height: 10, borderRadius: 999, backgroundColor: tones[index] }} />
-                  <T style={{ fontSize: 14, lineHeight: 20, color: p.fg2 }}>
-                    {part.name} <T style={{ fontSize: 14, lineHeight: 20, fontFamily: 'Geist-Medium' }} tnum>{`${Math.round(part.share)}%`}</T>
+                  <View style={{ width: 10, height: 10, borderRadius: 999, backgroundColor: p.fg, opacity: tones[index] }} />
+                  <T style={{ fontSize: 14, lineHeight: 20, color: p.fg2 }}>{part.name}</T>
+                  <T style={{ fontSize: 14, lineHeight: 20, fontFamily: 'Geist-Medium' }} tnum>
+                    {share(part.share, view.locale)}
                   </T>
                 </View>
               ))}
@@ -140,19 +150,24 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
                 currency={view.currency}
                 locale={view.locale}
                 hidden={view.hidden}
-                end={line.share != null ? <T role="rowSub">{`${Math.round(line.share)}% of total`}</T> : undefined}
+                end={line.share != null ? <T role="rowSub">{`${share(line.share, view.locale)} of total`}</T> : undefined}
               />
             ))}
           </View>
           {summary.unnamed > 0 ? (
             <T role="rowSub" style={{ paddingTop: 8, paddingHorizontal: 10 }}>
-              {summary.unnamed === 1 ? '1 other token' : `${summary.unnamed} other tokens`} with no name or price {summary.unnamed === 1 ? "isn't" : "aren't"} shown.
+              {/* The last two words travel together, so "shown." never sits alone (as on Home). */}
+              {summary.unnamed === 1 ? '1 other token' : `${summary.unnamed} other tokens`} with no name or price {summary.unnamed === 1 ? "isn't\u00a0shown." : "aren't\u00a0shown."}
             </T>
           ) : null}
         </View>
         <View style={{ flexDirection: 'row', gap: 2 }}>
-          {mainnet && pnlValue && pnlValue.counted ? (
-            <Stat label="Cost basis" value={pnlValue.complete ? 'Tracked' : 'Partial'} meaning={`CoinGecko has buys for ${pnlValue.counted} of ${pnlValue.traded} traded tokens. Profit and loss is on Home.`} />
+          {mainnet && basis ? (
+            <Stat
+              label="Cost basis"
+              value={view.hidden ? '••••' : money(basis.value, view.currency, view.locale)}
+              meaning={basis.covered === lines.length ? 'At your average buy price' : `For ${basis.covered} of ${lines.length} tokens`}
+            />
           ) : (
             <Stat
               label="Cost basis"
@@ -161,7 +176,8 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
               meaning={mainnet ? 'CoinGecko has no buys on record for these tokens.' : 'Devnet test tokens have no purchase price.'}
             />
           )}
-          <Stat label="Tokens" value={String(lines.length)} meaning={`With a balance on ${CLUSTERS[view.cluster].label}.`} />
+          {/* Every token with a balance, the folded ones too, so the tile matches the wallet. */}
+          <Stat label="Tokens" value={String(lines.length + summary.unnamed)} meaning={`With a balance on ${CLUSTERS[view.cluster].label}.`} />
         </View>
         <Credits>
           <PriceCredit at={answer.value.prices.fetchedAt} stale={answer.value.prices.stale} locale={view.locale} />

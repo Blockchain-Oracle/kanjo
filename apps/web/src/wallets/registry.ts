@@ -34,6 +34,9 @@ export function registerMobileWallets() {
     appIdentity: identity(),
     chains: [CLUSTERS.devnet.chain, CLUSTERS.mainnet.chain],
     nostrRelay: RELAY,
+    // The library's default draws its own white "We can't find a wallet" modal over the page. The
+    // error still reaches `connectWallet`, and the connect screen says it in our words (round 2, #1).
+    onWalletNotFound: async () => {},
   })
 }
 

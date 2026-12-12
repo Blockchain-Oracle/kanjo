@@ -4,10 +4,10 @@
  * card and receive flows behind the other rows are S06; their rows are already the board's.
  */
 import { shortAddress } from '@kanjo/domain'
-import { createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 
 import { useActiveWallet, usePrefs } from '@/lib/prefs'
-import { ClusterChip, Label, WayLink } from '@/ui/parts'
+import { ClusterChip, KeepCase, Label, WayLink } from '@/ui/parts'
 import { Screen } from '@/ui/screen'
 
 export const Route = createFileRoute('/add')({
@@ -22,7 +22,7 @@ function AddMoney() {
     <Screen kind="pushed" title="Add money" narrow>
       <div className="stack desk-narrow">
         <div className="spread">
-          <Label>Into {wallet ? shortAddress(wallet.address) : 'your wallet'}</Label>
+          <Label>Into {wallet ? <KeepCase>{shortAddress(wallet.address)}</KeepCase> : 'your wallet'}</Label>
           <ClusterChip cluster={cluster} />
         </div>
         <div className="options">
@@ -32,7 +32,7 @@ function AddMoney() {
               glyph="drop"
               tone="ember"
               title="Get test funds"
-              sub="Free Devnet SOL and test USDC"
+              sub="Free Devnet SOL and test&nbsp;USDC"
               facts={['No cash value']}
             />
           )}
@@ -63,7 +63,13 @@ function AddMoney() {
           )}
         </div>
         {mainnet ? null : (
-          <p className="body-sm">Devnet is for trying Kanjo with test funds. Switch to Mainnet in You to add real money.</p>
+          <p className="body-sm">
+            Devnet is for trying Kanjo with test funds.{' '}
+            <Link to="/you" search={{ sheet: 'network' }}>
+              Switch to Mainnet
+            </Link>{' '}
+            to add real money.
+          </p>
         )}
       </div>
     </Screen>

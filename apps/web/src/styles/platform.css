@@ -683,6 +683,12 @@
     margin-top: 0;
   }
 }
+/* Tablet: the content is 560 px wide, so the back arrow and title sit in its column (test funds #12). */
+@media (min-width: 810px) and (max-width: 1199px) {
+  [data-platform='web'] .chrome-top .appbar.pushed {
+    max-width: 560px;
+  }
+}
 @media (min-width: 1200px) {
   [data-platform='web'] body[data-layout='narrow'] .content > .desk-narrow {
     margin-inline: auto;

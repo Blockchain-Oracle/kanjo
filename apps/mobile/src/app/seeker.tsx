@@ -40,7 +40,7 @@ function Check({ address }: { address: string }) {
           </Button>
         }
       >
-        <StatusBlock glyph="wifi-slash" tone="fail" title="Couldn't reach Solana Mainnet">
+        <StatusBlock glyph="wifi-slash" tone="fail" title="Couldn't reach Solana&nbsp;Mainnet">
           {`The check didn't run, so this says nothing about your phone. Try again in a moment.`}
         </StatusBlock>
       </Screen>
@@ -66,7 +66,7 @@ function Check({ address }: { address: string }) {
     found.length
       ? ['Token', <T key="t" role="mono" style={{ fontSize: 14, textAlign: 'right' }}>{found.map((mint) => shortAddress(mint)).join('\n')}</T>]
       : ['Found', 'None'],
-    ['Checked', `Solana Mainnet · ${ago(result.data.fetchedAt, view.locale)}`],
+    ['Checked', `Solana\u00a0Mainnet · ${ago(result.data.fetchedAt, view.locale)}`],
     ...(found.length
       ? ([
           ['Covers', 'Network fees and new account rent on Mainnet payments'],
@@ -99,11 +99,11 @@ function Check({ address }: { address: string }) {
         <StatusBlock glyph={found.length ? 'seal-check' : 'device-mobile'} tone={found.length ? 'ember' : ''} title={found.length ? 'Fees on us' : 'No Seeker Genesis Token here'}>
           {found.length
             ? "This wallet holds a Seeker Genesis Token, so Kanjo pays the Solana network fee when you pay on Mainnet, and the cost of opening their USDC account if it's new. It's already on."
-            : 'Kanjo checked this wallet on Solana Mainnet. Every Seeker phone comes with one token, in the wallet set up on it. Use that wallet and fees are on us.'}
+            : 'Every Seeker phone comes with one token, in the wallet set up on it. Use that wallet and fees are on us.'}
         </StatusBlock>
         <ReceiptRows rows={rows} />
         <Credits>
-          <T role="credit">{`Checked with Solana Mobile's Genesis Token reader against Solana Mainnet RPC`}</T>
+          <T role="credit">{`Checked with Solana Mobile's Genesis Token reader against Solana\u00a0Mainnet RPC`}</T>
         </Credits>
       </View>
     </Screen>

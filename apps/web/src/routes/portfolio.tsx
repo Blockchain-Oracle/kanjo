@@ -2,7 +2,7 @@
  * Portfolio (S02 check 31): the total, the 24-hour move from price changes, the allocation bar with
  * a text legend, every holding with its share, and stats.
  */
-import { CLUSTERS, money, percent, summarizeWallet, dayMove } from '@kanjo/domain'
+import { CLUSTERS, costBasis, dayMove, money, percent, share, summarizeWallet } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
@@ -93,6 +93,8 @@ function Portfolio() {
         ]
   const pnlValue = pnl.data?.value
   const up = (move?.value ?? 0) >= 0
+  // What the held tokens cost at CoinGecko's average buy price, for the tokens it saw bought.
+  const basis = costBasis(lines, pnlValue?.tokens, view.fxRate)
 
   return (
     <Screen kind="pushed" title="Portfolio" back="/" actions={eye} glow="soft">
@@ -107,6 +109,12 @@ function Portfolio() {
               hidden={view.hidden}
               ariaPrefix={mainnet ? 'Balance ' : 'Test value '}
             />
+            {mainnet && summary.unpriced ? (
+              <p className="body-sm amount-note">
+                {summary.unpriced === 1 ? '1 token has' : `${summary.unpriced} tokens have`} no price, so the total
+                leaves {summary.unpriced === 1 ? 'it' : 'them'} out.
+              </p>
+            ) : null}
             {move ? (
               <p className={`value-sm ${up ? 'up' : 'down'}`}>
                 {/* As on the board, the arrow and the sign carry the direction; the word is for screen readers. */}
@@ -125,7 +133,7 @@ function Portfolio() {
               <div
                 className="alloc"
                 role="img"
-                aria-label={parts.map((part) => `${part.name} ${Math.round(part.share)}%`).join(', ')}
+                aria-label={parts.map((part) => `${part.name} ${share(part.share, view.locale)}`).join(', ')}
               >
                 {parts.map((part, index) => (
                   <span key={part.key} style={{ flex: part.share }} data-i={index} />
@@ -135,7 +143,7 @@ function Portfolio() {
                 {parts.map((part, index) => (
                   <span key={part.key}>
                     <i data-i={index} />
-                    {part.name} <b className="tnum">{Math.round(part.share)}%</b>
+                    {part.name} <b className="tnum">{share(part.share, view.locale)}</b>
                   </span>
                 ))}
               </div>
@@ -153,25 +161,26 @@ function Portfolio() {
                   currency={view.currency}
                   locale={view.locale}
                   hidden={view.hidden}
-                  end={line.share != null ? `${Math.round(line.share)}% of total` : undefined}
+                  end={line.share != null ? `${share(line.share, view.locale)} of total` : undefined}
                 />
               ))}
             </div>
             {summary.unnamed > 0 ? (
               <p className="row-sub" style={{ padding: '8px 10px 0', textWrap: 'pretty' }}>
                 {summary.unnamed === 1 ? '1 other token' : `${summary.unnamed} other tokens`} with no name or price{' '}
-                {summary.unnamed === 1 ? "isn't" : "aren't"} shown.
+                {summary.unnamed === 1 ? "isn't\u00a0shown." : "aren't\u00a0shown."}
               </p>
             ) : null}
           </section>
           <section className="stats">
-            {mainnet && pnlValue && pnlValue.counted ? (
+            {mainnet && basis ? (
               <div className="stat">
                 <span className="label">/ Cost basis</span>
-                <span className="stat-value">{pnlValue.complete ? 'Tracked' : 'Partial'}</span>
+                <span className="stat-value tnum">
+                  {view.hidden ? '••••' : money(basis.value, view.currency, view.locale)}
+                </span>
                 <span className="stat-meaning">
-                  CoinGecko has buys for {pnlValue.counted} of {pnlValue.traded} traded tokens. Profit and loss is on
-                  Home.
+                  {basis.covered === lines.length ? 'At your average buy price' : `For ${basis.covered} of ${lines.length} tokens`}
                 </span>
               </div>
             ) : (
@@ -187,7 +196,8 @@ function Portfolio() {
             )}
             <div className="stat">
               <span className="label">/ Tokens</span>
-              <span className="stat-value">{lines.length}</span>
+              {/* Every token with a balance, the folded ones too, so the tile matches the wallet. */}
+              <span className="stat-value">{lines.length + summary.unnamed}</span>
               <span className="stat-meaning">With a balance on {CLUSTERS[view.cluster].label}.</span>
             </div>
           </section>

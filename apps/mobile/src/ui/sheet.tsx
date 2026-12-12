@@ -154,7 +154,8 @@ export function SheetRadioRow({
         <T role={mono ? 'mono' : 'rowTitle'} numberOfLines={1} style={mono ? { color: p.fg, fontSize: 14, lineHeight: 20 } : null}>
           {title}
         </T>
-        <T role="rowSub" numberOfLines={1}>
+        {/* Wraps to a second line between tokens, never inside "USDC" (You review #14). */}
+        <T role="rowSub" numberOfLines={2}>
           {sub}
         </T>
       </View>

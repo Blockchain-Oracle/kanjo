@@ -5,11 +5,13 @@
  * approval where the wallet can. Returns to the screen that asked (`then`, an internal path only).
  */
 import { Unreachable, sayProblem } from '@kanjo/api-client'
-import { causeOf, shortAddress, type ClusterId } from '@kanjo/domain'
+import { causeOf, isInternalPath, shortAddress, type ClusterId } from '@kanjo/domain'
+import { useQuery } from '@tanstack/react-query'
 import { router, useLocalSearchParams, type Href } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { Animated, AppState, Easing, Linking, View } from 'react-native'
 
+import { queries } from '@/lib/api'
 import { clusterName } from '@/lib/format'
 import { usePrefs } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
@@ -24,25 +26,25 @@ import { platformWallets } from '@/wallets/platform'
 import { usePrivyCreate, type SignInProvider } from '@/wallets/privy'
 import { Declined, type Method, type WalletAppId } from '@/wallets/types'
 
-/** An internal path to return to, never a link elsewhere (check 26). */
-const internalPath = (value: unknown): string | undefined =>
-  typeof value === 'string' && /^\/(?!\/)[\w\-/]*$/.test(value) ? value : undefined
-
 type Phase =
   | { kind: 'choose' }
   | { kind: 'apps' }
   | { kind: 'connecting'; app?: WalletAppId }
-  | { kind: 'rejected' }
+  /** `wallet`: the wallet said no. `you`: Kanjo's own Cancel. */
+  | { kind: 'rejected'; by: 'wallet' | 'you' }
   | { kind: 'failed'; message: string }
   | { kind: 'create'; provider: SignInProvider }
   | { kind: 'connected'; address: string; signedIn: boolean }
 
 export default function Connect() {
   const params = useLocalSearchParams<{ then?: string }>()
-  const then = internalPath(params.then)
+  const then = isInternalPath(params.then) ? params.then : undefined
   const { cluster } = usePrefs()
   const [phase, setPhase] = useState<Phase>({ kind: 'choose' })
   const attempt = useRef(0)
+  // Which sign-ins Privy has on: one that is off is shown with why, never offered (plan §11.1).
+  const signIns = useQuery(queries.signInMethods())
+  const signInOff = (id: Method['id']) => (id === 'google' || id === 'apple') && signIns.data?.[id] === false
   // The ways this phone has (Seed Vault only on a Seeker); the list draws once known, so no row pops in.
   const [methods, setMethods] = useState<readonly Method[] | null>(null)
   useEffect(() => {
@@ -57,6 +59,7 @@ export default function Connect() {
 
   // Back to where the person was headed if it is under this screen (Home), otherwise in this screen's place.
   const finish = (target?: string) => router.dismissTo((target ?? then ?? '/') as Href)
+  const toTestFunds = then === '/test-funds' || then?.startsWith('/test-funds?') === true
 
   const run = async (method: Method, app?: WalletAppId) => {
     const id = ++attempt.current
@@ -69,8 +72,8 @@ export default function Connect() {
       if (id !== attempt.current) return
       setPhase(
         error instanceof Declined || isRejection(error)
-          ? { kind: 'rejected' }
-          : { kind: 'failed', message: problemText(error) },
+          ? { kind: 'rejected', by: 'wallet' }
+          : { kind: 'failed', message: problemText(error, signIns.data?.google === true) },
       )
     }
   }
@@ -84,7 +87,7 @@ export default function Connect() {
   const cancel = () => {
     attempt.current += 1
     cancelWalletRequest()
-    setPhase({ kind: 'rejected' })
+    setPhase({ kind: 'rejected', by: 'you' })
   }
 
   if (phase.kind === 'create') {
@@ -107,7 +110,7 @@ export default function Connect() {
         parent="Back"
         glow="soft"
         dock={
-          then === '/test-funds' ? (
+          toTestFunds ? (
             // Home's own words for the next step, and Home within reach.
             <>
               <Button onPress={() => finish()}>Get test funds</Button>
@@ -146,7 +149,9 @@ export default function Connect() {
     <Screen kind="pushed" title="Connect a wallet" parent="Back">
       <View style={{ gap: 12 }}>
         {phase.kind === 'rejected' ? (
-          <Problem>You declined in your wallet. Nothing was connected. Try again or pick another way.</Problem>
+          <Problem>
+            {`${phase.by === 'wallet' ? 'You declined in your wallet.' : 'You cancelled.'} Nothing was connected. Try again or pick another way.`}
+          </Problem>
         ) : null}
         {phase.kind === 'failed' ? <Problem>{phase.message}</Problem> : null}
         <T role="bodySm">Kanjo never holds your funds. Your wallet approves every payment.</T>
@@ -156,9 +161,10 @@ export default function Connect() {
               key={method.id}
               glyph={method.glyph}
               title={method.title}
-              sub={method.sub}
+              sub={signInOff(method.id) ? 'Not available in Kanjo yet' : method.sub}
               facts={method.chip ? [method.chip] : []}
               chevron
+              disabled={signInOff(method.id)}
               onSelect={() => choose(method)}
             />
           ))}
@@ -195,9 +201,11 @@ export default function Connect() {
  * What went wrong, said for a person. Only our own words reach the screen: the server's message, a
  * WalletProblem we wrote, or the sentences here; never a wallet library's or the platform's raw text.
  */
-function problemText(error: unknown) {
+function problemText(error: unknown, google: boolean) {
   if ((error as { code?: unknown }).code === 'ERROR_WALLET_NOT_FOUND')
-    return 'No wallet app on this phone answered. Install a Solana wallet app, or create a wallet with Google.'
+    return google
+      ? 'No wallet app on this phone answered. Install a Solana wallet app such as Phantom or Solflare, or create a wallet with Google.'
+      : 'No wallet app on this phone answered. Install a Solana wallet app such as Phantom or Solflare from Google\u00a0Play, then try again.'
   if (causeOf(error, Unreachable))
     return "Couldn't reach Kanjo, so nothing was connected. Check your connection, then try again."
   return `${sayProblem(error, "Your wallet didn't finish connecting.")} Nothing was connected. Try again or pick another way.`
@@ -215,7 +223,7 @@ function WalletApps({ cluster, onPick }: { cluster: ClusterId; onPick: (app: Wal
             key={app}
             glyph="device-mobile"
             title={wallet.name}
-            sub={reaches ? 'Opens the app and comes back here' : 'Solana Mainnet only'}
+            sub={reaches ? 'Opens the app and comes back here' : 'Solana\u00a0Mainnet only'}
             chevron
             disabled={!reaches}
             onSelect={() => onPick(app)}

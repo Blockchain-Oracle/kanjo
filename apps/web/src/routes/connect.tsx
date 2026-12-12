@@ -4,16 +4,18 @@
  * wallet can. Returns to the screen that asked (`then`, an internal path only).
  */
 import { Unreachable, sayProblem } from '@kanjo/api-client'
-import { causeOf, shortAddress, type ClusterId } from '@kanjo/domain'
+import { causeOf, isInternalPath, shortAddress, type ClusterId } from '@kanjo/domain'
 import {
   SolanaMobileWalletAdapterRemoteWalletName,
   SolanaMobileWalletAdapterWalletName,
 } from '@solana-mobile/wallet-standard-mobile'
+import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import type { Wallet } from '@wallet-standard/base'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 
+import { queries } from '@/lib/api'
 import { usePrefs } from '@/lib/prefs'
 import { CometMark, Icon } from '@/ui/marks'
 import { clusterName } from '@/lib/format'
@@ -27,11 +29,7 @@ import { disconnectStandard, isRejection, useStandardWallets } from '@/wallets/s
 const PrivyCreate = lazy(() => import('@/wallets/privy'))
 
 /** An internal path to return to, never another origin (check 26). */
-const internalPath = z
-  .string()
-  .regex(/^\/(?!\/)[\w\-/]*$/)
-  .optional()
-  .catch(undefined)
+const internalPath = z.string().refine(isInternalPath).optional().catch(undefined)
 
 export const Route = createFileRoute('/connect')({
   // Loose, so Privy's OAuth reply parameters survive until its provider reads them.
@@ -42,7 +40,8 @@ export const Route = createFileRoute('/connect')({
 type Phase =
   | { kind: 'choose' }
   | { kind: 'connecting'; wallet: Wallet }
-  | { kind: 'rejected' }
+  /** `wallet`: the wallet said no. `you`: Kanjo's own Cancel. */
+  | { kind: 'rejected'; by: 'wallet' | 'you' }
   | { kind: 'failed'; message: string }
   | { kind: 'connected'; address: string; signedIn: boolean }
 
@@ -54,6 +53,9 @@ function Connect() {
   const [phase, setPhase] = useState<Phase>({ kind: 'choose' })
   const attempt = useRef(0)
   const handoff = usePhoneHandoff()
+  // Which sign-ins Privy has on: Google while it is off is shown with why, never offered (plan §11.1).
+  const signIns = useQuery(queries.signInMethods())
+  const googleOff = signIns.data?.google === false
 
   // A phone session that opens after its attempt was cancelled (Cancel during the sign-in fetch) has no
   // sheet to show its QR, so it is ended at once.
@@ -61,7 +63,8 @@ function Connect() {
     if (handoff.open && phase.kind !== 'connecting') cancelPhoneHandoff()
   }, [handoff.open, phase.kind])
 
-  const finish = () => void navigate({ to: then ?? '/', replace: true })
+  const finish = () => void navigate({ href: then ?? '/', replace: true })
+  const toTestFunds = then === '/test-funds' || then?.startsWith('/test-funds?') === true
   const onPrivyCancel = useCallback(
     (problem: string | null) => {
       setPhase(problem ? { kind: 'failed', message: problem } : { kind: 'choose' })
@@ -86,7 +89,9 @@ function Connect() {
         <PrivyCreate
           cluster={cluster}
           // As on the board: a new wallet goes on to test funds on Devnet, or where the person was headed.
-          onConfirmed={() => void navigate({ to: then ?? (cluster === 'devnet' ? '/test-funds' : '/'), replace: true })}
+          onConfirmed={() =>
+            void navigate({ href: then ?? (cluster === 'devnet' ? '/test-funds' : '/'), replace: true })
+          }
           onCancel={onPrivyCancel}
         />
       </Suspense>
@@ -102,13 +107,17 @@ function Connect() {
         narrow
         slotted
         dock={
-          then === '/test-funds' ? (
+          toTestFunds ? (
             // Home's own words for the next step, and Home within reach.
             <>
               <button type="button" className="button" onClick={finish}>
                 Get test funds
               </button>
-              <button type="button" className="button secondary" onClick={() => void navigate({ to: '/', replace: true })}>
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => void navigate({ to: '/', replace: true })}
+              >
                 Go to Home
               </button>
             </>
@@ -154,7 +163,11 @@ function Connect() {
       setPhase({ kind: 'connected', ...result })
     } catch (error) {
       if (id !== attempt.current) return
-      setPhase(isRejection(error) ? { kind: 'rejected' } : { kind: 'failed', message: problemText(error) })
+      setPhase(
+        isRejection(error)
+          ? { kind: 'rejected', by: 'wallet' }
+          : { kind: 'failed', message: problemText(error, signIns.data?.google === true) },
+      )
     }
   }
 
@@ -163,7 +176,7 @@ function Connect() {
     attempt.current += 1
     cancelPhoneHandoff()
     void disconnectStandard(phase.wallet.name)
-    setPhase({ kind: 'rejected' })
+    setPhase({ kind: 'rejected', by: 'you' })
   }
 
   const browserWallets = wallets.filter((wallet) => !isMobileWallet(wallet))
@@ -177,9 +190,26 @@ function Connect() {
     <Screen kind="pushed" title="Connect a wallet" back="/" narrow>
       <div className="stack-sm desk-narrow">
         {phase.kind === 'rejected' ? (
-          <Problem>You declined in your wallet. Nothing was connected. Try again or pick another way.</Problem>
+          <Problem>
+            {phase.by === 'wallet' ? 'You declined in your wallet.' : 'You cancelled.'} Nothing was connected. Try again
+            or pick another way.
+          </Problem>
         ) : null}
-        {phase.kind === 'failed' ? <Problem>{phase.message}</Problem> : null}
+        {phase.kind === 'failed' ? (
+          <Problem>
+            {phase.message === NO_BROWSER_WALLET ? (
+              <>
+                No Solana wallet is installed in this browser.{' '}
+                <a href="https://phantom.com/download" target="_blank" rel="noopener noreferrer">
+                  Install one
+                </a>{' '}
+                and reload, or pick another way.
+              </>
+            ) : (
+              phase.message
+            )}
+          </Problem>
+        ) : null}
         <p className="body-sm">Kanjo never holds your funds. Your wallet approves every payment.</p>
         <div className="options">
           {browserWallets.length ? (
@@ -197,13 +227,7 @@ function Connect() {
               glyph="wallet"
               title="Browser wallet"
               sub="Any Solana wallet installed in this browser"
-              onClick={() =>
-                setPhase({
-                  kind: 'failed',
-                  message:
-                    'No Solana wallet is installed in this browser. Install one and reload, or pick another way.',
-                })
-              }
+              onClick={() => setPhase({ kind: 'failed', message: NO_BROWSER_WALLET })}
             />
           )}
           {phoneWallet ? (
@@ -217,7 +241,8 @@ function Connect() {
           <WayButton
             glyph="google-logo"
             title="Create one with Google"
-            sub="A new wallet you own, recovered by signing in"
+            sub={googleOff ? 'Not available in Kanjo yet' : 'A new wallet you own, recovered by signing in'}
+            disabled={googleOff}
             onClick={() => void navigate({ to: '/connect', search: { then, step: 'create' } })}
           />
         </div>
@@ -229,7 +254,7 @@ function Connect() {
       <ConnectingSheet
         open={phase.kind === 'connecting'}
         cluster={cluster}
-        qr={handoff.open ? handoff.qr ?? 'waiting' : null}
+        qr={handoff.open ? (handoff.qr ?? 'waiting') : null}
         onCancel={cancel}
       />
     </Screen>
@@ -240,9 +265,14 @@ function Connect() {
  * What went wrong, said for a person. Only our own words reach the screen: the server's message, a
  * WalletProblem we wrote, or the sentences here; never a wallet library's or the platform's raw text.
  */
-function problemText(error: unknown) {
+/** Said with the install link (round 2, #8): the fix is one tap away. */
+const NO_BROWSER_WALLET = 'no-browser-wallet'
+
+function problemText(error: unknown, google: boolean) {
   if ((error as { code?: unknown }).code === 'ERROR_WALLET_NOT_FOUND')
-    return 'No wallet app on this phone answered. Install a Solana wallet app, or create a wallet with Google.'
+    return google
+      ? 'No wallet app on this phone answered. Install a Solana wallet app such as Phantom or Solflare, or create a wallet with Google.'
+      : 'No wallet app on this phone answered. Install a Solana wallet app such as Phantom or Solflare, then try again.'
   if (causeOf(error, Unreachable))
     return "Couldn't reach Kanjo, so nothing was connected. Check your connection, then try again."
   return `${sayProblem(error, "Your wallet didn't finish connecting.")} Nothing was connected. Try again or pick another way.`
@@ -254,6 +284,7 @@ function WayButton({
   title,
   sub,
   chip,
+  disabled = false,
   onClick,
 }: {
   glyph?: Parameters<typeof Icon>[0]['name']
@@ -261,10 +292,16 @@ function WayButton({
   title: string
   sub: string
   chip?: string
+  disabled?: boolean
   onClick: () => void
 }) {
   return (
-    <button type="button" className="option" onClick={onClick}>
+    <button
+      type="button"
+      className="option"
+      onClick={disabled ? undefined : onClick}
+      aria-disabled={disabled || undefined}
+    >
       <span className="row-icon">{icon ?? (glyph ? <Icon name={glyph} /> : null)}</span>
       <span className="row-main">
         <span className="row-title">{title}</span>

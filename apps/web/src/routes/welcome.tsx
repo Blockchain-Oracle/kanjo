@@ -42,7 +42,7 @@ function Welcome() {
               checked={cluster === 'devnet'}
               glyph="drop"
               tone="ember"
-              title="Solana Devnet"
+              title="Solana&nbsp;Devnet"
               sub="Free test funds. Nothing real moves"
               facts={['No cash value']}
               onSelect={() => setCluster('devnet')}
@@ -50,7 +50,7 @@ function Welcome() {
             <Option
               checked={cluster === 'mainnet'}
               glyph="globe"
-              title="Solana Mainnet"
+              title="Solana&nbsp;Mainnet"
               sub="Real money and real prices"
               facts={['Real funds']}
               onSelect={() => setCluster('mainnet')}

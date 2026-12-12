@@ -81,14 +81,16 @@ function GuestHome({ view }: { view: ViewState }) {
   return (
     <Column>
       <View style={{ gap: 12 }}>
-        <Label>{mainnet ? 'Solana Mainnet · no wallet connected' : 'No wallet connected'}</Label>
+        <Label>
+          {mainnet ? 'Solana\u00a0Mainnet · no wallet connected' : 'Solana\u00a0Devnet · no wallet connected'}
+        </Label>
         <T role="titleLg" accessibilityRole="header">
-          {mainnet ? 'Connect a Mainnet wallet to see its balance' : 'Request, pay and check tokens on Solana'}
+          {mainnet ? 'See your balance and holdings on Mainnet' : 'Request, pay and check tokens on Solana'}
         </T>
         <T role="bodySm">
           {mainnet
             ? 'Mainnet uses real money. Your balance and activity read straight from the network once a wallet is connected.'
-            : 'Connect a wallet to see your balance. Or start on Devnet with free test funds.'}
+            : 'Connect a wallet to see your balance and holdings. Devnet test tokens are free and have no cash value.'}
         </T>
         <View style={{ gap: 8, marginTop: 8 }}>
           <Button glyph="wallet" href="/connect">
@@ -99,7 +101,7 @@ function GuestHome({ view }: { view: ViewState }) {
               Switch to Devnet
             </Button>
           ) : (
-            <Button kind="secondary" href={{ pathname: '/connect', params: { then: '/test-funds' } }}>
+            <Button kind="secondary" href="/test-funds">
               Try with Devnet test funds
             </Button>
           )}
@@ -171,7 +173,9 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
   const summary = summarizeWallet(answer.value.holdings, view.fxRate, mainnet ? [] : [CLUSTERS.devnet.usdcMint])
   const prices = answer.value.prices
   const change = (coinId: string | null) => (coinId ? (rates.data?.value.coins[coinId]?.change24h ?? null) : null)
-  const unpricedNames = summary.lines.filter((line) => line.priceUsd == null && line.shown !== '0').map((line) => line.symbol)
+  const unpricedNames = summary.lines
+    .filter((line) => line.priceUsd == null && line.shown !== '0')
+    .map((line) => line.symbol)
 
   const notes: ReactNode[] = []
   if (!online) {
@@ -199,8 +203,8 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
   if (!mainnet && unpricedNames.length) {
     notes.push(
       <Banner key="partial" glyph="warning-circle">
-        {unpricedNames.length === 1 ? `${unpricedNames[0]} has` : `${unpricedNames.length} tokens have`} no price right now, so the total leaves{' '}
-        {unpricedNames.length === 1 ? 'it' : 'them'} out.
+        {unpricedNames.length === 1 ? `${unpricedNames[0]} has` : `${unpricedNames.length} tokens have`} no price right
+        now, so the total leaves {unpricedNames.length === 1 ? 'it' : 'them'} out.
       </Banner>,
     )
   }
@@ -225,7 +229,13 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
           <Label>{tag}</Label>
           {hideToggle}
         </View>
-        <Amount value={summary.total} currency={view.currency} locale={view.locale} hidden={view.hidden} ariaPrefix={mainnet ? 'Balance ' : 'Test value '} />
+        <Amount
+          value={summary.total}
+          currency={view.currency}
+          locale={view.locale}
+          hidden={view.hidden}
+          ariaPrefix={mainnet ? 'Balance ' : 'Test value '}
+        />
         <T role="bodySm">{note}</T>
         {perk ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -258,7 +268,12 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
         <View>
           <SectionHead
             title="Holdings"
-            action={<SeeAll href="/portfolio" text={summary.lines.length > HOME_ROWS ? `See all ${summary.lines.length}` : 'See all'} />}
+            action={
+              <SeeAll
+                href="/portfolio"
+                text={summary.lines.length > HOME_ROWS ? `See all ${summary.lines.length}` : 'See all'}
+              />
+            }
           />
           <View style={{ gap: 2 }}>
             {shown.map((line) => (
@@ -275,7 +290,7 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
           {summary.unnamed > 0 ? (
             <T role="rowSub" style={{ paddingTop: 8, paddingHorizontal: 10 }}>
               {summary.unnamed === 1 ? '1 other token' : `${summary.unnamed} other tokens`} with no name or price{' '}
-              {summary.unnamed === 1 ? "isn't" : "aren't"} shown.
+              {summary.unnamed === 1 ? "isn't\u00a0shown." : "aren't\u00a0shown."}
             </T>
           ) : null}
         </View>
@@ -303,17 +318,36 @@ function MoreSheet({ open, onClose, view }: { open: boolean; onClose: () => void
   return (
     <Sheet open={open} onClose={onClose} title="More">
       <View style={{ gap: 2 }}>
-        <Row glyph="storefront" title="Charge at a counter" sub="A price for a customer to pay" onPress={to('/charge')} />
-        <Row glyph="qr-code" title="Receive to address" sub="Your address and QR" onPress={to('/receive')} />
         <Row
+          subLines={2}
+          glyph="storefront"
+          title="Charge at a counter"
+          sub="A price for a customer to pay"
+          onPress={to('/charge')}
+        />
+        <Row
+          subLines={2}
+          glyph="qr-code"
+          title="Receive to address"
+          sub="Your address and QR"
+          onPress={to('/receive')}
+        />
+        <Row
+          subLines={2}
           glyph="bank"
           title="Cash out"
-          sub={devnet ? 'Solana Mainnet only' : 'Send to an exchange or provider'}
+          sub={devnet ? 'Solana\u00a0Mainnet only' : 'Send to an exchange or provider'}
           onPress={to('/cash-out')}
           disabled={devnet}
         />
-        <Row glyph="tag" title="Counter tags" sub="Reusable QR and NFC tags for a counter" onPress={to('/counters')} />
-        <Row glyph="export" title="Export activity" sub="CSV of your receipts" onPress={to('/export')} />
+        <Row
+          subLines={2}
+          glyph="tag"
+          title="Counter tags"
+          sub="Reusable QR and NFC tags for a counter"
+          onPress={to('/counters')}
+        />
+        <Row subLines={2} glyph="export" title="Export activity" sub="CSV of your receipts" onPress={to('/export')} />
       </View>
     </Sheet>
   )

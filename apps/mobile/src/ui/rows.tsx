@@ -3,7 +3,7 @@
  * holding row, the market row with its sparkline, the PnL strip (check 30) and the watchlist.
  * Values arrive already in the display currency; a missing price reads "No price".
  */
-import { money, pnlState, price, signedMoney, tokenAmount, type FiatCurrency, type HoldingLine } from '@kanjo/domain'
+import { type FiatCurrency, type HoldingLine, holdingMoney, pnlState, price, signedMoney, tokenAmount } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
 import type { Href } from 'expo-router'
 import type { ReactNode } from 'react'
@@ -89,7 +89,7 @@ export function HoldingRow({
         ) : (
           <>
             <T role="rowTitle" tnum>
-              {money(line.value, currency, locale)}
+              {holdingMoney(line.value, currency, locale)}
             </T>
             {end ?? <Change value={change24h} locale={locale} />}
           </>

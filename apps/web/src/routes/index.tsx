@@ -71,14 +71,16 @@ function GuestHome({ view }: { view: View }) {
   return (
     <div className="stack desk-split">
       <section className="hero-block desk-left enter">
-        <Label>{mainnet ? 'Solana Mainnet · no wallet connected' : 'No wallet connected'}</Label>
+        <Label>
+          {mainnet ? 'Solana\u00a0Mainnet · no wallet connected' : 'Solana\u00a0Devnet · no wallet connected'}
+        </Label>
         <h1 className="title-lg screen-title">
-          {mainnet ? 'Connect a Mainnet wallet to see its balance' : 'Request, pay and check tokens on Solana'}
+          {mainnet ? 'See your balance and holdings on Mainnet' : 'Request, pay and check tokens on Solana'}
         </h1>
         <p className="body-sm">
           {mainnet
             ? 'Mainnet uses real money. Your balance and activity read straight from the network once a wallet is connected.'
-            : 'Connect a wallet to see your balance. Or start on Devnet with free test funds.'}
+            : 'Connect a wallet to see your balance and holdings. Devnet test tokens are free and have no cash value.'}
         </p>
         <div className="stack-sm">
           <Link className="button" to="/connect">
@@ -90,7 +92,7 @@ function GuestHome({ view }: { view: View }) {
               Switch to Devnet
             </button>
           ) : (
-            <Link className="button secondary" to="/connect" search={{ then: '/test-funds' }}>
+            <Link className="button secondary" to="/test-funds">
               Try with Devnet test funds
             </Link>
           )}
@@ -306,7 +308,7 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
             {summary.unnamed > 0 ? (
               <p className="row-sub" style={{ padding: '8px 10px 0', textWrap: 'pretty' }}>
                 {summary.unnamed === 1 ? '1 other token' : `${summary.unnamed} other tokens`} with no name or price{' '}
-                {summary.unnamed === 1 ? "isn't" : "aren't"} shown.
+                {summary.unnamed === 1 ? "isn't\u00a0shown." : "aren't\u00a0shown."}
               </p>
             ) : null}
           </section>
@@ -350,7 +352,7 @@ function MoreSheet({ open, onClose, view }: { open: boolean; onClose: () => void
         <Row
           glyph="bank"
           title="Cash out"
-          sub={devnet ? 'Solana Mainnet only' : 'Send to an exchange or provider'}
+          sub={devnet ? 'Solana\u00a0Mainnet only' : 'Send to an exchange or provider'}
           link={{ to: '/cash-out', replace }}
           disabled={devnet}
         />

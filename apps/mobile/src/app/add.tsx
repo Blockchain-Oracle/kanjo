@@ -8,7 +8,7 @@ import { router } from 'expo-router'
 import { Platform, View } from 'react-native'
 
 import { useActiveWallet, usePrefs } from '@/lib/prefs'
-import { ClusterChip, Label, Option } from '@/ui/parts'
+import { ClusterChip, KeepCase, Label, Option } from '@/ui/parts'
 import { Screen } from '@/ui/screen'
 import { T } from '@/ui/text'
 
@@ -21,7 +21,7 @@ export default function AddMoney() {
     <Screen kind="pushed" title="Add money" parent="Home">
       <View style={{ gap: 20 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <Label>Into {wallet ? shortAddress(wallet.address) : 'your wallet'}</Label>
+          <Label>Into {wallet ? <KeepCase>{shortAddress(wallet.address)}</KeepCase> : 'your wallet'}</Label>
           <ClusterChip cluster={cluster} />
         </View>
         <View style={{ gap: 12 }}>
@@ -30,7 +30,7 @@ export default function AddMoney() {
               glyph="drop"
               tone="ember"
               title="Get test funds"
-              sub="Free Devnet SOL and test USDC"
+              sub={"Free Devnet SOL and test\u00a0USDC"}
               facts={['No cash value']}
               chevron
               onSelect={() => router.push('/test-funds')}
@@ -66,7 +66,13 @@ export default function AddMoney() {
           )}
         </View>
         {mainnet ? null : (
-          <T role="bodySm">Devnet is for trying Kanjo with test funds. Switch to Mainnet in You to add real money.</T>
+          <T role="bodySm">
+            Devnet is for trying Kanjo with test funds.{' '}
+            <T role="bodySm" accessibilityRole="link" style={{ textDecorationLine: 'underline' }} onPress={() => router.navigate({ pathname: '/you', params: { sheet: 'network' } })}>
+              Switch to Mainnet
+            </T>{' '}
+            to add real money.
+          </T>
         )}
       </View>
     </Screen>

@@ -25,10 +25,45 @@ export function requireSession(s: Services) {
   })
 }
 
+/** How long Privy's answer stands: a dashboard change reaches the apps within a minute. */
+const METHODS_TTL_MS = 60_000
+
+type SignInMethods = { google: boolean | null; apple: boolean | null; checkedAt: string }
+
+/**
+ * Which sign-ins create a wallet right now, read from Privy's public app config (the same answer
+ * its SDK reads). The apps offer "Create one with Google" only while it is on, so nobody is sent
+ * from a wallet that didn't answer to a sign-in that can't work and back (plan §11.1). `null`:
+ * Privy didn't answer, so the row stays and its own refusal speaks.
+ */
+function signInMethods(appId: string | undefined) {
+  let cached: { at: number; value: SignInMethods } | null = null
+  return async (): Promise<SignInMethods> => {
+    if (cached && Date.now() - cached.at < METHODS_TTL_MS) return cached.value
+    const unknown = { google: null, apple: null, checkedAt: new Date().toISOString() }
+    if (!appId) return unknown
+    try {
+      const response = await fetch(`https://auth.privy.io/api/v1/apps/${appId}`, {
+        headers: { 'privy-app-id': appId },
+        signal: AbortSignal.timeout(5_000),
+      })
+      if (!response.ok) return cached?.value ?? unknown
+      const config = (await response.json()) as { google_oauth?: unknown; apple_oauth?: unknown }
+      const value = { google: config.google_oauth === true, apple: config.apple_oauth === true, checkedAt: new Date().toISOString() }
+      cached = { at: Date.now(), value }
+      return value
+    } catch {
+      return cached?.value ?? unknown
+    }
+  }
+}
+
 export function authRoutes(s: Services) {
   const signedIn = requireSession(s)
+  const methods = signInMethods(s.config.PRIVY_APP_ID)
 
   return new Hono<SessionEnv>()
+    .get('/methods', async (c) => c.json(await methods()))
     .post('/sign-in-input', valid('json', SignInRequestSchema), async (c) => {
       s.signInIssues.take(clientIp(c))
       // With a session, the input links another wallet to it; without, it starts a new session.

@@ -62,9 +62,9 @@ export function T({
   const p = useEmber()
   return (
     <Text
-      // Credits wrap without leaving their age ("now", "ago") alone on the last line, as the web's
-      // text-wrap: pretty does: balanced breaks on Android, push-out on iOS.
-      {...(role === 'credit' ? { textBreakStrategy: 'balanced', lineBreakStrategyIOS: 'push-out' } as const : null)}
+      // Credits fill the column (balanced breaks made two-line credits narrow, You review #16); their
+      // ages are glued by no-break spaces, so "now" never sits alone. iOS pushes a short last line out.
+      {...(role === 'credit' ? { textBreakStrategy: 'highQuality', lineBreakStrategyIOS: 'push-out' } as const : null)}
       {...props}
       style={[
         ROLES[role],

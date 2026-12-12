@@ -27,6 +27,11 @@ export function Label({ children, className = '' }: { children: ReactNode; class
   return <span className={`label ${className}`.trim()}>/ {children}</span>
 }
 
+/** An address inside a label: the label is in capitals, a base58 address never is (test funds #5). */
+export function KeepCase({ children }: { children: ReactNode }) {
+  return <span className="keep-case">{children}</span>
+}
+
 // ---------- the amount ----------
 
 /** The light amount: sign, whole, decimals at half size and dimmer; `••••` when hidden. */
@@ -187,10 +192,11 @@ export function StatusBlock({
   )
 }
 
-export function Problem({ children }: { children: ReactNode }) {
+/** A problem notice; `warning-circle` for the board's wrong-network notice, which blocks nothing yet. */
+export function Problem({ children, glyph = 'x-circle' }: { children: ReactNode; glyph?: IconName }) {
   return (
     <div className="problem" role="alert">
-      <Icon name="x-circle" />
+      <Icon name={glyph} />
       <p>{children}</p>
     </div>
   )
@@ -306,7 +312,18 @@ export function ReceiptRows({ rows }: { rows: Array<[string, ReactNode] | null |
 
 // ---------- controls ----------
 
-export function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (next: boolean) => void }) {
+export function Switch({
+  on,
+  label,
+  onChange,
+  disabled = false,
+}: {
+  on: boolean
+  label: string
+  onChange: (next: boolean) => void
+  /** A setting whose job lands in a later build: shown off, and its row says so (check 17). */
+  disabled?: boolean
+}) {
   return (
     <button
       type="button"
@@ -314,6 +331,7 @@ export function Switch({ on, label, onChange }: { on: boolean; label: string; on
       role="switch"
       aria-checked={on}
       aria-label={label}
+      disabled={disabled}
       onClick={() => onChange(!on)}
     />
   )
@@ -512,8 +530,8 @@ export function Step({
       <span className="step-body">
         <span className="row-title">{title}</span>
         <span className="row-sub">{sub}</span>
-        {action}
       </span>
+      {action ? <span className="step-action">{action}</span> : null}
     </li>
   )
 }

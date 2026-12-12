@@ -16,8 +16,8 @@ import {
 } from '@kanjo/domain'
 import type { FlagCode } from '@kanjo/tokens'
 import { useQuery } from '@tanstack/react-query'
-import { router } from 'expo-router'
-import { useState } from 'react'
+import { router, useLocalSearchParams } from 'expo-router'
+import { useEffect, useState } from 'react'
 import { Platform, View, useColorScheme } from 'react-native'
 
 import { queries } from '@/lib/api'
@@ -45,6 +45,7 @@ import { Sheet, SheetRadioRow } from '@/ui/sheet'
 import { T } from '@/ui/text'
 import { WalletsSheet } from '@/ui/wallets-sheet'
 import { disconnectWallet } from '@/wallets/disconnect'
+import { platformWallets } from '@/wallets/platform'
 
 type YouSheet = 'network' | 'currency' | 'theme' | 'wallets'
 
@@ -57,10 +58,28 @@ export default function You() {
   const prefs = usePrefs()
   const wallet = useActiveWallet()
   const system = useColorScheme()
-  const [sheet, setSheet] = useState<YouSheet | null>(null)
+  // `?sheet=network` opens a sheet on arrival (Add money's "Switch to Mainnet").
+  const asked = useLocalSearchParams<{ sheet?: YouSheet }>().sheet
+  const [sheet, setSheet] = useState<YouSheet | null>(asked ?? null)
+  // A new ask while You stays mounted (a tab keeps its screen) opens its sheet too.
+  const [seen, setSeen] = useState(asked)
+  if (asked !== seen) {
+    setSeen(asked)
+    if (asked) setSheet(asked)
+  }
   const [problem, setProblem] = useState<string | null>(null)
   const close = () => setSheet(null)
   const shownTheme = resolveTheme(prefs.theme, system)
+  const [seedVault, setSeedVault] = useState(false)
+  useEffect(() => {
+    let live = true
+    void platformWallets.available().then((list) => {
+      if (live) setSeedVault(list.some((method) => method.id === 'seed-vault'))
+    })
+    return () => {
+      live = false
+    }
+  }, [])
   // The Seeker check reads Solana Mainnet whatever the cluster: the token lives there.
   const seeker = useQuery({ ...queries.seeker(wallet?.address ?? ''), enabled: android && Boolean(wallet) })
 
@@ -113,7 +132,7 @@ export default function You() {
           <Row
             glyph="globe"
             title="Network"
-            sub={view.cluster === 'mainnet' ? 'Solana Mainnet · real money' : 'Solana Devnet · test funds'}
+            sub={view.cluster === 'mainnet' ? 'Solana\u00a0Mainnet · real money' : 'Solana\u00a0Devnet · test funds'}
             onPress={() => setSheet('network')}
           />
           <Row
@@ -151,26 +170,17 @@ export default function You() {
           <Row
             glyph="hand-coins"
             title="Payment received"
-            sub="When a request is paid"
-            end={
-              <Switch
-                on={prefs.notifyPayments}
-                label="Payment received"
-                onChange={(notifyPayments) => setPrefs({ notifyPayments })}
-              />
-            }
+            // Push lands in S09: until then the switch is off and says so, never on with nothing behind it.
+            sub="When a request is paid. Arrives in a later build"
+            subLines={2}
+            end={<Switch on={false} disabled label="Payment received" onChange={() => undefined} />}
           />
           <Row
             glyph="calendar-blank"
             title="Weekly digest"
-            sub="Mondays"
-            end={
-              <Switch
-                on={prefs.notifyDigest}
-                label="Weekly digest"
-                onChange={(notifyDigest) => setPrefs({ notifyDigest })}
-              />
-            }
+            sub="Mondays. Arrives in a later build"
+            subLines={2}
+            end={<Switch on={false} disabled label="Weekly digest" onChange={() => undefined} />}
           />
         </Group>
 
@@ -181,26 +191,30 @@ export default function You() {
               <Row
                 glyph="contactless-payment"
                 title="Tap to pay"
-                sub="This phone can present a request by NFC"
+                // NFC lands in S05: off until then, and the row says so.
+                sub="Present a request by NFC. Arrives in a later build"
                 subLines={2}
-                end={<Switch on={prefs.tapToPay} label="Tap to pay" onChange={(tapToPay) => setPrefs({ tapToPay })} />}
+                end={<Switch on={false} disabled label="Tap to pay" onChange={() => undefined} />}
               />
-              <Row
-                glyph="fingerprint"
-                title="Seed Vault"
-                sub="On Seeker, approve with the phone's secure key"
-                subLines={2}
-                end={<Chip>Seeker</Chip>}
-              />
+              {/* Only where Seeker Connect reaches the Seeker's wallet, as on connect (check 19). */}
+              {seedVault ? (
+                <Row
+                  glyph="fingerprint"
+                  title="Seed Vault"
+                  sub="On Seeker, approve with the phone's secure key"
+                  subLines={2}
+                  end={<Chip>Seeker</Chip>}
+                />
+              ) : null}
               {wallet ? (
                 <Row
                   glyph="seal-check"
                   title="Seeker"
                   sub={
                     seeker.isError
-                      ? "Couldn't check Solana Mainnet"
+                      ? "Couldn't check Solana\u00a0Mainnet"
                       : !seeker.data
-                        ? 'Checking Solana Mainnet'
+                        ? 'Checking Solana\u00a0Mainnet'
                         : seeker.data.value.holds
                           ? 'Fees on us'
                           : 'No Genesis Token on this wallet'
@@ -266,15 +280,15 @@ function NetworkSheet({ open, onClose, cluster }: { open: boolean; onClose: () =
           checked={cluster === 'devnet'}
           glyph="drop"
           tone="ember"
-          title="Solana Devnet"
-          sub="Try everything with free test funds"
+          title="Solana&nbsp;Devnet"
+          sub="Try payments with free test tokens"
           facts={['No cash value', 'Test funds in onboarding']}
           onSelect={() => choose('devnet')}
         />
         <Option
           checked={cluster === 'mainnet'}
           glyph="globe"
-          title="Solana Mainnet"
+          title="Solana&nbsp;Mainnet"
           sub="Real money, real prices"
           facts={['Card top-ups', 'Trading']}
           onSelect={() => choose('mainnet')}
@@ -319,7 +333,7 @@ function ThemeSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { theme } = usePrefs()
   const system = resolveTheme('system', useColorScheme())
   const options: { value: ThemePref; glyph: IconName; sub: string }[] = [
-    { value: 'system', glyph: 'circle-half', sub: `Follows your device · ${THEME_NAMES[system]} now` },
+    { value: 'system', glyph: 'circle-half', sub: `Follows your phone · ${THEME_NAMES[system]} now` },
     { value: 'dark', glyph: 'moon', sub: 'Always dark' },
     { value: 'light', glyph: 'sun', sub: 'Always light' },
   ]

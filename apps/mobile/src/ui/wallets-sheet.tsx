@@ -46,8 +46,10 @@ export function WalletsSheet({ open, onClose }: { open: boolean; onClose: () => 
                     : summary.lines
                         .filter((line) => line.shown !== '0')
                         .slice(0, 3)
-                        .map((line) => `${tokenAmount(line.shown, view.locale, { max: 2 })} ${line.symbol}`)
-                        .join(' · ')
+                        // Amount and symbol glued, the dot kept with the token before it: a wrap never
+                        // splits "1.00 USDC" or starts a line with "·".
+                        .map((line) => `${tokenAmount(line.shown, view.locale, { max: 2 })}\u00a0${line.symbol}`)
+                        .join('\u00a0· ')
             const value = view.hidden
               ? '••••'
               : summary && (summary.empty || summary.total != null)
@@ -84,7 +86,8 @@ export function WalletsSheet({ open, onClose }: { open: boolean; onClose: () => 
           Add a wallet
         </Button>
         {/* One line per source with its age, as Home's credits: the RPC balances and CoinGecko's prices. */}
-        <Credits>
+        {/* Flush with the note and the button above (You review #10). */}
+        <Credits flush>
           <RpcCredit cluster={view.cluster} at={fetchedAt} locale={view.locale} />
           <PriceCredit at={prices?.fetchedAt} stale={prices?.stale} locale={view.locale} />
         </Credits>

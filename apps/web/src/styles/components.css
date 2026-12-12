@@ -1105,6 +1105,10 @@
     background 0.25s var(--ease),
     width 0.25s var(--ease);
 }
+.switch:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
 .switch[aria-checked='true'] {
   background: var(--ember);
   border-color: var(--ember);
@@ -1264,7 +1268,8 @@
 .step {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr);
-  gap: 14px;
+  column-gap: 14px;
+  row-gap: 12px;
   padding: 14px 12px;
   border-radius: var(--radius-row);
   background: var(--inset);
@@ -1285,17 +1290,24 @@
   color: var(--bg);
   border-color: transparent;
 }
+/* The ring carries the state; the number stays on-surface (ember text on white is 3.4:1). */
 .step.waiting .step-dot {
   border-color: var(--ember);
-  color: var(--ember);
 }
 .step-body {
   display: grid;
   gap: 4px;
   min-width: 0;
 }
-.step-body .button {
-  margin-top: 8px;
+.step-action {
+  grid-column: 2;
+  display: grid;
+}
+/* At 320 the faucet button is wider than the body column: it spans the step, under the dot. */
+@media (max-width: 374px) {
+  .step-action {
+    grid-column: 1 / -1;
+  }
 }
 
 /* Option cards (onboarding network choice, add-money methods). */
@@ -1823,13 +1835,14 @@
 .alloc-legend i {
   background: var(--text);
 }
+/* DESIGN.md's steps: 100%, 72%, 48% of the text colour (Portfolio review: "others" in the line colour vanished). */
 .alloc [data-i='1'],
 .alloc-legend i[data-i='1'] {
-  background: var(--text-3);
+  background: color-mix(in srgb, var(--text) 72%, transparent);
 }
 .alloc [data-i='2'],
 .alloc-legend i[data-i='2'] {
-  background: var(--line);
+  background: color-mix(in srgb, var(--text) 48%, transparent);
 }
 .alloc-legend {
   display: flex;

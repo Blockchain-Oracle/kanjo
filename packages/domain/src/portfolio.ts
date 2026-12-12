@@ -180,3 +180,26 @@ export function pnlState(p: {
   }
   return { kind: 'partial', realizedKnownUsd: p.realizedKnownUsd, unrealizedKnownUsd: p.unrealizedKnownUsd, counted: p.counted, traded: p.traded }
 }
+
+/**
+ * The cost basis of what's held: each token's amount × CoinGecko's average buy price, in the display
+ * currency, for the tokens it saw bought. Null when none were bought or there's no rate.
+ */
+export function costBasis(
+  lines: readonly Pick<HoldingLine, 'mint' | 'shown'>[],
+  tokens: readonly { mint: string; averageBuyUsd: number | null }[] | undefined,
+  fxRate: number | null,
+): { value: number; covered: number } | null {
+  if (!tokens?.length || fxRate == null) return null
+  const average = new Map(tokens.map((token) => [token.mint, token.averageBuyUsd]))
+  let value = 0
+  let covered = 0
+  for (const line of lines) {
+    const price = average.get(line.mint)
+    const amount = Number(line.shown)
+    if (price == null || !Number.isFinite(amount) || amount <= 0) continue
+    value += amount * price * fxRate
+    covered += 1
+  }
+  return covered ? { value, covered } : null
+}

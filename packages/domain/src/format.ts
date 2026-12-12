@@ -38,8 +38,45 @@ function currencyFormat(locale: string, currency: FiatCurrency, options: Intl.Nu
 
 const finite = (value: number | null | undefined): value is number => value != null && Number.isFinite(value)
 
+/**
+ * A locale prints its own dollar as a bare `$` (en-US for USD, en-CA for CAD, en-AU for AUD; Hermes
+ * on an en-US Android phone too). DESIGN.md: a dollar is never ambiguous, so it always carries its
+ * country (S02 You review #3).
+ */
+const DOLLAR_SIGN: Partial<Record<FiatCurrency, string>> = { USD: 'US$', CAD: 'CA$', AUD: 'A$' }
+const unambiguous = (symbol: string, currency: FiatCurrency) => (symbol === '$' ? (DOLLAR_SIGN[currency] ?? symbol) : symbol)
+
+function formatCurrency(format: Intl.NumberFormat, value: number, currency: FiatCurrency): string {
+  if (!DOLLAR_SIGN[currency]) return format.format(value)
+  if (typeof format.formatToParts === 'function') {
+    return format
+      .formatToParts(value)
+      .map((part) => (part.type === 'currency' ? unambiguous(part.value, currency) : part.value))
+      .join('')
+  }
+  return format.format(value).replace(/(^|[^A-Za-z])\$/, `$1${DOLLAR_SIGN[currency]}`)
+}
+
 export function money(value: number | null | undefined, currency: FiatCurrency, locale: string, options?: Intl.NumberFormatOptions): string {
-  return finite(value) ? currencyFormat(locale, currency, options).format(value) : UNAVAILABLE
+  return finite(value) ? formatCurrency(currencyFormat(locale, currency, options), value, currency) : UNAVAILABLE
+}
+
+/**
+ * A holding's value: one that rounds to nothing still isn't nothing, so under half the currency's
+ * smallest unit it reads "<US$0.01" (Portfolio review: Snowball read "US$0.00").
+ */
+export function holdingMoney(value: number | null | undefined, currency: FiatCurrency, locale: string): string {
+  if (!finite(value) || value <= 0) return money(value, currency, locale)
+  const digits = currencyFormat(locale, currency).resolvedOptions().maximumFractionDigits ?? 2
+  const unit = 10 ** -digits
+  return value < unit / 2 ? `<${money(unit, currency, locale)}` : money(value, currency, locale)
+}
+
+/** A share of a total in percent units, whole: a sliver above 0 reads "<1%", never "0%". */
+export function share(value: number | null | undefined, locale: string): string {
+  if (!finite(value)) return UNAVAILABLE
+  if (value > 0 && value < 0.5) return `<${percent(1, locale, { digits: 0 })}`
+  return percent(Math.round(value), locale, { digits: 0 })
 }
 
 /** A price: under 1 it keeps four significant digits ($0.00001834). */
@@ -50,7 +87,7 @@ export function price(value: number | null | undefined, currency: FiatCurrency, 
 }
 
 export function compactMoney(value: number | null | undefined, currency: FiatCurrency, locale: string): string {
-  return finite(value) ? currencyFormat(locale, currency, { notation: 'compact', maximumFractionDigits: 2 }).format(value) : UNAVAILABLE
+  return finite(value) ? formatCurrency(currencyFormat(locale, currency, { notation: 'compact', maximumFractionDigits: 2 }), value, currency) : UNAVAILABLE
 }
 
 /** Signed money for profit and loss: the sign is text ("−", "+"); colour only repeats it. */
@@ -105,13 +142,13 @@ export function amountParts(value: number, { currency, locale, decimals = 2 }: {
   const format = currency
     ? currencyFormat(locale, currency, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
     : numberFormat(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
-  const label = format.format(value)
+  const label = currency ? formatCurrency(format, value, currency) : format.format(value)
   let symbol = ''
   let whole = ''
   let fraction = ''
   if (typeof format.formatToParts === 'function') {
     for (const part of format.formatToParts(value)) {
-      if (part.type === 'currency') symbol += part.value
+      if (part.type === 'currency') symbol += currency ? unambiguous(part.value, currency) : part.value
       else if (part.type === 'decimal' || part.type === 'fraction') fraction += part.value
       else if (part.type !== 'literal') whole += part.value
     }
@@ -122,7 +159,7 @@ export function amountParts(value: number, { currency, locale, decimals = 2 }: {
     const head = at >= 0 ? label.slice(0, at) : label
     fraction = at >= 0 ? label.slice(at) : ''
     const match = /^([^\d-−]*)(.*)$/.exec(head)
-    symbol = match?.[1]?.trim() ?? ''
+    symbol = currency ? unambiguous(match?.[1]?.trim() ?? '', currency) : (match?.[1]?.trim() ?? '')
     whole = match?.[2] ?? head
   }
   return { symbol, whole, decimals: fraction, label }

@@ -94,7 +94,7 @@ function You() {
           <Row
             glyph="globe"
             title="Network"
-            sub={view.cluster === 'mainnet' ? 'Solana Mainnet · real money' : 'Solana Devnet · test funds'}
+            sub={view.cluster === 'mainnet' ? 'Solana\u00a0Mainnet · real money' : 'Solana\u00a0Devnet · test funds'}
             onClick={() => open('network')}
           />
           <Row
@@ -140,26 +140,15 @@ function You() {
           <Row
             glyph="hand-coins"
             title="Payment received"
-            sub="When a request is paid"
-            end={
-              <Switch
-                on={prefs.notifyPayments}
-                label="Payment received"
-                onChange={(notifyPayments) => setPrefs({ notifyPayments })}
-              />
-            }
+            // Push lands in S09: until then the switch is off and says so, never on with nothing behind it.
+            sub="When a request is paid. Arrives in a later build"
+            end={<Switch on={false} disabled label="Payment received" onChange={() => undefined} />}
           />
           <Row
             glyph="calendar-blank"
             title="Weekly digest"
-            sub="Mondays"
-            end={
-              <Switch
-                on={prefs.notifyDigest}
-                label="Weekly digest"
-                onChange={(notifyDigest) => setPrefs({ notifyDigest })}
-              />
-            }
+            sub="Mondays. Arrives in a later build"
+            end={<Switch on={false} disabled label="Weekly digest" onChange={() => undefined} />}
           />
         </Group>
 
@@ -225,15 +214,15 @@ function NetworkSheet({ open, onClose, cluster }: { open: boolean; onClose: () =
           checked={cluster === 'devnet'}
           glyph="drop"
           tone="ember"
-          title="Solana Devnet"
-          sub="Try everything with free test funds"
+          title="Solana&nbsp;Devnet"
+          sub="Try payments with free test tokens"
           facts={['No cash value', 'Test funds in onboarding']}
           onSelect={() => choose('devnet')}
         />
         <Option
           checked={cluster === 'mainnet'}
           glyph="globe"
-          title="Solana Mainnet"
+          title="Solana&nbsp;Mainnet"
           sub="Real money, real prices"
           facts={['Card top-ups', 'Trading']}
           onSelect={() => choose('mainnet')}
@@ -291,7 +280,7 @@ function ThemeSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { theme } = usePrefs()
   const system = resolveTheme('system')
   const options: Array<{ value: ThemePref; glyph: 'circle-half' | 'moon' | 'sun'; sub: string }> = [
-    { value: 'system', glyph: 'circle-half', sub: `Follows your device · ${THEME_NAMES[system]} now` },
+    { value: 'system', glyph: 'circle-half', sub: `Follows your browser · ${THEME_NAMES[system]} now` },
     { value: 'dark', glyph: 'moon', sub: 'Always dark' },
     { value: 'light', glyph: 'sun', sub: 'Always light' },
   ]

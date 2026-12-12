@@ -168,6 +168,10 @@ p {
   text-transform: uppercase;
   color: var(--text-3);
 }
+.keep-case {
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
 .mono {
   font:
     400 13px/18px 'JetBrains Mono',

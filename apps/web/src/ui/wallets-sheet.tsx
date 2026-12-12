@@ -45,8 +45,10 @@ export function WalletsSheet({ open, onClose }: { open: boolean; onClose: () => 
                     : summary.lines
                         .filter((line) => line.shown !== '0')
                         .slice(0, 3)
-                        .map((line) => `${tokenAmount(line.shown, view.locale, { max: 2 })} ${line.symbol}`)
-                        .join(' · ')
+                        // Amount and symbol glued, the dot kept with the token before it: a wrap never
+                        // splits "1.00 USDC" or starts a line with "·".
+                        .map((line) => `${tokenAmount(line.shown, view.locale, { max: 2 })}\u00a0${line.symbol}`)
+                        .join('\u00a0· ')
             return (
               <button
                 type="button"
