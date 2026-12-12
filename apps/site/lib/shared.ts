@@ -18,7 +18,8 @@ export function getPageImageUrl(page: { slugs: string[]; locale?: string }) {
   return { segments, url: getImageUrl(segments, page.locale) };
 }
 
-export const appUrl = 'https://app.kanjo.84.46.247.92.sslip.io';
+export const publicApp = 'https://app.kanjo.84.46.247.92.sslip.io';
+export const appUrl = process.env.NEXT_PUBLIC_KANJO_APP_URL || publicApp;
 export const siteUrl = 'https://kanjo.84.46.247.92.sslip.io';
 export const priceCredit = 'https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral';
 export const checkoutProof =

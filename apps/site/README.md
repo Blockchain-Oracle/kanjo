@@ -4,6 +4,8 @@ The landing page, [Devnet shop example](app/%28home%29/demo/page.tsx) and [guide
 
 Run `npm ci` at the repository root, then `npm run dev -w @kanjo/site`. Open [the guide](http://localhost:3000/docs).
 
+Set `NEXT_PUBLIC_KANJO_APP_URL` at build time to point the landing page and guide at a matching wallet preview. For Docker previews, pass `--build-arg NEXT_PUBLIC_KANJO_APP_URL=http://127.0.0.1:49317`. The public build defaults to the deployed wallet and shows its QR code. A local preview omits the public QR code.
+
 ## Build and check
 
 ```sh

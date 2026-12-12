@@ -14,6 +14,7 @@ COPY packages/api-client/package.json packages/api-client/
 COPY packages/tokens/package.json packages/tokens/
 RUN npm ci --workspace @kanjo/site --ignore-scripts
 COPY apps/site apps/site
+ARG NEXT_PUBLIC_KANJO_APP_URL
 RUN npm run build --workspace @kanjo/site
 
 FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime

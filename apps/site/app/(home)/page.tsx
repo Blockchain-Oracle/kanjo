@@ -1,69 +1,27 @@
-import Image from 'next/image';
+import { WalletGallery } from '@/components/wallet-gallery';
 import Link from 'next/link';
 import { Showcase } from '@/components/showcase';
 import { appUrl, priceCredit } from '@/lib/shared';
 export default function HomePage() {
   return (
     <>
-      <section className="kj-hero kj-wrap">
-        <div className="kj-copy">
-          <span className="kj-label">
-            <i /> Solana wallet
-          </span>
+      <section className="kj-hero">
+        <div className="kj-copy kj-wrap">
           <h1>Kanjo</h1>
-          <p>
-            Request USDC, pay from the tokens you hold and follow your portfolio. Explore crypto and tokenized stocks from the same
-            wallet.
-          </p>
+          <p>Request USDC, pay with your tokens and trade crypto and tokenized stocks on Solana.</p>
           <div className="kj-actions">
             <a className="kj-cta" href={appUrl}>
               Open Kanjo <span aria-hidden="true">↗</span>
             </a>
-            <Link className="kj-secondary" href="/docs/install">
-              <svg
-                width="19"
-                height="19"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <rect x="5.5" y="2" width="13" height="20" rx="3" />
-                <path d="M11 18.5h2" />
+            <Link href="/demo" className="kj-secondary">
+              <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+                <path fill="currentColor" d="M5 3.9a1 1 0 0 1 1.54-.84l9.3 6.1a1 1 0 0 1 0 1.68l-9.3 6.1A1 1 0 0 1 5 16.1z" />
               </svg>
-              Install guide
+              See checkout
             </Link>
           </div>
-          <Link className="kj-practice" href="/demo">
-            See a verified Devnet payment <span aria-hidden="true">→</span>
-          </Link>
         </div>
-        <div className="kj-art">
-          <div className="kj-halo" />
-          <div className="kj-phone kj-back">
-            <Image
-              src="/screens/research-390.webp"
-              alt="SKR daily chart and market details"
-              width={390}
-              height={844}
-              loading="eager"
-              unoptimized
-            />
-          </div>
-          <div className="kj-phone kj-front">
-            <Image
-              src="/screens/receipt-390.webp"
-              alt="A real Devnet shop payment that settled in USDC"
-              width={390}
-              height={844}
-              loading="eager"
-              unoptimized
-            />
-          </div>
-        </div>
+        <WalletGallery />
       </section>
       <div className="kj-caption kj-wrap">
         <span>Captured in Kanjo · 12 Dec 2026</span>
@@ -113,6 +71,9 @@ export default function HomePage() {
       <section className="kj-resources kj-wrap">
         <h2>Using Kanjo</h2>
         <div>
+          <Link href="/docs/install">
+            Get Kanjo on your device <span>↗</span>
+          </Link>
           <Link href="/docs/payments/shop">
             Run a shop counter <span>↗</span>
           </Link>

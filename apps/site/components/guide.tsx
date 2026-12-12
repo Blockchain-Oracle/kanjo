@@ -8,6 +8,7 @@ const screens = {
   verify: 'USDC price and 24-hour market chart in Kanjo',
   receipt: 'Receipt for a Devnet shop charge paid using SOL',
   research: 'SKR price chart and token details',
+  swap: 'USDC and Nvidia swap amounts with USD estimates',
   issuer: 'Tesla stock token price and trading actions',
   baskets: 'Tokenized stock baskets',
 };

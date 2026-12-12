@@ -44,7 +44,7 @@ Fix the USDC amount once when the seller creates the request. Give the buyer a s
   <tr>
     <td width="33%"><img src="apps/site/public/screens/wallet-390.webp" alt="Guest Home with Devnet test funds and search"></td>
     <td width="33%"><img src="apps/site/public/screens/receipt-390.webp" alt="Devnet receipt showing the final USDC credit and SOL costs"></td>
-    <td width="33%"><img src="apps/site/public/screens/issuer-390.webp" alt="Tesla stock token with a price chart, Set alert, Buy and Sell"></td>
+    <td width="33%"><img src="apps/site/public/screens/issuer-390.webp" alt="Tesla stock token with a price chart, Set alert, Buy, Sell and Swap"></td>
   </tr>
   <tr><td>Start as a guest</td><td>Check a paid shop charge</td><td>Trade a stock token</td></tr>
 </table>

@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { appUrl } from '@/lib/shared';
+import { appUrl, publicApp } from '@/lib/shared';
 
 export function GetKanjo() {
   const container = useRef<HTMLDivElement>(null);
@@ -47,9 +47,9 @@ export function GetKanjo() {
       </button>
       <section aria-label="Get Kanjo" id="kj-access" hidden={!open}>
         <a href={appUrl}>
-          <Image alt="" src="/open-kanjo.svg" width={108} height={108} unoptimized />
+          {appUrl === publicApp ? <Image alt="" src="/open-kanjo.svg" width={108} height={108} unoptimized /> : null}
           <span>
-            Open web app ↗<small>Scan to open on your phone</small>
+            Open web app ↗<small>{appUrl === publicApp ? 'Scan to open on your phone' : 'Local preview'}</small>
           </span>
         </a>
         <Link href="/docs/install" onClick={() => toggle(false)}>
