@@ -65,7 +65,16 @@ function currencyPicker(currencies, onChange, flagSource) {
       const below = innerHeight - rect.bottom - gap - margin;
       const above = rect.top - gap - margin;
       const down = below >= dialog.offsetHeight || below >= above;
-      // Keep all rows visible even when the trigger is halfway down the viewport.
+      // Tighten the rows before scrolling. Keep the trigger clear on short screens.
+      const room = Math.floor(down ? below : above);
+      if (room < 180) {
+        highlight(active);
+        return;
+      }
+      const header = dialog.offsetHeight - list.offsetHeight;
+      const rowHeight = Math.floor((room - header) / rows.length);
+      dialog.style.setProperty('--row-height', Math.max(40, Math.min(46, rowHeight)) + 'px');
+      dialog.style.maxHeight = room + 'px';
       const top = down ? rect.bottom + gap : rect.top - gap - dialog.offsetHeight;
       const left = opener.classList.contains('select-unit')
         ? (rect.left + rect.right - dialog.offsetWidth) / 2
@@ -88,7 +97,7 @@ function currencyPicker(currencies, onChange, flagSource) {
   }
   function commit(i) {
     dialog.close();
-    onChange(i);
+    if (i !== selected) onChange(i);
   }
   for (const btn of buttons) {
     btn.setAttribute('aria-haspopup', 'dialog');
