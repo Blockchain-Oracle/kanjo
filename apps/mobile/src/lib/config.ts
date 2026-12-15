@@ -16,7 +16,7 @@ const extra = (Constants.expoConfig?.extra ?? {}) as Extra
 
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? extra.apiUrl ?? 'https://api.kanjo.84.46.247.92.sslip.io').replace(/\/$/, '')
 export const APP_ORIGIN = (extra.appOrigin ?? 'https://app.kanjo.84.46.247.92.sslip.io').replace(/\/$/, '')
-const siteUrl = process.env.EXPO_PUBLIC_KANJO_SITE_URL?.trim() || 'https://kanjo.84.46.247.92.sslip.io'
+const siteUrl = process.env.EXPO_PUBLIC_KANJO_SITE_URL?.trim() || 'https://kanjopay.xyz'
 export const HELP_CENTER_URL = `${siteUrl.replace(/\/+$/, '')}/docs`
 export const PRIVY_APP_ID = extra.privyAppId ?? ''
 export const PRIVY_CLIENT_ID = extra.privyClientId ?? ''

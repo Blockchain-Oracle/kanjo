@@ -27,7 +27,7 @@ export const Route = createFileRoute('/you')({
 type YouSheet = 'network' | 'currency' | 'theme' | 'wallets'
 
 const THEME_NAMES: Record<ThemePref, string> = { system: 'System', dark: 'Dark', light: 'Light' }
-const SITE_URL = import.meta.env.VITE_KANJO_SITE_URL?.trim() || 'https://kanjo.84.46.247.92.sslip.io'
+const SITE_URL = import.meta.env.VITE_KANJO_SITE_URL?.trim() || 'https://kanjopay.xyz'
 const HELP_URL = `${SITE_URL.replace(/\/+$/, '')}/docs`
 
 function You() {
