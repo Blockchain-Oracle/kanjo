@@ -101,13 +101,13 @@ function GuestHome({ view, onMore }: { view: View; onMore: () => void }) {
           </div>
           <p className="body-sm">
             {mainnet
-              ? 'Set up a wallet to see your balance on Mainnet. Mainnet uses real money.'
+              ? 'Connect a wallet to see your balance on Mainnet. Mainnet uses real money.'
               : 'See your balance on Devnet. Test tokens have no cash value.'}
           </p>
           <div className="guest-buttons">
             <Link className="button small" to="/connect">
               <Icon name="wallet" />
-              Set up wallet
+              Connect wallet
             </Link>
             <Link className="button small secondary" to="/test-funds">
               <Icon name="drop" />

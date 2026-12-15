@@ -177,7 +177,7 @@ function CreateFlow({ cluster, onConfirmed, onCancel }: CreateProps) {
 
   if (!ready || !authenticated || !walletsReady || !embedded) {
     return (
-      <Screen kind="pushed" title="Connect a wallet" back="/connect" narrow>
+      <Screen kind="pushed" title="Connect wallet" back="/connect" narrow>
         <div className="stack desk-narrow" aria-busy="true">
           <StatusBlock glyph="spinner-gap" title={authenticated ? 'Getting your wallet' : 'Opening Google'}>
             {authenticated ? 'This takes a few seconds.' : 'Sign in with Google to create or recover your Kanjo wallet.'}

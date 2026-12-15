@@ -35,7 +35,7 @@ function Editor({ wallet, asset, symbol, image, close }: Props & { wallet: strin
           <>
             <p>Sign in to save an alert for this asset. You’ll return to its alert settings.</p>
             <Link className="button" to="/connect" search={{ then }}>
-              Set up wallet
+              Connect wallet
             </Link>
           </>
         ) : a.saved ? (

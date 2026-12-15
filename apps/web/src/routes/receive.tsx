@@ -71,9 +71,9 @@ function Receive() {
         ) : (
           <>
             <h2 className="title">Choose a receiving wallet</h2>
-            <p className="body-sm">Set up or select a wallet to show its address and QR code.</p>
+            <p className="body-sm">Connect or choose a wallet to show its address and QR code.</p>
             <Link className="button" to="/connect" search={{ then: '/receive' }}>
-              Set up wallet
+              Connect wallet
             </Link>
           </>
         )}

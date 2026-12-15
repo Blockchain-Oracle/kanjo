@@ -175,7 +175,7 @@ export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vault
                     <h2 className="title">Check your stock collateral</h2>
                     <p className="body-sm">Verify a Mainnet wallet to see loans and eligible balances.</p>
                     <Link className="button" to="/connect" search={{ then }}>
-                      {device ? 'Verify wallet' : 'Set up wallet'}
+                      {device ? 'Verify wallet' : 'Connect wallet'}
                     </Link>
                   </div>
                 ) : null}

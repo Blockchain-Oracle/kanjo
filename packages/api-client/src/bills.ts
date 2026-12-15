@@ -83,17 +83,21 @@ export function useBillEntry({
       amount: key === '⌫' ? current.slice(0, -1) : key === '.' && !current ? '0.' : current === '0' && key !== '.' ? key : current + key,
     })
   }
-  const disabled = minor === 0n || busy || !online || !quote
-  const action = !verified
-    ? 'Set up receiving wallet'
-    : !ready
-      ? 'Review receiving wallet'
-      : kind === 'charge'
-        ? 'Create charge'
-        : 'Create request'
+  // Choosing a wallet never waits for an amount: a guest can connect (or try a test wallet) first.
+  const needsWallet = !address || !verified
+  const disabled = busy || (!needsWallet && (minor === 0n || !online || !quote))
+  const action = !address
+    ? 'Connect wallet'
+    : !verified
+      ? 'Verify this wallet'
+      : !ready
+        ? 'Review receiving wallet'
+        : kind === 'charge'
+          ? 'Create charge'
+          : 'Create request'
   async function submit(setup: () => void, open: (id: string) => void) {
     if (lock.current || disabled || store.get().key !== draft.key) return
-    if (!address || !verified) {
+    if (needsWallet) {
       setup()
       return
     }

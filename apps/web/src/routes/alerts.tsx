@@ -36,7 +36,7 @@ function Alerts() {
               Follow a price, pool liquidity, the top ten holders or your loan health. Sign in with the wallet you want to use for alerts.
             </p>
             <Link className="button" to="/connect" search={{ then }}>
-              Set up wallet
+              Connect wallet
             </Link>
             <Link className="button secondary" to="/explore">
               Explore markets

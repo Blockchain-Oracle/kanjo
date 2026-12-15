@@ -260,7 +260,7 @@ function Ticket({
     action('Refresh quote', t.refresh)
   ) : !address ? (
     <Link className="button" to="/connect" search={{ then: t.then }}>
-      Set up wallet to trade
+      Connect to trade
     </Link>
   ) : (
     action(

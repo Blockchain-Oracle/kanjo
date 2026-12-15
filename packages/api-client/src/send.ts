@@ -127,7 +127,9 @@ export function useSend({
           (!info.hasTokenAccount ? ' This transfer opens a USDC account. Review the rent before sending.' : ''))
   const units = transferBase(amount)
   const last = verified && value.last?.sender === sender ? value.last?.id : undefined
-  const disabled = busy || (!last && (!safe || !units))
+  // Choosing a wallet never waits for an address or amount: a guest can connect (or try a test wallet) first.
+  const needsWallet = !last && (!sender || !verified)
+  const disabled = busy || (!last && !needsWallet && (!safe || !units))
   function edit(change: Partial<Pick<SendDraft, 'amount' | 'to'>>) {
     if (lock.current) return
     const current = draft.get()
@@ -198,7 +200,7 @@ export function useSend({
       lock.current = false
     }
   }
-  const action = last ? 'Open transfer' : !sender || !verified ? 'Choose a sending wallet' : 'Review send'
+  const action = last ? 'Open transfer' : !sender ? 'Connect wallet' : !verified ? 'Verify this wallet' : 'Review send'
   return {
     to,
     amount,

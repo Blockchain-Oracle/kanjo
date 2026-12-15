@@ -84,7 +84,7 @@ function Connect() {
     return (
       <Suspense
         fallback={
-          <Screen kind="pushed" title="Connect a wallet" back="/connect" narrow>
+          <Screen kind="pushed" title="Connect wallet" back="/connect" narrow>
             <div className="stack desk-narrow" aria-busy="true">
               <StatusBlock glyph="spinner-gap" title="Opening Google">
                 Sign in with Google to create or recover your Kanjo wallet.
@@ -208,7 +208,7 @@ function Connect() {
   const onThisPhone = phoneWallet?.name === SolanaMobileWalletAdapterWalletName
 
   return (
-    <Screen kind="pushed" title={billKind ? 'Receiving wallet' : 'Connect a wallet'} back="/" narrow>
+    <Screen kind="pushed" title={billKind ? 'Receiving wallet' : 'Connect wallet'} back="/" narrow>
       <div className="stack-sm desk-narrow">
         {phase.kind === 'rejected' ? (
           <Problem>

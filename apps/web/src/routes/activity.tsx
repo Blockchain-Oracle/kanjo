@@ -48,7 +48,7 @@ function Activity() {
             <h2 className="title">Your payments and requests</h2>
             <p className="body-sm">Sign in with your wallet to see its {CLUSTERS[cluster].label} history and receipts.</p>
             <Link className="button" to="/connect" search={{ then: '/activity' }}>
-              {address ? 'Verify this wallet' : 'Set up wallet'}
+              {address ? 'Verify this wallet' : 'Connect wallet'}
             </Link>
             <Link className="button secondary" to="/request">
               Request money

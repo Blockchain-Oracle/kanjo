@@ -51,7 +51,7 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
       </button>
     ) : !wallet ? (
       <Link className="button" to="/connect" search={{ then: b.then }}>
-        Set up wallet to save
+        Connect to save
       </Link>
     ) : (
       <button className="button" disabled={!!b.problem || b.busy} onClick={() => void b.save()}>

@@ -80,7 +80,7 @@ function You() {
             </section>
             <Link className="button" to="/connect">
               <Icon name="wallet" />
-              Connect a wallet
+              Connect wallet
             </Link>
           </>
         )}
