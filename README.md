@@ -2,7 +2,7 @@
   <a href="https://kanjo.84.46.247.92.sslip.io">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
-      <img src=".github/assets/banner-light.png" alt="Kanjo, a Solana wallet for requesting USDC, paying from a token balance and following a portfolio" width="100%">
+      <img src=".github/assets/banner-light.png" alt="Kanjo, a Solana wallet for payments and investing: Get paid, a paid Devnet receipt and the Tesla stock token" width="100%">
     </picture>
   </a>
 </p>
