@@ -106,28 +106,35 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  release:
-    needs: [android, ios]
-    # One platform failing never holds back the other.
-    if: ${{ !cancelled() && (needs.android.result == 'success' || needs.ios.result == 'success') }}
+  # Each app goes into the release as soon as it is ready, so a slow or failed build never holds back the other.
+  release-android:
+    needs: android
     runs-on: ubuntu-latest
+    concurrency: mobile-release-upload
     permissions:
       contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
+          name: android
           path: out
-          merge-multiple: true
-      - name: Update the release
-        run: |
-          tag="v$(jq -r .expo.version apps/mobile/app.json)"
-          if ! gh release view "$tag" > /dev/null 2>&1; then
-            gh release create "$tag" --target "$GITHUB_SHA" --title "Kanjo ${tag#v}" --notes-file .github/release-notes.md
-          fi
-          gh release upload "$tag" out/* --clobber
-          gh api --silent -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true
-          { cat .github/release-notes.md; echo; echo "Built from ${GITHUB_SHA::7} on $(date -u '+%-d %B %Y, %H:%M UTC')."; } > notes.md
-          gh release edit "$tag" --notes-file notes.md
+      - run: bash .github/update-release.sh out/*
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  release-ios:
+    needs: ios
+    runs-on: ubuntu-latest
+    concurrency: mobile-release-upload
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios
+          path: out
+      - run: bash .github/update-release.sh out/*
+        env:
+          GH_TOKEN: ${{ github.token }}
