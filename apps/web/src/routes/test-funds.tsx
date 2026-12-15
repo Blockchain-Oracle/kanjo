@@ -42,7 +42,8 @@ export const Route = createFileRoute('/test-funds')({
   // A wallet is asked for only on Devnet; on Mainnet the screen asks about the network first.
   beforeLoad: ({ search }) => {
     const { cluster, active } = prefs.get()
-    if (cluster === 'devnet' && !active) throw redirect({ to: '/connect', search: { then: withThen('/test-funds', search.then) } })
+    if (cluster === 'devnet' && !active)
+      throw redirect({ to: '/connect', search: { then: withThen('/test-funds', search.then) } })
   },
   component: TestFunds,
 })
@@ -89,8 +90,8 @@ function OnMainnet() {
         </div>
         <p className="body-sm">Devnet tokens are free and have no cash value.</p>
         <Problem glyph="warning-circle">
-          Test funds are on <strong>Solana&nbsp;Devnet</strong>. You're on Solana&nbsp;Mainnet, so they can't land here. Switching changes
-          the network only; your wallet and Mainnet stay as they are.
+          Test funds are on <strong>Solana&nbsp;Devnet</strong>. You're on Solana&nbsp;Mainnet, so they can't land here.
+          Switching changes the network only; your wallet and Mainnet stay as they are.
         </Problem>
         <DockSlot />
       </div>
@@ -113,7 +114,9 @@ function Funds({ address, then }: { address: string; then: string | undefined })
     refetchInterval: (query) => {
       const list = query.state.data?.value.holdings
       const lines = testFundLines(list, list, need)
-      return !query.state.data?.stale && !query.state.error && fundsReady(lines.sol, lines.usdc) ? 30_000 : TEST_FUNDS_POLL_MS
+      return !query.state.data?.stale && !query.state.error && fundsReady(lines.sol, lines.usdc)
+        ? 30_000
+        : TEST_FUNDS_POLL_MS
     },
     refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
@@ -133,16 +136,15 @@ function Funds({ address, then }: { address: string; then: string | undefined })
     latest?.find((item) => item.mint === TEST_FUND_MINTS[which])?.image ??
     rate.data?.value.coins[which === 'sol' ? 'solana' : 'usd-coin']?.image
   const amount = (which: TestFund) =>
-    checked ? tokenAmount(formatUnits(lines[which].held, which === 'sol' ? 9 : 6), view.locale, { max: which === 'sol' ? 9 : 6 }) : '—'
-  const sub = (which: TestFund) =>
     checked
-      ? fundSub(which, lines[which], view.locale, (asked[which] ?? Infinity) < holdings.dataUpdatedAt, need)
-      : checking
-        ? 'Checking balance…'
-        : 'Unavailable'
+      ? tokenAmount(formatUnits(lines[which].held, which === 'sol' ? 9 : 6), view.locale, {
+          max: which === 'sol' ? 9 : 6,
+        })
+      : '—'
   const [issue, setIssue] = useState('')
   const note = (which: TestFund) => setAsked((was) => ({ ...was, [which]: Date.now() }))
-  const actionText = (which: TestFund) => (which === 'usdc' ? 'Copy address and open Circle' : 'Copy address and open Solana')
+  const actionText = (which: TestFund) =>
+    which === 'usdc' ? 'Copy address and open Circle' : 'Copy address and open Solana'
 
   const copy = async () => {
     try {
@@ -159,19 +161,37 @@ function Funds({ address, then }: { address: string; then: string | undefined })
   const [dripping, setDripping] = useState(false)
   const [dripIssue, setDripIssue] = useState('')
   const canDrip = isSignedIn(address)
-  const drip = async (which: TestFund) => {
+  const [sent, setSent] = useState<Partial<Record<TestFund, boolean>>>({})
+  // One tap brings whatever the wallet is missing: USDC to spend, and SOL for the network fee.
+  const drip = async (tokens: TestFund[]) => {
     setDripping(true)
     setDripIssue('')
-    try {
-      await parseResponse(api.v1.funding['test-money'].$post({ json: { wallet: address, token: which } }))
-      note(which)
-      window.setTimeout(() => void holdings.refetch(), 3_000)
-    } catch (error) {
-      setDripIssue(sayProblem(error, "Coinbase's test faucet didn't send it. Use the faucet link instead."))
-    } finally {
-      setDripping(false)
-    }
+    const results = await Promise.allSettled(
+      tokens.map((token) => parseResponse(api.v1.funding['test-money'].$post({ json: { wallet: address, token } }))),
+    )
+    setSent((was) => ({
+      ...was,
+      ...Object.fromEntries(tokens.filter((_, i) => results[i]?.status === 'fulfilled').map((t) => [t, true])),
+    }))
+    const failed = results.find((result) => result.status === 'rejected')
+    if (failed)
+      setDripIssue(sayProblem(failed.reason, "Coinbase's test faucet didn't send it. Use the faucet link instead."))
+    window.setTimeout(() => void holdings.refetch(), 3_000)
+    setDripping(false)
   }
+  const sub = (which: TestFund) =>
+    checked
+      ? canDrip && lines[which].state === 'none'
+        ? sent[which]
+          ? 'On its way…'
+          : 'None yet'
+        : fundSub(which, lines[which], view.locale, (asked[which] ?? Infinity) < holdings.dataUpdatedAt, need)
+      : checking
+        ? 'Checking balance…'
+        : 'Unavailable'
+  const missing = (['usdc', 'sol'] as const).filter((which) => !guide[which])
+  // Claimed and not here yet: the button waits, so one tap is one claim.
+  const waiting = missing.length > 0 && missing.every((which) => sent[which])
   const faucet = (which: TestFund, secondary = false) => (
     <a
       className={secondary ? 'button secondary' : 'button'}
@@ -209,9 +229,13 @@ function Funds({ address, then }: { address: string; then: string | undefined })
             )
           ) : canFund && canDrip ? (
             <>
-              <button className="button" disabled={dripping || !online} onClick={() => void drip(next)}>
+              <button className="button" disabled={dripping || waiting || !online} onClick={() => void drip(missing)}>
                 {dripping ? <Icon name="spinner-gap" className="spin" /> : null}
-                {next === 'usdc' ? 'Get 1 test USDC' : 'Get test SOL'}
+                {waiting
+                  ? 'On its way…'
+                  : missing.length === 1 && missing[0] === 'sol'
+                    ? 'Get test SOL'
+                    : 'Get test money'}
               </button>
               <a
                 className="button secondary"
@@ -230,7 +254,15 @@ function Funds({ address, then }: { address: string; then: string | undefined })
           ) : canFund ? (
             faucet(next)
           ) : null}
-          {canFund && !guide.usdc && !guide.sol && lines.sol.state !== 'unknown-cost' ? faucet('sol', true) : null}
+          {canFund && !canDrip && !guide.usdc && !guide.sol && lines.sol.state !== 'unknown-cost'
+            ? faucet('sol', true)
+            : null}
+          {done && canDrip ? (
+            <button className="button secondary" disabled={dripping || !online} onClick={() => void drip(['usdc'])}>
+              {dripping ? <Icon name="spinner-gap" className="spin" /> : null}
+              Get 1 more test USDC
+            </button>
+          ) : null}
           {!done ? (
             <button
               className="button secondary"
@@ -255,7 +287,11 @@ function Funds({ address, then }: { address: string; then: string | undefined })
               <Logo src={logo('usdc')} symbol="USDC" size="sm" />
               Test USDC
             </span>
-            <button className="home-control" aria-label={copied ? 'Address copied' : 'Copy wallet address'} onClick={() => void copy()}>
+            <button
+              className="home-control"
+              aria-label={copied ? 'Address copied' : 'Copy wallet address'}
+              onClick={() => void copy()}
+            >
               {shortAddress(address)}
               <Icon name={copied ? 'check' : 'copy'} />
             </button>
@@ -286,15 +322,13 @@ function Funds({ address, then }: { address: string; then: string | undefined })
           <RpcCredit cluster="devnet" at={holdings.data?.fetchedAt} locale={view.locale} />
         </Credits>
         {canFund && !done && canDrip ? (
-          <p className="body-sm">
-            {next === 'usdc' ? 'Coinbase sends 1 test USDC a time, up to 10 a day.' : 'Coinbase sends a little test SOL a time, for fees.'}
-          </p>
+          <p className="body-sm">Coinbase sends 1 test USDC and a little SOL for fees, up to 10 times a day.</p>
         ) : canFund && !done ? (
           <>
             <h3 className="title">{next === 'usdc' ? 'On Circle’s faucet' : 'On Solana’s faucet'}</h3>
             <p className="body-sm">
-              Select Solana Devnet, paste your address and request {next === 'usdc' ? 'test USDC' : 'Devnet SOL'}. Come back here to check
-              the balance.
+              Select Solana Devnet, paste your address and request {next === 'usdc' ? 'test USDC' : 'Devnet SOL'}. Come
+              back here to check the balance.
             </p>
           </>
         ) : null}

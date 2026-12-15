@@ -526,7 +526,7 @@ export function Step({ n, state, title, sub, action }: { n: number; state: StepS
 export function WalletChip({ address, onOpen, plain = false }: { address: string | null; onOpen: () => void; plain?: boolean }) {
   if (!address) {
     return (
-      <Link className="wallet-chip" to="/connect">
+      <Link className="wallet-chip" to="/connect" aria-label="Connect wallet">
         <span className="avatar sm neutral">
           <Icon name="wallet" size="sm" />
         </span>

@@ -183,7 +183,7 @@ adb reverse tcp:5173 tcp:5173
 EXPO_PUBLIC_API_URL=http://localhost:8787 EXPO_PUBLIC_SHARE_ORIGIN=http://localhost:5173 npx expo run:android
 ```
 
-Use **Devnet** and two separate wallets for [the payment walkthrough](apps/site/content/docs/payments/index.mdx). No wallet app is needed: choose **Try a test wallet** on **Connect**, then **Get 1 test USDC** ([how it works](apps/site/content/docs/setup.mdx#try-it-with-a-test-wallet)). A second browser or a phone gives you the second wallet. See [local setup](apps/site/content/docs/build/local.mdx) for iOS and physical-device networking.
+Use **Devnet** and two separate wallets for [the payment walkthrough](apps/site/content/docs/payments/index.mdx). No wallet app is needed: choose **Try a test wallet** on **Connect**, then **Get test money** ([how it works](apps/site/content/docs/setup.mdx#try-it-with-a-test-wallet)). A second browser or a phone gives you the second wallet. See [local setup](apps/site/content/docs/build/local.mdx) for iOS and physical-device networking.
 
 ### Code map
 
