@@ -8,7 +8,7 @@ import './site.css';
 function Navigation() {
   return (
     <nav aria-label="Main">
-      <Link href="/#features">Features</Link>
+      <Link href="/#payments">Features</Link>
       <Link href="/demo">Checkout</Link>
       <Link href="/docs/build">Docs</Link>
       <Link href="/docs">Help</Link>

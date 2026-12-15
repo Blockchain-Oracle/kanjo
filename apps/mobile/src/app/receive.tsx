@@ -6,7 +6,7 @@ import { useActiveWallet, usePrefs } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
 import { Button, ClusterChip } from '@/ui/parts'
 import { QR } from '@/ui/qr'
-import { CometMark } from '@/ui/marks'
+import { KanjoMark } from '@/ui/marks'
 import { Screen } from '@/ui/screen'
 import { T } from '@/ui/text'
 
@@ -59,7 +59,7 @@ export default function Receive() {
                   justifyContent: 'center',
                 }}
               >
-                <CometMark width={28} />
+                <KanjoMark size={26} />
               </View>
             </View>
             <T role="monoSm" style={{ color: '#393939' }}>

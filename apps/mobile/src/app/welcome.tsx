@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { prefs, setPrefs } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
-import { CometMark } from '@/ui/marks'
+import { KanjoMark } from '@/ui/marks'
 import { Button, Label, Option } from '@/ui/parts'
 import { GlowLayer, useGutter } from '@/ui/screen'
 import { T } from '@/ui/text'
@@ -49,7 +49,7 @@ export default function Welcome() {
         }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <CometMark width={40} />
+          <KanjoMark size={40} />
           <T role="rowTitle">Kanjo</T>
         </View>
         <View style={{ flex: 1, justifyContent: 'flex-end', gap: 12 }}>

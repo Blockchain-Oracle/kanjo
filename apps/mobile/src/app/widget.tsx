@@ -2,7 +2,7 @@ import { useNow } from '@/lib/view'
 import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
 import Svg, { Path } from 'react-native-svg'
-import { CometMark } from '@/ui/marks'
+import { KanjoMark } from '@/ui/marks'
 import { EmberCorner } from '@/ui/corner'
 import { Image, Platform, Pressable, View } from 'react-native'
 import { Screen } from '@/ui/screen'
@@ -42,7 +42,7 @@ function Preview({ s, wide = false, market = false, lock = false }: { s: Snapsho
           {market && s.logo ? (
             <Image source={{ uri: s.logo }} style={{ width: 24, height: 24, borderRadius: 12 }} />
           ) : (
-            <CometMark width={18} />
+            <KanjoMark size={18} />
           )}
           <T role="action" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 12, flexShrink: 1 }}>
             {market ? s.market : s.network}

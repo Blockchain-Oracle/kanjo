@@ -28,19 +28,12 @@ export function Icon({ name, size, className = '', label }: { name: IconName; si
   )
 }
 
-/** The comet: an ember head with a fading tail (DESIGN.md, hand-built). */
-export function CometMark() {
-  const id = useId()
+/** Kanjo's mark (v3): one bill split into two halves, the two sides of every payment. Takes the text colour. */
+export function KanjoMark() {
   return (
-    <svg viewBox="0 0 40 16" aria-hidden="true">
-      <defs>
-        <linearGradient id={id} x1="0" x2="1">
-          <stop offset="0" style={{ stopColor: 'var(--ember)', stopOpacity: 0 }} />
-          <stop offset="1" style={{ stopColor: 'var(--ember)' }} />
-        </linearGradient>
-      </defs>
-      <path d="M2 8 Q20 6.6 31 5.2 L31 10.8 Q20 9.4 2 8Z" fill={`url(#${id})`} />
-      <circle cx="32" cy="8" r="6" style={{ fill: 'var(--ember)' }} />
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="kanjo-mark">
+      <path d="M10.8 2a10 10 0 0 0 0 20z" fill="currentColor" />
+      <path d="M13.2 2a10 10 0 0 1 0 20z" fill="currentColor" />
     </svg>
   )
 }

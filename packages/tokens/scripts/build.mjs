@@ -1,4 +1,6 @@
-// Builds every Ember token file from context/design/DESIGN.md, the one source of the look.
+// Builds every token file from context/design/kanjo/DESIGN.md (Kanjo v3, chosen 15 Dec 2026), the one source of the look.
+// The output names (ember.ts, the `ember` accent, `volt` for paid) are kept from the retired Ember look so the
+// apps keep compiling; their values are v3's. `ember` is the accent (ink), `volt` is the paid tint.
 //   node scripts/build.mjs          write the files
 //   node scripts/build.mjs --check  fail if any committed file differs from what DESIGN.md gives (CI runs this)
 //
@@ -46,26 +48,26 @@ const ICONS = [
 const FLAGS = ['us', 'eu', 'gb', 'ca', 'au', 'my', 'ng', 'ph']
 
 const WEB_FONTS = [
-  { from: '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2', to: 'apps/web/public/fonts/geist-latin.woff2' },
-  { from: '@fontsource-variable/geist/files/geist-latin-ext-wght-normal.woff2', to: 'apps/web/public/fonts/geist-latin-ext.woff2' },
+  { from: '@fontsource-variable/google-sans-flex/files/google-sans-flex-latin-wght-normal.woff2', to: 'apps/web/public/fonts/google-sans-flex-latin.woff2' },
+  { from: '@fontsource-variable/google-sans-flex/files/google-sans-flex-latin-ext-wght-normal.woff2', to: 'apps/web/public/fonts/google-sans-flex-latin-ext.woff2' },
   { from: '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2', to: 'apps/web/public/fonts/jetbrains-mono-latin.woff2' },
   { from: '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-ext-wght-normal.woff2', to: 'apps/web/public/fonts/jetbrains-mono-latin-ext.woff2' },
 ]
 
-// Static faces: Android resolves fontFamily + fontWeight through the XML family the expo-font plugin writes;
-// iOS reads family and weight from each file, so both platforms use fontFamily "Geist" with a numeric weight.
+// Static faces, named as each file's PostScript name (GoogleSansFlex-Medium): iOS looks a face up by that name and
+// Android by the file name, so both platforms use the same fontFamily string per weight.
+const SANS = 'Google Sans Flex'
 const NATIVE_FONTS = [
-  { from: '@expo-google-fonts/geist/300Light/Geist_300Light.ttf', to: 'apps/mobile/assets/fonts/Geist-Light.ttf', family: 'Geist', weight: 300 },
-  { from: '@expo-google-fonts/geist/400Regular/Geist_400Regular.ttf', to: 'apps/mobile/assets/fonts/Geist-Regular.ttf', family: 'Geist', weight: 400 },
-  { from: '@expo-google-fonts/geist/500Medium/Geist_500Medium.ttf', to: 'apps/mobile/assets/fonts/Geist-Medium.ttf', family: 'Geist', weight: 500 },
-  { from: '@expo-google-fonts/geist/600SemiBold/Geist_600SemiBold.ttf', to: 'apps/mobile/assets/fonts/Geist-SemiBold.ttf', family: 'Geist', weight: 600 },
+  ...[['300Light', 'Light', 300], ['400Regular', 'Regular', 400], ['500Medium', 'Medium', 500], ['600SemiBold', 'SemiBold', 600], ['700Bold', 'Bold', 700]].map(
+    ([dir, face, weight]) => ({ from: `@expo-google-fonts/google-sans-flex/${dir}/GoogleSansFlex_${dir}.ttf`, to: `apps/mobile/assets/fonts/GoogleSansFlex-${face}.ttf`, family: SANS, weight }),
+  ),
   { from: '@expo-google-fonts/jetbrains-mono/400Regular/JetBrainsMono_400Regular.ttf', to: 'apps/mobile/assets/fonts/JetBrainsMono-Regular.ttf', family: 'JetBrains Mono', weight: 400 },
   { from: '@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf', to: 'apps/mobile/assets/fonts/JetBrainsMono-Medium.ttf', family: 'JetBrains Mono', weight: 500 },
 ]
 
 // ---------- read DESIGN.md ----------
 
-const designPath = join(root, 'context/design/DESIGN.md')
+const designPath = join(root, 'context/design/kanjo/DESIGN.md')
 const snapshotPath = join(root, 'packages/tokens/design-source.json')
 const design = await readFile(designPath, 'utf8').catch(() => null)
 
@@ -75,34 +77,9 @@ function frontMatter() {
   return parse(fm[1])
 }
 
-function glowTable() {
-  const rows = {}
-  for (const line of design.split('\n')) {
-    const m = line.match(/^\| (Dark|Light) (ember|volt) \| [^|]* \| `([^`]+)` \|$/)
-    if (m) rows[`${m[1].toLowerCase()}-${m[2]}`] = m[3].replace(/,(?=\S)/g, ', ')
-  }
-  for (const key of ['dark-ember', 'dark-volt', 'light-ember', 'light-volt']) {
-    if (!rows[key]) throw new Error(`DESIGN.md glow table has no ${key} row`)
-  }
-  const shape = design.match(/phone `([^`]+)` \(top right\); desktop `([^`]+)` \(bottom left\)/)
-  if (!shape) throw new Error('DESIGN.md glow table has no phone/desktop shapes')
-  const lightOpacity = design.match(/\| Light ember \| same, at (\d+)% opacity/)
-  const grain = design.match(/film-grain overlay \(SVG fractal noise, ([\d.]+)% in dark and ([\d.]+)% in light/)
-  const shadow = design.match(/Light raised cards use `([^`]+)`/)
-  if (!lightOpacity || !grain || !shadow) throw new Error('DESIGN.md elevation section changed shape')
-  return {
-    stops: rows,
-    shapePhone: shape[1],
-    shapeDesk: shape[2],
-    lightOpacity: Number(lightOpacity[1]) / 100,
-    grain: { dark: Number(grain[1]) / 100, light: Number(grain[2]) / 100 },
-    lightCardShadow: shadow[1],
-  }
-}
-const { spec, elevation } = design
-  ? { spec: frontMatter(), elevation: glowTable() }
-  : JSON.parse(await readFile(snapshotPath, 'utf8'))
-const snapshot = `${JSON.stringify({ spec, elevation }, null, 2)}\n`
+const { spec } = design ? { spec: frontMatter() } : JSON.parse(await readFile(snapshotPath, 'utf8'))
+const snapshot = `${JSON.stringify({ spec }, null, 2)}\n`
+const elevation = spec.elevation
 
 const px = (v) => Number(String(v).replace('px', ''))
 const ms = (v) => Number(String(v).replace('ms', ''))
@@ -115,36 +92,38 @@ function stateLayer(onSurface, a) {
   return `rgba(${r}, ${g}, ${b}, ${a})`
 }
 
+// v3 has no glow or grain; the keys stay (at zero) so the Ember-era components that read them still compile.
+const NO_GLOW = 'transparent 0%, transparent 100%'
 function theme(name) {
   const c = spec.colors[name]
   return {
     surface: c.surface,
-    raised: c['surface-raised'],
-    inset: c['surface-inset'],
-    line: c.outline,
-    fg: c['on-surface'],
-    fg2: c['on-surface-variant'],
-    fg3: c['on-surface-muted'],
-    ember: c.primary,
+    raised: c.raised,
+    inset: c.inset,
+    line: c.line,
+    fg: c.fg,
+    fg2: c.fg2,
+    fg3: c.fg3,
+    ember: c.accent,
+    emberInk: c['on-accent'],
+    volt: c.paid,
+    voltInk: c['on-paid'],
     up: c.up,
     down: c.down,
-    fail: c.error,
-    state: stateLayer(c['on-surface'], name === 'dark' ? 0.08 : 0.06),
-    glowEmber: elevation.stops[`${name}-ember`],
-    glowVolt: elevation.stops[`${name}-volt`],
-    glowOpacity: name === 'dark' ? 1 : elevation.lightOpacity,
-    grainOpacity: elevation.grain[name],
-    cardShadow: name === 'dark' ? 'none' : elevation.lightCardShadow,
+    fail: c.fail,
+    test: c.test,
+    testInk: c['test-ink'],
+    state: stateLayer(c.fg, name === 'dark' ? 0.08 : 0.06),
+    glowEmber: NO_GLOW,
+    glowVolt: NO_GLOW,
+    glowOpacity: 0,
+    grainOpacity: 0,
+    cardShadow: elevation[`card-shadow-${name}`],
   }
 }
 
 const themes = { dark: theme('dark'), light: theme('light') }
-const fixed = {
-  emberInk: spec.colors['on-primary'],
-  volt: spec.colors.settled,
-  voltInk: spec.colors['on-settled'],
-  qr: spec.colors['qr-background'],
-}
+const fixed = { qr: spec.colors.qr }
 
 function typeRole(t) {
   const size = px(t.fontSize)
@@ -175,13 +154,13 @@ const bezier = ease.match(/cubic-bezier\(([^)]+)\)/)[1].split(',').map(Number)
 const camel = (s) => s.replace(/-([a-z0-9])/g, (_, ch) => ch.toUpperCase())
 const camelKeys = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [camel(k), v]))
 
-const emberTs = `// Generated from context/design/DESIGN.md by packages/tokens/scripts/build.mjs. Do not edit.
+const emberTs = `// Generated from context/design/kanjo/DESIGN.md by packages/tokens/scripts/build.mjs. Do not edit.
 
 export const themes = ${JSON.stringify(themes, null, 2)} as const
 
 export const fixed = ${JSON.stringify(fixed, null, 2)} as const
 
-export const glow = ${JSON.stringify({ shapePhone: elevation.shapePhone, shapeDesk: elevation.shapeDesk }, null, 2)} as const
+export const glow = ${JSON.stringify({ shapePhone: 'closest-side', shapeDesk: 'closest-side' }, null, 2)} as const
 
 export const type = ${JSON.stringify(camelKeys(type), null, 2)} as const
 
@@ -196,7 +175,7 @@ export const motion = ${JSON.stringify(camelKeys(motion), null, 2)} as const
 /** The house curve, cubic-bezier(${bezier.join(', ')}), for Reanimated's Easing.bezier. */
 export const easeBezier = ${JSON.stringify(bezier)} as const
 
-export const fonts = { sans: 'Geist', mono: 'JetBrains Mono' } as const
+export const fonts = { sans: 'Google Sans Flex', mono: 'JetBrains Mono' } as const
 
 export type ThemeName = keyof typeof themes
 export type Theme = (typeof themes)[ThemeName]
@@ -250,6 +229,11 @@ const webVars = (t) => `  --bg: ${t.surface};
   --text-2: ${t.fg2};
   --text-3: ${t.fg3};
   --ember: ${t.ember};
+  --ember-ink: ${t.emberInk};
+  --volt: ${t.volt};
+  --volt-ink: ${t.voltInk};
+  --test: ${t.test};
+  --test-ink: ${t.testInk};
   --up: ${t.up};
   --down: ${t.down};
   --fail: ${t.fail};
@@ -270,8 +254,8 @@ const radiusVars = Object.entries(radii).map(([k, v]) => `  --radius-${k}: ${v}p
 const webCss = `/* Generated from context/design/DESIGN.md by packages/tokens/scripts/build.mjs. Do not edit.
    Variable names match the board (preview/app/public/css/ember.css), so its component CSS ports as written. */
 
-${face('Geist', 'geist-latin.woff2', '100 900', latin)}
-${face('Geist', 'geist-latin-ext.woff2', '100 900', latinExt)}
+${face(SANS, 'google-sans-flex-latin.woff2', '1 1000', latin)}
+${face(SANS, 'google-sans-flex-latin-ext.woff2', '1 1000', latinExt)}
 ${face('JetBrains Mono', 'jetbrains-mono-latin.woff2', '100 800', latin)}
 ${face('JetBrains Mono', 'jetbrains-mono-latin-ext.woff2', '100 800', latinExt)}
 
@@ -283,12 +267,9 @@ ${face('JetBrains Mono', 'jetbrains-mono-latin-ext.woff2', '100 800', latinExt)}
   --radius-row: ${radii.md}px;
   --radius-handoff: ${radii['md-plus']}px;
   --radius-qr: ${radii['sm-plus']}px;
-  --ember-ink: ${fixed.emberInk};
-  --volt: ${fixed.volt};
-  --volt-ink: ${fixed.voltInk};
   --qr-bg: ${fixed.qr};
-  --glow-shape: ${elevation.shapePhone};
-  --glow-shape-desk: ${elevation.shapeDesk};
+  --glow-shape: closest-side;
+  --glow-shape-desk: closest-side;
   --top-h: 0px;
   --bottom-h: 0px;
 }
@@ -318,10 +299,12 @@ ${webVars(themes.light)}
   --color-ember-ink: var(--ember-ink);
   --color-volt: var(--volt);
   --color-volt-ink: var(--volt-ink);
+  --color-test: var(--test);
+  --color-test-ink: var(--test-ink);
   --color-up: var(--up);
   --color-down: var(--down);
   --color-fail: var(--fail);
-  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "${SANS}", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --breakpoint-*: initial;
   --breakpoint-tablet: 810px;
@@ -336,7 +319,8 @@ ${radiusVars}
 const nativeVars = (t, indent) =>
   [
     ['surface', t.surface], ['raised', t.raised], ['inset', t.inset], ['line', t.line],
-    ['fg', t.fg], ['fg-2', t.fg2], ['fg-3', t.fg3], ['ember', t.ember],
+    ['fg', t.fg], ['fg-2', t.fg2], ['fg-3', t.fg3], ['ember', t.ember], ['ember-ink', t.emberInk],
+    ['volt', t.volt], ['volt-ink', t.voltInk], ['test', t.test], ['test-ink', t.testInk],
     ['up', t.up], ['down', t.down], ['fail', t.fail], ['state', t.state],
   ].map(([k, v]) => `${indent}--color-${k}: ${v};`).join('\n')
 
@@ -346,11 +330,8 @@ const nativeCss = `/* Generated from context/design/DESIGN.md by packages/tokens
 @theme {
   --color-*: initial;
   --color-transparent: transparent;
-  --color-ember-ink: ${fixed.emberInk};
-  --color-volt: ${fixed.volt};
-  --color-volt-ink: ${fixed.voltInk};
   --color-qr: ${fixed.qr};
-  --font-sans: 'Geist';
+  --font-sans: 'GoogleSansFlex-Regular';
   --font-mono: 'JetBrains Mono';
 ${radiusVars}
 }
@@ -406,7 +387,7 @@ for (const [file, source] of binaries) {
 
 if (check) {
   if (drift.length) {
-    console.error(`Token files differ from DESIGN.md; run npm run tokens -w @kanjo/tokens:\n  ${drift.join('\n  ')}`)
+    console.error(`Token files differ from context/design/kanjo/DESIGN.md; run npm run tokens -w @kanjo/tokens:\n  ${drift.join('\n  ')}`)
     process.exit(1)
   }
   console.log(`Tokens match ${relative(root, design ? designPath : snapshotPath)} (${outputs.length + binaries.length} files).`)
@@ -417,7 +398,7 @@ if (check) {
 // The expo-font plugin entry for app.json, printed so it can be checked against the app config.
 export const expoFontPlugin = {
   android: {
-    fonts: ['Geist', 'JetBrains Mono'].map((family) => ({
+    fonts: [SANS, 'JetBrains Mono'].map((family) => ({
       fontFamily: family,
       fontDefinitions: NATIVE_FONTS.filter((f) => f.family === family).map((f) => ({
         path: `./${relative(join(root, 'apps/mobile'), join(root, f.to))}`,

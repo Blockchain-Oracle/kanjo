@@ -16,7 +16,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font:
-    400 16px/1.5 'Geist',
+    400 16px/1.5 'Google Sans Flex',
     ui-sans-serif,
     system-ui,
     sans-serif;
@@ -246,7 +246,7 @@ p {
   font-variant-numeric: tabular-nums;
 }
 
-/* The amount: Geist 300 at display size, decimals at half size and dimmer. --fit shrinks long amounts. */
+/* The amount: Google Sans Flex 500 at display size, decimals at half size and dimmer. --fit shrinks long amounts. */
 .amount {
   display: flex;
   align-items: baseline;

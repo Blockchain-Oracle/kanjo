@@ -1,148 +1,172 @@
 {
   "spec": {
     "version": "alpha",
-    "name": "Ember",
-    "description": "Long Tail's payment look. Black, one hot colour, big quiet numbers; the glow turns volt only when Solana confirms the payment.",
+    "name": "Kanjo (v3)",
+    "description": "A calm black-and-white Solana wallet for payments and investing. Your money first, pay with any token you hold, both sides keep a copy; green only means paid.",
     "colors": {
-      "primary": "#FF6A12",
-      "on-primary": "#160700",
-      "settled": "#DAFC32",
-      "on-settled": "#0E1400",
-      "qr-background": "#FFFFFF",
-      "dark": {
-        "surface": "#050505",
-        "surface-raised": "#111111",
-        "surface-inset": "#1A1A1A",
-        "outline": "rgba(255, 255, 255, 0.08)",
-        "on-surface": "#F5F3EC",
-        "on-surface-variant": "rgba(245, 243, 236, 0.62)",
-        "on-surface-muted": "rgba(245, 243, 236, 0.48)",
-        "primary": "#FF6A12",
-        "up": "#3DDC84",
-        "down": "#FF5A4E",
-        "error": "#FF5A4E"
-      },
+      "qr": "#FFFFFF",
       "light": {
-        "surface": "#FAFAF7",
-        "surface-raised": "#FFFFFF",
-        "surface-inset": "#F2F1EC",
-        "outline": "rgba(10, 10, 10, 0.08)",
-        "on-surface": "#0B0B0B",
-        "on-surface-variant": "rgba(11, 11, 11, 0.68)",
-        "on-surface-muted": "rgba(11, 11, 11, 0.57)",
-        "primary": "#F45500",
-        "up": "#0E7F3F",
-        "down": "#D92D20",
-        "error": "#D92D20"
+        "surface": "#FFFFFF",
+        "raised": "#FFFFFF",
+        "inset": "#F5F4F0",
+        "line": "#E6E5DF",
+        "fg": "#131311",
+        "fg2": "#55534A",
+        "fg3": "#686761",
+        "accent": "#131311",
+        "on-accent": "#FFFFFF",
+        "paid": "#E5F4E9",
+        "on-paid": "#116843",
+        "up": "#116843",
+        "down": "#B42318",
+        "fail": "#B42318",
+        "test": "#F4EBD8",
+        "test-ink": "#7A4A08"
+      },
+      "dark": {
+        "surface": "#111110",
+        "raised": "#1A1917",
+        "inset": "#24231F",
+        "line": "#2B2A26",
+        "fg": "#F4F2EC",
+        "fg2": "#C9C6BD",
+        "fg3": "#A3A097",
+        "accent": "#F4F2EC",
+        "on-accent": "#131311",
+        "paid": "#10261B",
+        "on-paid": "#7FCCA2",
+        "up": "#7FCCA2",
+        "down": "#F59585",
+        "fail": "#F59585",
+        "test": "#2B2416",
+        "test-ink": "#E9C98F"
       }
     },
+    "elevation": {
+      "card-shadow-light": "0 1px 3px rgba(23, 22, 14, 0.04), 0 30px 60px -24px rgba(24, 21, 9, 0.19)",
+      "card-shadow-dark": "none"
+    },
     "typography": {
+      "display": {
+        "fontFamily": "Google Sans Flex",
+        "fontSize": "68px",
+        "fontWeight": 500,
+        "lineHeight": 1.02,
+        "letterSpacing": "-0.03em"
+      },
+      "section": {
+        "fontFamily": "Google Sans Flex",
+        "fontSize": "44px",
+        "fontWeight": 400,
+        "lineHeight": 1.06,
+        "letterSpacing": "-0.025em"
+      },
       "amount-display": {
-        "fontFamily": "Geist",
-        "fontSize": "176px",
-        "fontWeight": 300,
-        "lineHeight": 0.92,
-        "letterSpacing": "-0.05em",
+        "fontFamily": "Google Sans Flex",
+        "fontSize": "72px",
+        "fontWeight": 500,
+        "lineHeight": 1,
+        "letterSpacing": "-0.035em",
         "fontFeature": "\"tnum\" 1"
       },
       "amount-display-sm": {
-        "fontFamily": "Geist",
-        "fontSize": "84px",
-        "fontWeight": 300,
-        "lineHeight": 0.92,
-        "letterSpacing": "-0.05em",
+        "fontFamily": "Google Sans Flex",
+        "fontSize": "56px",
+        "fontWeight": 500,
+        "lineHeight": 1,
+        "letterSpacing": "-0.03em",
+        "fontFeature": "\"tnum\" 1"
+      },
+      "amount-compact": {
+        "fontFamily": "Google Sans Flex",
+        "fontSize": "40px",
+        "fontWeight": 500,
+        "lineHeight": 1.05,
+        "letterSpacing": "-0.03em",
+        "fontFeature": "\"tnum\" 1"
+      },
+      "amount-compact-lg": {
+        "fontFamily": "Google Sans Flex",
+        "fontSize": "64px",
+        "fontWeight": 500,
+        "lineHeight": 1,
+        "letterSpacing": "-0.035em",
+        "fontFeature": "\"tnum\" 1"
+      },
+      "amount-entry-short": {
+        "fontFamily": "Google Sans Flex",
+        "fontSize": "48px",
+        "fontWeight": 500,
+        "lineHeight": 1,
+        "letterSpacing": "-0.03em",
+        "fontFeature": "\"tnum\" 1"
+      },
+      "quote-value": {
+        "fontFamily": "Google Sans Flex",
+        "fontSize": "28px",
+        "fontWeight": 500,
+        "lineHeight": "32px",
+        "letterSpacing": "-0.025em",
         "fontFeature": "\"tnum\" 1"
       },
       "headline-lg": {
-        "fontFamily": "Geist",
-        "fontSize": "34px",
+        "fontFamily": "Google Sans Flex",
+        "fontSize": "32px",
         "fontWeight": 500,
-        "lineHeight": "40px",
-        "letterSpacing": "-0.02em"
+        "lineHeight": "38px",
+        "letterSpacing": "-0.025em"
       },
       "headline-md": {
-        "fontFamily": "Geist",
+        "fontFamily": "Google Sans Flex",
         "fontSize": "26px",
         "fontWeight": 500,
         "lineHeight": "32px",
         "letterSpacing": "-0.02em"
       },
       "headline-sm": {
-        "fontFamily": "Geist",
+        "fontFamily": "Google Sans Flex",
         "fontSize": "22px",
         "fontWeight": 500,
         "lineHeight": "28px",
-        "letterSpacing": "-0.02em"
+        "letterSpacing": "-0.015em"
       },
       "title-inline": {
-        "fontFamily": "Geist",
+        "fontFamily": "Google Sans Flex",
         "fontSize": "17px",
         "fontWeight": 500,
         "lineHeight": "22px",
         "letterSpacing": "-0.01em"
       },
-      "amount-compact": {
-        "fontFamily": "Geist",
-        "fontSize": "56px",
-        "fontWeight": 300,
-        "lineHeight": 0.92,
-        "letterSpacing": "-0.05em",
-        "fontFeature": "\"tnum\" 1"
-      },
-      "amount-compact-lg": {
-        "fontFamily": "Geist",
-        "fontSize": "96px",
-        "fontWeight": 300,
-        "lineHeight": 0.92,
-        "letterSpacing": "-0.05em",
-        "fontFeature": "\"tnum\" 1"
-      },
-      "amount-entry-short": {
-        "fontFamily": "Geist",
-        "fontSize": "60px",
-        "fontWeight": 300,
-        "lineHeight": 0.92,
-        "letterSpacing": "-0.05em",
-        "fontFeature": "\"tnum\" 1"
-      },
-      "quote-value": {
-        "fontFamily": "Geist",
-        "fontSize": "30px",
-        "fontWeight": 400,
-        "lineHeight": "34px",
-        "letterSpacing": "-0.03em",
-        "fontFeature": "\"tnum\" 1"
-      },
       "body-md": {
-        "fontFamily": "Geist",
+        "fontFamily": "Google Sans Flex",
         "fontSize": "16px",
         "fontWeight": 400,
         "lineHeight": "24px"
       },
       "body-sm": {
-        "fontFamily": "Geist",
+        "fontFamily": "Google Sans Flex",
         "fontSize": "15px",
         "fontWeight": 400,
         "lineHeight": "22px"
       },
       "row-title": {
-        "fontFamily": "Geist",
+        "fontFamily": "Google Sans Flex",
         "fontSize": "15px",
         "fontWeight": 500,
         "lineHeight": "20px"
       },
       "row-sub": {
-        "fontFamily": "Geist",
+        "fontFamily": "Google Sans Flex",
         "fontSize": "13px",
         "fontWeight": 400,
         "lineHeight": "18px"
       },
       "label-sm": {
-        "fontFamily": "JetBrains Mono",
-        "fontSize": "11px",
-        "fontWeight": 400,
-        "lineHeight": "14px",
-        "letterSpacing": "0.12em"
+        "fontFamily": "Google Sans Flex",
+        "fontSize": "13px",
+        "fontWeight": 500,
+        "lineHeight": "18px",
+        "letterSpacing": "0em"
       },
       "mono-md": {
         "fontFamily": "JetBrains Mono",
@@ -157,48 +181,48 @@
         "lineHeight": "16px"
       },
       "button": {
-        "fontFamily": "Geist",
+        "fontFamily": "Google Sans Flex",
         "fontSize": "16px",
         "fontWeight": 500,
         "lineHeight": "24px",
-        "letterSpacing": "-0.01em"
+        "letterSpacing": "-0.005em"
       },
       "credit": {
-        "fontFamily": "Geist",
+        "fontFamily": "Google Sans Flex",
         "fontSize": "12px",
         "fontWeight": 400,
         "lineHeight": "16px"
       },
       "value-sm": {
-        "fontFamily": "Geist",
+        "fontFamily": "Google Sans Flex",
         "fontSize": "14px",
         "fontWeight": 400,
         "lineHeight": "20px"
       },
       "chip-label": {
-        "fontFamily": "Geist",
+        "fontFamily": "Google Sans Flex",
         "fontSize": "14px",
         "fontWeight": 500
       },
       "initials": {
-        "fontFamily": "Geist",
+        "fontFamily": "Google Sans Flex",
         "fontSize": "14px",
         "fontWeight": 600,
-        "letterSpacing": "0.02em"
+        "letterSpacing": "0.01em"
       },
       "fx-value": {
-        "fontFamily": "Geist",
+        "fontFamily": "Google Sans Flex",
         "fontSize": "18px",
-        "fontWeight": 400,
+        "fontWeight": 500,
         "letterSpacing": "-0.01em"
       }
     },
     "rounded": {
-      "xs": "2px",
-      "sm": "6px",
-      "sm-plus": "10px",
-      "md": "18px",
-      "md-plus": "22px",
+      "xs": "4px",
+      "sm": "10px",
+      "sm-plus": "12px",
+      "md": "16px",
+      "md-plus": "20px",
       "lg": "28px",
       "full": "999px"
     },
@@ -233,7 +257,7 @@
         "timingFunction": "cubic-bezier(0.22, 1, 0.36, 1)"
       },
       "surface-enter-follow": {
-        "duration": "800ms",
+        "duration": "1000ms",
         "delay": "100ms",
         "timingFunction": "cubic-bezier(0.22, 1, 0.36, 1)"
       },
@@ -243,9 +267,9 @@
         "timingFunction": "cubic-bezier(0.22, 1, 0.36, 1)"
       },
       "digit-roll": {
-        "duration": "350ms",
+        "duration": "550ms",
         "delay": "0ms",
-        "timingFunction": "cubic-bezier(0.22, 1, 0.36, 1)"
+        "timingFunction": "cubic-bezier(0.23, 1, 0.32, 1)"
       },
       "checking-breathe": {
         "duration": "2400ms",
@@ -279,101 +303,53 @@
       }
     },
     "components": {
-      "button-primary": {
-        "backgroundColor": "{colors.primary}",
-        "textColor": "{colors.on-primary}",
+      "button": {
+        "backgroundColor": "{colors.light.accent}",
+        "textColor": "{colors.light.on-accent}",
         "typography": "{typography.button}",
         "rounded": "{rounded.full}",
-        "height": "56px",
-        "padding": "24px"
+        "height": "52px",
+        "padding": "22px"
       },
-      "button-secondary": {
-        "backgroundColor": "transparent",
-        "textColor": "{colors.dark.on-surface}",
+      "button-quiet": {
+        "backgroundColor": "{colors.light.inset}",
+        "textColor": "{colors.light.fg}",
         "typography": "{typography.button}",
         "rounded": "{rounded.full}",
-        "height": "56px"
-      },
-      "button-primary-disabled": {
-        "backgroundColor": "{colors.dark.surface-inset}",
-        "textColor": "{colors.dark.on-surface-muted}",
-        "rounded": "{rounded.full}",
-        "height": "56px"
+        "height": "52px",
+        "padding": "22px"
       },
       "card": {
-        "backgroundColor": "{colors.dark.surface-raised}",
+        "backgroundColor": "{colors.light.raised}",
+        "textColor": "{colors.light.fg}",
         "rounded": "{rounded.lg}",
-        "padding": "10px"
+        "padding": "24px"
       },
-      "holding-row": {
-        "backgroundColor": "transparent",
-        "typography": "{typography.row-title}",
+      "tile": {
+        "backgroundColor": "{colors.light.inset}",
+        "textColor": "{colors.light.fg}",
         "rounded": "{rounded.md}",
-        "padding": "12px"
-      },
-      "holding-row-selected": {
-        "backgroundColor": "{colors.dark.surface-inset}",
-        "rounded": "{rounded.md}"
+        "padding": "16px"
       },
       "chip": {
-        "backgroundColor": "{colors.dark.surface-inset}",
-        "textColor": "{colors.dark.on-surface-variant}",
-        "typography": "{typography.mono-sm}",
-        "rounded": "{rounded.full}"
-      },
-      "currency-select": {
-        "backgroundColor": "{colors.dark.surface-raised}",
-        "typography": "{typography.chip-label}",
-        "rounded": "{rounded.full}"
-      },
-      "token-pill": {
-        "backgroundColor": "{colors.dark.surface-raised}",
-        "typography": "{typography.chip-label}",
-        "rounded": "{rounded.full}"
-      },
-      "avatar": {
-        "backgroundColor": "{colors.primary}",
-        "textColor": "{colors.on-primary}",
-        "typography": "{typography.initials}",
+        "backgroundColor": "{colors.light.inset}",
+        "textColor": "{colors.light.fg}",
+        "typography": "{typography.label-sm}",
         "rounded": "{rounded.full}",
-        "size": "44px"
+        "height": "36px"
       },
-      "avatar-paid": {
-        "backgroundColor": "{colors.settled}",
-        "textColor": "{colors.on-settled}",
-        "typography": "{typography.initials}",
-        "rounded": "{rounded.full}",
-        "size": "44px"
-      },
-      "handoff": {
-        "rounded": "{rounded.md-plus}",
-        "padding": "14px"
-      },
-      "chip-settled": {
-        "backgroundColor": "{colors.settled}",
-        "textColor": "{colors.on-settled}",
+      "paid": {
+        "backgroundColor": "{colors.light.paid}",
+        "textColor": "{colors.light.on-paid}",
+        "typography": "{typography.label-sm}",
         "rounded": "{rounded.full}"
       },
-      "label": {
-        "textColor": "{colors.dark.on-surface-muted}",
-        "typography": "{typography.label-sm}"
+      "test-money": {
+        "backgroundColor": "{colors.light.test}",
+        "textColor": "{colors.light.test-ink}",
+        "typography": "{typography.label-sm}",
+        "rounded": "{rounded.full}"
       }
     }
-  },
-  "elevation": {
-    "stops": {
-      "dark-ember": "#FF6A12 0%, #F2470C 18%, #C4240B 36%, #6E1007 55%, rgba(30, 4, 2, .6) 70%, transparent 82%",
-      "dark-volt": "#DAFC32 0%, #B5E21C 18%, #7FA80E 36%, #3C5206 55%, rgba(20, 26, 2, .6) 70%, transparent 82%",
-      "light-ember": "#FF6A12 0%, #FF8A3D 22%, rgba(255, 150, 80, .45) 44%, rgba(255, 190, 140, .16) 64%, transparent 80%",
-      "light-volt": "#DAFC32 0%, #E2FD5C 22%, rgba(226, 253, 92, .5) 44%, rgba(236, 253, 150, .18) 64%, transparent 80%"
-    },
-    "shapePhone": "125% 58% at 96% -6%",
-    "shapeDesk": "82% 100% at -8% 112%",
-    "lightOpacity": 0.6,
-    "grain": {
-      "dark": 0.07,
-      "light": 0.035
-    },
-    "lightCardShadow": "0 1px 2px rgba(0,0,0,.06), 0 2px 4px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.06)"
   }
 }

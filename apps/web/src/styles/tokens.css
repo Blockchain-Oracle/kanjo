@@ -1,8 +1,8 @@
 /* Generated from context/design/DESIGN.md by packages/tokens/scripts/build.mjs. Do not edit.
    Variable names match the board (preview/app/public/css/ember.css), so its component CSS ports as written. */
 
-@font-face { font-family: "Geist"; src: url("/fonts/geist-latin.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: "Geist"; src: url("/fonts/geist-latin-ext.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Google Sans Flex"; src: url("/fonts/google-sans-flex-latin.woff2") format("woff2"); font-weight: 1 1000; font-style: normal; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Google Sans Flex"; src: url("/fonts/google-sans-flex-latin-ext.woff2") format("woff2"); font-weight: 1 1000; font-style: normal; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2"); font-weight: 100 800; font-style: normal; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono-latin-ext.woff2") format("woff2"); font-weight: 100 800; font-style: normal; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
@@ -11,59 +11,66 @@
   --rise: 8px;
   --gutter: 20px;
   --radius-card: 28px;
-  --radius-row: 18px;
-  --radius-handoff: 22px;
-  --radius-qr: 10px;
-  --ember-ink: #160700;
-  --volt: #DAFC32;
-  --volt-ink: #0E1400;
+  --radius-row: 16px;
+  --radius-handoff: 20px;
+  --radius-qr: 12px;
   --qr-bg: #FFFFFF;
-  --glow-shape: 125% 58% at 96% -6%;
-  --glow-shape-desk: 82% 100% at -8% 112%;
+  --glow-shape: closest-side;
+  --glow-shape-desk: closest-side;
   --top-h: 0px;
   --bottom-h: 0px;
 }
 
 :root, [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #050505;
-  --raised: #111111;
-  --inset: #1A1A1A;
-  --line: rgba(255, 255, 255, 0.08);
-  --text: #F5F3EC;
-  --text-2: rgba(245, 243, 236, 0.62);
-  --text-3: rgba(245, 243, 236, 0.48);
-  --ember: #FF6A12;
-  --up: #3DDC84;
-  --down: #FF5A4E;
-  --fail: #FF5A4E;
-  --state-layer: rgba(245, 243, 236, 0.08);
+  --bg: #111110;
+  --raised: #1A1917;
+  --inset: #24231F;
+  --line: #2B2A26;
+  --text: #F4F2EC;
+  --text-2: #C9C6BD;
+  --text-3: #A3A097;
+  --ember: #F4F2EC;
+  --ember-ink: #131311;
+  --volt: #10261B;
+  --volt-ink: #7FCCA2;
+  --test: #2B2416;
+  --test-ink: #E9C98F;
+  --up: #7FCCA2;
+  --down: #F59585;
+  --fail: #F59585;
+  --state-layer: rgba(244, 242, 236, 0.08);
   --card-shadow: none;
-  --glow-ember: #FF6A12 0%, #F2470C 18%, #C4240B 36%, #6E1007 55%, rgba(30, 4, 2, .6) 70%, transparent 82%;
-  --glow-volt: #DAFC32 0%, #B5E21C 18%, #7FA80E 36%, #3C5206 55%, rgba(20, 26, 2, .6) 70%, transparent 82%;
-  --glow-opacity: 1;
-  --grain-opacity: 0.07;
+  --glow-ember: transparent 0%, transparent 100%;
+  --glow-volt: transparent 0%, transparent 100%;
+  --glow-opacity: 0;
+  --grain-opacity: 0;
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #FAFAF7;
+  --bg: #FFFFFF;
   --raised: #FFFFFF;
-  --inset: #F2F1EC;
-  --line: rgba(10, 10, 10, 0.08);
-  --text: #0B0B0B;
-  --text-2: rgba(11, 11, 11, 0.68);
-  --text-3: rgba(11, 11, 11, 0.57);
-  --ember: #F45500;
-  --up: #0E7F3F;
-  --down: #D92D20;
-  --fail: #D92D20;
-  --state-layer: rgba(11, 11, 11, 0.06);
-  --card-shadow: 0 1px 2px rgba(0,0,0,.06), 0 2px 4px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.06);
-  --glow-ember: #FF6A12 0%, #FF8A3D 22%, rgba(255, 150, 80, .45) 44%, rgba(255, 190, 140, .16) 64%, transparent 80%;
-  --glow-volt: #DAFC32 0%, #E2FD5C 22%, rgba(226, 253, 92, .5) 44%, rgba(236, 253, 150, .18) 64%, transparent 80%;
-  --glow-opacity: 0.6;
-  --grain-opacity: 0.035;
+  --inset: #F5F4F0;
+  --line: #E6E5DF;
+  --text: #131311;
+  --text-2: #55534A;
+  --text-3: #686761;
+  --ember: #131311;
+  --ember-ink: #FFFFFF;
+  --volt: #E5F4E9;
+  --volt-ink: #116843;
+  --test: #F4EBD8;
+  --test-ink: #7A4A08;
+  --up: #116843;
+  --down: #B42318;
+  --fail: #B42318;
+  --state-layer: rgba(19, 19, 17, 0.06);
+  --card-shadow: 0 1px 3px rgba(23, 22, 14, 0.04), 0 30px 60px -24px rgba(24, 21, 9, 0.19);
+  --glow-ember: transparent 0%, transparent 100%;
+  --glow-volt: transparent 0%, transparent 100%;
+  --glow-opacity: 0;
+  --grain-opacity: 0;
 }
 
 @theme inline {
@@ -81,20 +88,22 @@
   --color-ember-ink: var(--ember-ink);
   --color-volt: var(--volt);
   --color-volt-ink: var(--volt-ink);
+  --color-test: var(--test);
+  --color-test-ink: var(--test-ink);
   --color-up: var(--up);
   --color-down: var(--down);
   --color-fail: var(--fail);
-  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Google Sans Flex", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --breakpoint-*: initial;
   --breakpoint-tablet: 810px;
   --breakpoint-desk: 1200px;
   --ease-ember: var(--ease);
-  --radius-xs: 2px;
-  --radius-sm: 6px;
-  --radius-sm-plus: 10px;
-  --radius-md: 18px;
-  --radius-md-plus: 22px;
+  --radius-xs: 4px;
+  --radius-sm: 10px;
+  --radius-sm-plus: 12px;
+  --radius-md: 16px;
+  --radius-md-plus: 20px;
   --radius-lg: 28px;
   --radius-full: 999px;
 }

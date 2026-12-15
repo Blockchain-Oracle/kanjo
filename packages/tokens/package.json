@@ -14,9 +14,9 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@expo-google-fonts/geist": "0.4.2",
+    "@expo-google-fonts/google-sans-flex": "0.4.8",
     "@expo-google-fonts/jetbrains-mono": "0.4.1",
-    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/google-sans-flex": "5.3.2",
     "@fontsource-variable/jetbrains-mono": "5.3.1",
     "@phosphor-icons/core": "2.1.1",
     "typescript": "6.0.3",

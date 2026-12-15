@@ -6,7 +6,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import { prefs, setPrefs } from '@/lib/prefs'
-import { CometMark } from '@/ui/marks'
+import { KanjoMark } from '@/ui/marks'
 import { Label, Option } from '@/ui/parts'
 import { Screen } from '@/ui/screen'
 
@@ -27,7 +27,7 @@ function Welcome() {
       <div className="welcome">
         <div className="welcome-top">
           <span className="welcome-mark">
-            <CometMark />
+            <KanjoMark />
           </span>
           <span className="row-title">Kanjo</span>
         </div>

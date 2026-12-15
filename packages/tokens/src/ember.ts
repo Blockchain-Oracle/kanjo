@@ -1,84 +1,143 @@
-// Generated from context/design/DESIGN.md by packages/tokens/scripts/build.mjs. Do not edit.
+// Generated from context/design/kanjo/DESIGN.md by packages/tokens/scripts/build.mjs. Do not edit.
 
 export const themes = {
   "dark": {
-    "surface": "#050505",
-    "raised": "#111111",
-    "inset": "#1A1A1A",
-    "line": "rgba(255, 255, 255, 0.08)",
-    "fg": "#F5F3EC",
-    "fg2": "rgba(245, 243, 236, 0.62)",
-    "fg3": "rgba(245, 243, 236, 0.48)",
-    "ember": "#FF6A12",
-    "up": "#3DDC84",
-    "down": "#FF5A4E",
-    "fail": "#FF5A4E",
-    "state": "rgba(245, 243, 236, 0.08)",
-    "glowEmber": "#FF6A12 0%, #F2470C 18%, #C4240B 36%, #6E1007 55%, rgba(30, 4, 2, .6) 70%, transparent 82%",
-    "glowVolt": "#DAFC32 0%, #B5E21C 18%, #7FA80E 36%, #3C5206 55%, rgba(20, 26, 2, .6) 70%, transparent 82%",
-    "glowOpacity": 1,
-    "grainOpacity": 0.07,
+    "surface": "#111110",
+    "raised": "#1A1917",
+    "inset": "#24231F",
+    "line": "#2B2A26",
+    "fg": "#F4F2EC",
+    "fg2": "#C9C6BD",
+    "fg3": "#A3A097",
+    "ember": "#F4F2EC",
+    "emberInk": "#131311",
+    "volt": "#10261B",
+    "voltInk": "#7FCCA2",
+    "up": "#7FCCA2",
+    "down": "#F59585",
+    "fail": "#F59585",
+    "test": "#2B2416",
+    "testInk": "#E9C98F",
+    "state": "rgba(244, 242, 236, 0.08)",
+    "glowEmber": "transparent 0%, transparent 100%",
+    "glowVolt": "transparent 0%, transparent 100%",
+    "glowOpacity": 0,
+    "grainOpacity": 0,
     "cardShadow": "none"
   },
   "light": {
-    "surface": "#FAFAF7",
+    "surface": "#FFFFFF",
     "raised": "#FFFFFF",
-    "inset": "#F2F1EC",
-    "line": "rgba(10, 10, 10, 0.08)",
-    "fg": "#0B0B0B",
-    "fg2": "rgba(11, 11, 11, 0.68)",
-    "fg3": "rgba(11, 11, 11, 0.57)",
-    "ember": "#F45500",
-    "up": "#0E7F3F",
-    "down": "#D92D20",
-    "fail": "#D92D20",
-    "state": "rgba(11, 11, 11, 0.06)",
-    "glowEmber": "#FF6A12 0%, #FF8A3D 22%, rgba(255, 150, 80, .45) 44%, rgba(255, 190, 140, .16) 64%, transparent 80%",
-    "glowVolt": "#DAFC32 0%, #E2FD5C 22%, rgba(226, 253, 92, .5) 44%, rgba(236, 253, 150, .18) 64%, transparent 80%",
-    "glowOpacity": 0.6,
-    "grainOpacity": 0.035,
-    "cardShadow": "0 1px 2px rgba(0,0,0,.06), 0 2px 4px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.06)"
+    "inset": "#F5F4F0",
+    "line": "#E6E5DF",
+    "fg": "#131311",
+    "fg2": "#55534A",
+    "fg3": "#686761",
+    "ember": "#131311",
+    "emberInk": "#FFFFFF",
+    "volt": "#E5F4E9",
+    "voltInk": "#116843",
+    "up": "#116843",
+    "down": "#B42318",
+    "fail": "#B42318",
+    "test": "#F4EBD8",
+    "testInk": "#7A4A08",
+    "state": "rgba(19, 19, 17, 0.06)",
+    "glowEmber": "transparent 0%, transparent 100%",
+    "glowVolt": "transparent 0%, transparent 100%",
+    "glowOpacity": 0,
+    "grainOpacity": 0,
+    "cardShadow": "0 1px 3px rgba(23, 22, 14, 0.04), 0 30px 60px -24px rgba(24, 21, 9, 0.19)"
   }
 } as const
 
 export const fixed = {
-  "emberInk": "#160700",
-  "volt": "#DAFC32",
-  "voltInk": "#0E1400",
   "qr": "#FFFFFF"
 } as const
 
 export const glow = {
-  "shapePhone": "125% 58% at 96% -6%",
-  "shapeDesk": "82% 100% at -8% 112%"
+  "shapePhone": "closest-side",
+  "shapeDesk": "closest-side"
 } as const
 
 export const type = {
+  "display": {
+    "family": "sans",
+    "size": 68,
+    "weight": 500,
+    "lineHeight": 69.36,
+    "letterSpacing": -2.04,
+    "letterSpacingEm": -0.03
+  },
+  "section": {
+    "family": "sans",
+    "size": 44,
+    "weight": 400,
+    "lineHeight": 46.64,
+    "letterSpacing": -1.1,
+    "letterSpacingEm": -0.025
+  },
   "amountDisplay": {
     "family": "sans",
-    "size": 176,
-    "weight": 300,
-    "lineHeight": 161.92,
-    "letterSpacing": -8.8,
-    "letterSpacingEm": -0.05,
+    "size": 72,
+    "weight": 500,
+    "lineHeight": 72,
+    "letterSpacing": -2.52,
+    "letterSpacingEm": -0.035,
     "tabular": true
   },
   "amountDisplaySm": {
     "family": "sans",
-    "size": 84,
-    "weight": 300,
-    "lineHeight": 77.28,
-    "letterSpacing": -4.2,
-    "letterSpacingEm": -0.05,
+    "size": 56,
+    "weight": 500,
+    "lineHeight": 56,
+    "letterSpacing": -1.68,
+    "letterSpacingEm": -0.03,
+    "tabular": true
+  },
+  "amountCompact": {
+    "family": "sans",
+    "size": 40,
+    "weight": 500,
+    "lineHeight": 42,
+    "letterSpacing": -1.2,
+    "letterSpacingEm": -0.03,
+    "tabular": true
+  },
+  "amountCompactLg": {
+    "family": "sans",
+    "size": 64,
+    "weight": 500,
+    "lineHeight": 64,
+    "letterSpacing": -2.24,
+    "letterSpacingEm": -0.035,
+    "tabular": true
+  },
+  "amountEntryShort": {
+    "family": "sans",
+    "size": 48,
+    "weight": 500,
+    "lineHeight": 48,
+    "letterSpacing": -1.44,
+    "letterSpacingEm": -0.03,
+    "tabular": true
+  },
+  "quoteValue": {
+    "family": "sans",
+    "size": 28,
+    "weight": 500,
+    "lineHeight": 32,
+    "letterSpacing": -0.7,
+    "letterSpacingEm": -0.025,
     "tabular": true
   },
   "headlineLg": {
     "family": "sans",
-    "size": 34,
+    "size": 32,
     "weight": 500,
-    "lineHeight": 40,
-    "letterSpacing": -0.68,
-    "letterSpacingEm": -0.02
+    "lineHeight": 38,
+    "letterSpacing": -0.8,
+    "letterSpacingEm": -0.025
   },
   "headlineMd": {
     "family": "sans",
@@ -93,8 +152,8 @@ export const type = {
     "size": 22,
     "weight": 500,
     "lineHeight": 28,
-    "letterSpacing": -0.44,
-    "letterSpacingEm": -0.02
+    "letterSpacing": -0.33,
+    "letterSpacingEm": -0.015
   },
   "titleInline": {
     "family": "sans",
@@ -103,42 +162,6 @@ export const type = {
     "lineHeight": 22,
     "letterSpacing": -0.17,
     "letterSpacingEm": -0.01
-  },
-  "amountCompact": {
-    "family": "sans",
-    "size": 56,
-    "weight": 300,
-    "lineHeight": 51.52,
-    "letterSpacing": -2.8,
-    "letterSpacingEm": -0.05,
-    "tabular": true
-  },
-  "amountCompactLg": {
-    "family": "sans",
-    "size": 96,
-    "weight": 300,
-    "lineHeight": 88.32,
-    "letterSpacing": -4.8,
-    "letterSpacingEm": -0.05,
-    "tabular": true
-  },
-  "amountEntryShort": {
-    "family": "sans",
-    "size": 60,
-    "weight": 300,
-    "lineHeight": 55.2,
-    "letterSpacing": -3,
-    "letterSpacingEm": -0.05,
-    "tabular": true
-  },
-  "quoteValue": {
-    "family": "sans",
-    "size": 30,
-    "weight": 400,
-    "lineHeight": 34,
-    "letterSpacing": -0.9,
-    "letterSpacingEm": -0.03,
-    "tabular": true
   },
   "bodyMd": {
     "family": "sans",
@@ -165,12 +188,12 @@ export const type = {
     "lineHeight": 18
   },
   "labelSm": {
-    "family": "mono",
-    "size": 11,
-    "weight": 400,
-    "lineHeight": 14,
-    "letterSpacing": 1.32,
-    "letterSpacingEm": 0.12
+    "family": "sans",
+    "size": 13,
+    "weight": 500,
+    "lineHeight": 18,
+    "letterSpacing": 0,
+    "letterSpacingEm": 0
   },
   "monoMd": {
     "family": "mono",
@@ -189,8 +212,8 @@ export const type = {
     "size": 16,
     "weight": 500,
     "lineHeight": 24,
-    "letterSpacing": -0.16,
-    "letterSpacingEm": -0.01
+    "letterSpacing": -0.08,
+    "letterSpacingEm": -0.005
   },
   "credit": {
     "family": "sans",
@@ -213,24 +236,24 @@ export const type = {
     "family": "sans",
     "size": 14,
     "weight": 600,
-    "letterSpacing": 0.28,
-    "letterSpacingEm": 0.02
+    "letterSpacing": 0.14,
+    "letterSpacingEm": 0.01
   },
   "fxValue": {
     "family": "sans",
     "size": 18,
-    "weight": 400,
+    "weight": 500,
     "letterSpacing": -0.18,
     "letterSpacingEm": -0.01
   }
 } as const
 
 export const radii = {
-  "xs": 2,
-  "sm": 6,
-  "smPlus": 10,
-  "md": 18,
-  "mdPlus": 22,
+  "xs": 4,
+  "sm": 10,
+  "smPlus": 12,
+  "md": 16,
+  "mdPlus": 20,
   "lg": 28,
   "full": 999
 } as const
@@ -268,7 +291,7 @@ export const motion = {
     "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   "surfaceEnterFollow": {
-    "duration": 800,
+    "duration": 1000,
     "delay": 100,
     "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
@@ -278,9 +301,9 @@ export const motion = {
     "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   "digitRoll": {
-    "duration": 350,
+    "duration": 550,
     "delay": 0,
-    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
+    "easing": "cubic-bezier(0.23, 1, 0.32, 1)"
   },
   "checkingBreathe": {
     "duration": 2400,
@@ -317,7 +340,7 @@ export const motion = {
 /** The house curve, cubic-bezier(0.22, 1, 0.36, 1), for Reanimated's Easing.bezier. */
 export const easeBezier = [0.22,1,0.36,1] as const
 
-export const fonts = { sans: 'Geist', mono: 'JetBrains Mono' } as const
+export const fonts = { sans: 'Google Sans Flex', mono: 'JetBrains Mono' } as const
 
 export type ThemeName = keyof typeof themes
 export type Theme = (typeof themes)[ThemeName]

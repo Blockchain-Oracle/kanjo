@@ -4,17 +4,14 @@
 @theme {
   --color-*: initial;
   --color-transparent: transparent;
-  --color-ember-ink: #160700;
-  --color-volt: #DAFC32;
-  --color-volt-ink: #0E1400;
   --color-qr: #FFFFFF;
-  --font-sans: 'Geist';
+  --font-sans: 'GoogleSansFlex-Regular';
   --font-mono: 'JetBrains Mono';
-  --radius-xs: 2px;
-  --radius-sm: 6px;
-  --radius-sm-plus: 10px;
-  --radius-md: 18px;
-  --radius-md-plus: 22px;
+  --radius-xs: 4px;
+  --radius-sm: 10px;
+  --radius-sm-plus: 12px;
+  --radius-md: 16px;
+  --radius-md-plus: 20px;
   --radius-lg: 28px;
   --radius-full: 999px;
 }
@@ -22,32 +19,42 @@
 @layer theme {
   :root {
     @variant dark {
-      --color-surface: #050505;
-      --color-raised: #111111;
-      --color-inset: #1A1A1A;
-      --color-line: rgba(255, 255, 255, 0.08);
-      --color-fg: #F5F3EC;
-      --color-fg-2: rgba(245, 243, 236, 0.62);
-      --color-fg-3: rgba(245, 243, 236, 0.48);
-      --color-ember: #FF6A12;
-      --color-up: #3DDC84;
-      --color-down: #FF5A4E;
-      --color-fail: #FF5A4E;
-      --color-state: rgba(245, 243, 236, 0.08);
+      --color-surface: #111110;
+      --color-raised: #1A1917;
+      --color-inset: #24231F;
+      --color-line: #2B2A26;
+      --color-fg: #F4F2EC;
+      --color-fg-2: #C9C6BD;
+      --color-fg-3: #A3A097;
+      --color-ember: #F4F2EC;
+      --color-ember-ink: #131311;
+      --color-volt: #10261B;
+      --color-volt-ink: #7FCCA2;
+      --color-test: #2B2416;
+      --color-test-ink: #E9C98F;
+      --color-up: #7FCCA2;
+      --color-down: #F59585;
+      --color-fail: #F59585;
+      --color-state: rgba(244, 242, 236, 0.08);
     }
     @variant light {
-      --color-surface: #FAFAF7;
+      --color-surface: #FFFFFF;
       --color-raised: #FFFFFF;
-      --color-inset: #F2F1EC;
-      --color-line: rgba(10, 10, 10, 0.08);
-      --color-fg: #0B0B0B;
-      --color-fg-2: rgba(11, 11, 11, 0.68);
-      --color-fg-3: rgba(11, 11, 11, 0.57);
-      --color-ember: #F45500;
-      --color-up: #0E7F3F;
-      --color-down: #D92D20;
-      --color-fail: #D92D20;
-      --color-state: rgba(11, 11, 11, 0.06);
+      --color-inset: #F5F4F0;
+      --color-line: #E6E5DF;
+      --color-fg: #131311;
+      --color-fg-2: #55534A;
+      --color-fg-3: #686761;
+      --color-ember: #131311;
+      --color-ember-ink: #FFFFFF;
+      --color-volt: #E5F4E9;
+      --color-volt-ink: #116843;
+      --color-test: #F4EBD8;
+      --color-test-ink: #7A4A08;
+      --color-up: #116843;
+      --color-down: #B42318;
+      --color-fail: #B42318;
+      --color-state: rgba(19, 19, 17, 0.06);
     }
   }
 }

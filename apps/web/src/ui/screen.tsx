@@ -9,7 +9,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, type Rea
 
 import { setPrefs, useActiveWallet, usePrefs, resolveTheme } from '@/lib/prefs'
 
-import { CometMark, Flag, Icon } from './marks'
+import { KanjoMark, Flag, Icon } from './marks'
 import { WalletChip } from './parts'
 
 export type Glow = 'none' | 'soft' | 'full'
@@ -112,7 +112,7 @@ export function Screen({
                 <WalletChip address={wallet.address} onOpen={() => onWallets?.()} />
               ) : (
                 <span className="guest-brand">
-                  <CometMark />
+                  <KanjoMark />
                   <span className="title">Kanjo</span>
                 </span>
               )
@@ -200,7 +200,7 @@ function WebBar({ tab, address, onWallets }: { tab?: Tab; address: string | null
     <div className="webbar">
       <div className="webbar-inner">
         <Link className="brand" to="/" aria-label="Kanjo home">
-          <CometMark />
+          <KanjoMark />
           <span className="row-title">Kanjo</span>
         </Link>
         <nav aria-label="Main">

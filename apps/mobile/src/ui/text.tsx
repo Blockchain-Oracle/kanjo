@@ -1,23 +1,24 @@
 /**
  * The board's type roles (preview/app ember.css) on native. One face per weight, named as its file
- * (Geist-Medium), because React Native picks a face by family name, not by weight.
+ * (GoogleSansFlex-Medium, its PostScript name), because React Native picks a face by family name, not by weight.
  */
 import { Text, type TextProps, type TextStyle } from 'react-native'
 
 import { useEmber, type Palette } from '@/lib/theme'
 
 export const FACE = {
-  300: 'Geist-Light',
-  400: 'Geist-Regular',
-  500: 'Geist-Medium',
-  600: 'Geist-SemiBold',
+  300: 'GoogleSansFlex-Light',
+  400: 'GoogleSansFlex-Regular',
+  500: 'GoogleSansFlex-Medium',
+  600: 'GoogleSansFlex-SemiBold',
+  700: 'GoogleSansFlex-Bold',
   mono: 'JetBrainsMono-Regular',
 } as const
 
 type Tone = 'fg' | 'fg2' | 'fg3' | 'ember' | 'up' | 'down' | 'fail' | 'emberInk' | 'voltInk'
 
 const ROLES = {
-  label: { fontFamily: FACE.mono, fontSize: 11, lineHeight: 14, letterSpacing: 1.32, textTransform: 'uppercase' },
+  label: { fontFamily: FACE[500], fontSize: 13, lineHeight: 18 },
   mono: { fontFamily: FACE.mono, fontSize: 13, lineHeight: 18 },
   monoSm: { fontFamily: FACE.mono, fontSize: 12, lineHeight: 16 },
   title: { fontFamily: FACE[500], fontSize: 22, lineHeight: 28, letterSpacing: -0.44 },

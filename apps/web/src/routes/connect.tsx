@@ -15,7 +15,7 @@ import { z } from 'zod'
 
 import { queries } from '@/lib/api'
 import { prefs, usePrefs } from '@/lib/prefs'
-import { CometMark, Icon } from '@/ui/marks'
+import { KanjoMark, Icon } from '@/ui/marks'
 import { clusterName } from '@/lib/format'
 import { Avatar, ClusterChip, Problem, StatusBlock } from '@/ui/parts'
 import { DockSlot, Screen } from '@/ui/screen'
@@ -345,7 +345,7 @@ function ConnectingSheet({ open, cluster, qr, onCancel }: { open: boolean; clust
       <div className="stack-sm center">
         <div className="handoff-visual" aria-hidden="true">
           <span className="hv-mark">
-            <CometMark />
+            <KanjoMark />
           </span>
           <span className="hv-line" />
           <span className="hv-wallet">

@@ -112,7 +112,7 @@ export function removeWallet(address: string) {
 
 // ---------- theme ----------
 
-const THEME_COLOR = { dark: '#050505', light: '#FAFAF7' } as const
+const THEME_COLOR = { dark: '#111110', light: '#FFFFFF' } as const
 const systemDark = () => matchMedia('(prefers-color-scheme: dark)').matches
 
 export const resolveTheme = (pref: ThemePref): 'dark' | 'light' =>

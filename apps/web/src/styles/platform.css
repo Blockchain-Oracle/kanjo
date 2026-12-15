@@ -246,7 +246,7 @@
   width: 32px;
   height: 32px;
   font:
-    600 12px/1 'Geist',
+    600 12px/1 'Google Sans Flex',
     sans-serif;
 }
 .wallet-chip .icon {
@@ -497,8 +497,8 @@
   text-decoration: none;
 }
 .webbar .brand svg {
-  width: 34px;
-  height: 14px;
+  width: 26px;
+  height: 26px;
   display: block;
 }
 .webbar nav {

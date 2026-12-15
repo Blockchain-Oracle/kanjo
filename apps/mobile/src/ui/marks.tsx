@@ -17,7 +17,7 @@ import {
 } from '@kanjo/tokens'
 import { useEffect, useState } from 'react'
 import { Animated, Easing, Image, View, type StyleProp, type ViewStyle } from 'react-native'
-import Svg, { Circle, Defs, LinearGradient, Path, Stop, SvgXml } from 'react-native-svg'
+import Svg, { Circle, Path, SvgXml } from 'react-native-svg'
 
 import { useEmber } from '@/lib/theme'
 
@@ -80,20 +80,15 @@ export function Flag({ code, size = 22 }: { code: FlagCode; size?: number }) {
   return <SvgXml xml={FLAG_SVGS[code]} width={size} height={size} />
 }
 
-/** Kanjo's comet: an ember tail into a disc (board `cometMark`). */
-export function CometMark({ width = 40, style }: { width?: number; style?: StyleProp<ViewStyle> }) {
+/** Kanjo's mark (v3): one bill split into two halves, the two sides of every payment. */
+export function KanjoMark({ size = 28, color, style }: { size?: number; color?: string; style?: StyleProp<ViewStyle> }) {
   const p = useEmber()
+  const fill = color ?? p.fg
   return (
     <View style={style}>
-      <Svg width={width} height={(width * 16) / 40} viewBox="0 0 40 16">
-        <Defs>
-          <LinearGradient id="tail" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor={p.ember} stopOpacity={0} />
-            <Stop offset="1" stopColor={p.ember} stopOpacity={1} />
-          </LinearGradient>
-        </Defs>
-        <Path d="M2 8 Q20 6.6 31 5.2 L31 10.8 Q20 9.4 2 8Z" fill="url(#tail)" />
-        <Circle cx={32} cy={8} r={6} fill={p.ember} />
+      <Svg width={size} height={size} viewBox="0 0 24 24">
+        <Path d="M10.8 2a10 10 0 0 0 0 20z" fill={fill} />
+        <Path d="M13.2 2a10 10 0 0 1 0 20z" fill={fill} />
       </Svg>
     </View>
   )

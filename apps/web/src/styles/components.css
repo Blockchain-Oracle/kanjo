@@ -885,8 +885,8 @@
   box-shadow: 0 0 0 4px #ffffff;
 }
 .qr-mark svg {
-  width: 30px;
-  height: 12px;
+  width: 22px;
+  height: 22px;
 }
 .qr-card.expired img {
   opacity: 0.12;
@@ -2154,8 +2154,8 @@
   background: var(--inset);
 }
 .handoff-visual .hv-mark svg {
-  width: 30px;
-  height: 12px;
+  width: 26px;
+  height: 26px;
 }
 .handoff-visual .hv-line {
   width: 64px;
@@ -2298,8 +2298,8 @@
   gap: 10px;
 }
 .welcome-mark svg {
-  width: 40px;
-  height: 16px;
+  width: 32px;
+  height: 32px;
   display: block;
 }
 .welcome-copy {

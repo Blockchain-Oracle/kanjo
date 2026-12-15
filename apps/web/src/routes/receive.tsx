@@ -3,7 +3,7 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useActiveWallet, usePrefs } from '@/lib/prefs'
 import { ClusterChip } from '@/ui/parts'
-import { CometMark, Icon } from '@/ui/marks'
+import { KanjoMark, Icon } from '@/ui/marks'
 import { QR } from '@/ui/qr'
 import { Screen } from '@/ui/screen'
 export const Route = createFileRoute('/receive')({ component: Receive })
@@ -37,7 +37,7 @@ function Receive() {
               <div className="qr-wrap">
                 <QR url={info.address} label={'QR for ' + info.address + ' on ' + info.network} />
                 <span className="qr-mark" aria-hidden="true" style={{ width: 30, height: 30 }}>
-                  <CometMark />
+                  <KanjoMark />
                 </span>
               </div>
               <span className="qr-caption">{info.caption}</span>

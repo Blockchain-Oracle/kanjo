@@ -2,7 +2,7 @@
   "expo": {
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#050505",
+        "backgroundColor": "#111110",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -134,10 +134,10 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 120,
           "resizeMode": "contain",
-          "backgroundColor": "#FAFAF7",
+          "backgroundColor": "#FFFFFF",
           "dark": {
             "image": "./assets/images/splash-icon.png",
-            "backgroundColor": "#050505"
+            "backgroundColor": "#111110"
           }
         }
       ],
@@ -146,10 +146,11 @@
         "expo-font",
         {
           "fonts": [
-            "./assets/fonts/Geist-Light.ttf",
-            "./assets/fonts/Geist-Regular.ttf",
-            "./assets/fonts/Geist-Medium.ttf",
-            "./assets/fonts/Geist-SemiBold.ttf",
+            "./assets/fonts/GoogleSansFlex-Light.ttf",
+            "./assets/fonts/GoogleSansFlex-Regular.ttf",
+            "./assets/fonts/GoogleSansFlex-Medium.ttf",
+            "./assets/fonts/GoogleSansFlex-SemiBold.ttf",
+            "./assets/fonts/GoogleSansFlex-Bold.ttf",
             "./assets/fonts/JetBrainsMono-Regular.ttf"
           ]
         }
@@ -187,6 +188,6 @@
     },
     "owner": "0xabu",
     "version": "1.0.0",
-    "backgroundColor": "#050505"
+    "backgroundColor": "#111110"
   }
 }

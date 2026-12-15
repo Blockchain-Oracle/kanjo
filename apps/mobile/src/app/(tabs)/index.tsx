@@ -18,7 +18,7 @@ import { queries } from '@/lib/api'
 import { setPrefs, useActiveWallet, type DeviceWallet } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
 import { useNow, useOnline, useView, type View as ViewState } from '@/lib/view'
-import { Icon, CometMark, Flag } from '@/ui/marks'
+import { Icon, KanjoMark, Flag } from '@/ui/marks'
 import {
   Amount,
   Banner,
@@ -69,7 +69,7 @@ export default function Home() {
           <WalletChip address={wallet.address} onOpen={() => setSheet('wallets')} />
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <CometMark width={compact ? 21 : 28} />
+            <KanjoMark size={compact ? 22 : 26} />
             <T role="title" style={{ fontSize: compact ? 19 : 22 }}>
               Kanjo
             </T>

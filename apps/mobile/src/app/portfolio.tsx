@@ -156,7 +156,7 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
                 <View key={part.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <View style={{ width: 10, height: 10, borderRadius: 999, backgroundColor: p.fg, opacity: tones[index] }} />
                   <T style={{ fontSize: 14, lineHeight: 20, color: p.fg2 }}>{part.name}</T>
-                  <T style={{ fontSize: 14, lineHeight: 20, fontFamily: 'Geist-Medium' }} tnum>
+                  <T style={{ fontSize: 14, lineHeight: 20, fontFamily: 'GoogleSansFlex-Medium' }} tnum>
                     {share(part.share, view.locale)}
                   </T>
                 </View>

@@ -26,7 +26,7 @@ import { queries } from '@/lib/api'
 import { clusterName } from '@/lib/format'
 import { prefs, usePrefs } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
-import { CometMark, Icon, WalletMark } from '@/ui/marks'
+import { KanjoMark, Icon, WalletMark } from '@/ui/marks'
 import { Avatar, Button, Card, ClusterChip, Label, Option, Problem, StatusBlock, TextButton } from '@/ui/parts'
 import { Screen } from '@/ui/screen'
 import { Sheet } from '@/ui/sheet'
@@ -337,7 +337,7 @@ function Connecting({ active, cluster, app, onCancel }: { active: boolean; clust
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 8, paddingBottom: 4 }}
       >
         <View style={disc}>
-          <CometMark width={30} />
+          <KanjoMark size={30} />
         </View>
         <View style={{ width: 64, height: 2, overflow: 'hidden', backgroundColor: p.inset }}>
           <Animated.View
