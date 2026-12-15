@@ -33,7 +33,6 @@ function Activity() {
     >
       <div className="desk-narrow stack-sm">
         <div className="activity-desktop">
-          <h1 className="title">Activity</h1>
           {signed ? (
             <Link className="text-button" to="/export" aria-label="Export activity">
               <Icon name="export" /> Export activity

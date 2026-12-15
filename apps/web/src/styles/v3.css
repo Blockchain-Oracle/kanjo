@@ -348,3 +348,12 @@
     display: none;
   }
 }
+/* Desktop balances: the board's 54–64 px figure, not a billboard. */
+@media (min-width: 1200px) {
+  [data-platform='web'] .amount {
+    font-size: min(64px, var(--fit-desk, 64px));
+  }
+  [data-platform='web'] .amount.compact {
+    font-size: min(48px, var(--fit-desk, 48px));
+  }
+}
