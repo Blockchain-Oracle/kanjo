@@ -217,7 +217,7 @@ export default function You() {
         />
         <Credits>
           <T role="credit">
-            Prices by <CreditLink url={COINGECKO_CREDIT_URL}>CoinGecko</CreditLink> · On-chain data by{' '}
+            Price data provided by <CreditLink url={COINGECKO_CREDIT_URL}>CoinGecko</CreditLink> · On-chain data provided by{' '}
             <CreditLink url={GECKOTERMINAL_CREDIT_URL}>GeckoTerminal</CreditLink>
           </T>
         </Credits>

@@ -1,6 +1,7 @@
 /** Kanjo's widgets inside the app: the preview both places draw, and Home's way to find them. */
 import { useEffect } from 'react'
-import { Image, View, useWindowDimensions } from 'react-native'
+import { COINGECKO_CREDIT_URL } from '@kanjo/domain'
+import { Image, Linking, View, useWindowDimensions } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 
 import { putAway, usePrefs } from '@/lib/prefs'
@@ -98,9 +99,16 @@ export function WidgetPreview({
             {foot}
           </T>
         ) : null}
-        <T role="rowSub" style={{ fontSize: 10 }} numberOfLines={1} adjustsFontSizeToFit>
+        <T
+          role="rowSub"
+          accessibilityRole="link"
+          onPress={() => void Linking.openURL(COINGECKO_CREDIT_URL)}
+          style={{ fontSize: 10 }}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
           <Image source={require('@kanjo/tokens/coingecko.png')} style={{ width: 11, height: 11 }} />
-          {' Prices by CoinGecko'}
+          {' Powered by CoinGecko API'}
         </T>
       </View>
       {wide && market && s.spark ? (

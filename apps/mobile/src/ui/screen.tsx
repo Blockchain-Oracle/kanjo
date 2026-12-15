@@ -226,7 +226,7 @@ export function Screen({
         // The room is padding, not line height: a taller line drops CoinGecko's mark below its words.
         <View style={{ paddingVertical: 5 }}>
           <T role="credit" style={{ textAlign: 'center' }}>
-            Prices by <CreditLink url={COINGECKO_CREDIT_URL}>CoinGecko</CreditLink>
+            Price data provided by <CreditLink url={COINGECKO_CREDIT_URL}>CoinGecko</CreditLink>
           </T>
         </View>
       )}

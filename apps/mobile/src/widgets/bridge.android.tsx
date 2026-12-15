@@ -47,7 +47,8 @@ function layout(data: Snapshot, info: WidgetInfo, mode: 'dark' | 'light') {
   )
   const stale = market ? data.marketStale : data.stale,
     stamp = market ? data.marketStamp : data.stamp
-  const credit = 'Prices by CoinGecko'
+  // This credit covers market prices and on-chain values such as wallet P&L.
+  const credit = 'Powered by CoinGecko API'
   const button = (label: string, to: string) => (
     <FlexWidget style={{ flex: 1, paddingVertical: 6, alignItems: 'center' }} {...open(to)}>
       <TextWidget text={label} maxLines={1} style={{ fontSize: 11, adjustsFontSizeToFit: true, color: fg }} />
@@ -117,8 +118,11 @@ function layout(data: Snapshot, info: WidgetInfo, mode: 'dark' | 'light') {
         </FlexWidget>
         <FlexWidget style={{ width: 'match_parent', flexDirection: 'column', flexGap: short ? 1 : 3 }}>
           {stamp ? text((stale ? 'Stale · ' : '') + stamp, short ? 10 : 11, false, true) : null}
-          <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 3, width: 'match_parent' }}>
-            <ImageWidget image={geckoMark} imageWidth={11} imageHeight={11} />
+          <FlexWidget
+            {...open(COINGECKO_CREDIT_URL)}
+            style={{ flexDirection: 'row', alignItems: 'center', flexGap: 3, width: 'match_parent' }}
+          >
+            <ImageWidget image={geckoMark} imageWidth={11} imageHeight={11} {...open(COINGECKO_CREDIT_URL)} />
             <FlexWidget style={{ flex: 1 }}>{text(credit, 10, false, true, COINGECKO_CREDIT_URL)}</FlexWidget>
           </FlexWidget>
         </FlexWidget>

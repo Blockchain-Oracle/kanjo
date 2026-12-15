@@ -325,7 +325,7 @@ function Ticket({
                 onPress={() => void Linking.openURL(COINGECKO_CREDIT_URL)}
                 style={{ minHeight: 48, flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 5 }}
               >
-                <T role="rowSub">Prices by</T>
+                <T role="rowSub">Price data provided by</T>
                 <Image
                   source={require('@kanjo/tokens/coingecko.png')}
                   style={{ width: 18, height: 18 }}

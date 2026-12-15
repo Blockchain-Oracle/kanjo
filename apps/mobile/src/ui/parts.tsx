@@ -918,7 +918,7 @@ function age(at: string | number | null | undefined, locale: string, prefix = ''
   return at == null ? '' : ` · ${`${prefix}${ago(at, locale)}`.replace(/ /g, ' ')}`
 }
 
-/** "Prices by CoinGecko · 2 minutes ago" (S02 check 15, R4). */
+/** "Price data provided by CoinGecko · 2 minutes ago" (S02 check 15, R4). */
 export function PriceCredit({
   at,
   stale = false,
@@ -932,7 +932,7 @@ export function PriceCredit({
 }) {
   return (
     <T role="credit">
-      {prefix}Prices by <CreditLink url={COINGECKO_CREDIT_URL}>CoinGecko</CreditLink>
+      {prefix}Price data provided by <CreditLink url={COINGECKO_CREDIT_URL}>CoinGecko</CreditLink>
       {age(at, locale, stale ? 'last update ' : '')}
     </T>
   )
@@ -941,7 +941,7 @@ export function PriceCredit({
 export function TerminalCredit({ at, locale }: { at: string | number | null | undefined; locale: string }) {
   return (
     <T role="credit">
-      On-chain data by <CreditLink url={GECKOTERMINAL_CREDIT_URL}>GeckoTerminal</CreditLink>
+      On-chain data provided by <CreditLink url={GECKOTERMINAL_CREDIT_URL}>GeckoTerminal</CreditLink>
       {gecko(', a CoinGecko product')}
       {age(at, locale)}
     </T>
@@ -964,7 +964,7 @@ export function RpcCredit({
   )
 }
 
-/** A credit line with its own text, the CoinGecko link at the end ("… · Prices by CoinGecko"). */
+/** A credit line with its own text, the CoinGecko link at the end ("… · Price data provided by CoinGecko"). */
 export function LinkedCredit({ before, linkText, url }: { before: string; linkText: string; url: string }) {
   return (
     <T role="credit">
