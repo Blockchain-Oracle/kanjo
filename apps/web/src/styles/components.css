@@ -1789,6 +1789,9 @@
 .credits {
   padding: 4px 4px 0;
 }
+.credits > .credit-line {
+  display: block;
+}
 .amount-note {
   max-width: 34ch;
 }
@@ -2301,13 +2304,39 @@
   display: block;
 }
 .welcome-copy {
-  align-self: end;
+  align-self: center;
+}
+.welcome-art {
+  position: relative;
+  width: min(335px, 100%);
+  aspect-ratio: 335 / 230;
+  margin: 0 auto 16px;
+}
+.welcome-art img {
+  position: absolute;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 3px solid var(--bg);
+  border-radius: 50%;
 }
 .welcome .title-lg {
-  font-size: 40px;
-  line-height: 44px;
+  font-size: min(40px, 8.9vw);
+  line-height: 1.1;
   letter-spacing: -0.03em;
   text-wrap: balance;
+}
+[data-platform='web'] .content.full:has(> .welcome) {
+  padding: 0;
+}
+@media (width>=810px) and (height<=920px) {
+  .welcome {
+    gap: 12px;
+    padding-top: 20px;
+  }
+  .welcome-art {
+    width: min(335px, 30vh);
+    margin-bottom: 8px;
+  }
 }
 
 /* Android shade and iOS Lock Screen, drawn with the device's own surfaces. */
@@ -2497,6 +2526,9 @@
   margin: 0;
   padding: 0;
 }
+/* Beside an icon the text is a sentence, so it wraps; beside a logo it is a ticker and an amount. */
+.row-icon + .row-main .row-title,
+.row-icon + .row-main .row-sub,
 .option .row-main .row-title,
 .option .row-main .row-sub,
 .group .row-main .row-sub {

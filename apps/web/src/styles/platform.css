@@ -192,6 +192,10 @@
 .appbar .spacer {
   flex: 1;
 }
+/* Icon buttons carry 12 px of their own padding. A chip at the end needs it added to meet the gutter. */
+.appbar > .chip:last-child {
+  margin-right: 12px;
+}
 .icon-button {
   display: grid;
   place-items: center;

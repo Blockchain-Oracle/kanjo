@@ -88,8 +88,11 @@
   border: 3px solid currentColor;
   mask: conic-gradient(from 90deg at 34px 34px, transparent 25%, #000 0) 0 0 / calc(100% - 34px) calc(100% - 34px);
 }
-.scan-intro .scan-frame {
-  color: var(--ember);
+/* The camera box is dark in both themes, so its button is light in both. */
+.scan-intro .button {
+  background: #fff;
+  border-color: #fff;
+  color: #111110;
 }
 .scan-page form .asset-search {
   margin: 0;

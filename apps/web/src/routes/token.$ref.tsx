@@ -1,10 +1,21 @@
-import { useActiveWallet, setPrefs } from '@/lib/prefs'
+import { isTestWallet } from '@kanjo/domain'
+import { useToMainnet } from '@/lib/network'
+import { useActiveWallet } from '@/lib/prefs'
 import { Sheet } from '@/ui/sheet'
 import { AssetAlert } from '@/ui/asset-alert'
 import { SwapAssets } from '@/ui/swap-assets'
 import { StockLoan } from '@/ui/loans'
 import { useInstrument } from '@kanjo/api-client'
-import { chartShape, nearestPoint, periodChange, PERIOD_LABELS, PERIODS, dateTime, shortAddress, CLUSTERS } from '@kanjo/domain'
+import {
+  chartShape,
+  nearestPoint,
+  periodChange,
+  PERIOD_LABELS,
+  PERIODS,
+  dateTime,
+  shortAddress,
+  CLUSTERS,
+} from '@kanjo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { z } from 'zod'
@@ -30,19 +41,26 @@ function Detail() {
   const { pool } = Route.useSearch()
   const view = useView()
   const wallet = useActiveWallet()
-  const owner = !view.hidden && view.cluster === 'mainnet' && wallet?.cluster === 'mainnet' ? wallet.address : ''
+  const test = isTestWallet(wallet)
+  const toMainnet = useToMainnet()
+  const owner = !view.hidden && wallet?.cluster === view.cluster ? wallet.address : ''
   const a = useInstrument(queries, ref, view, API_URL, owner)
   const [sheet, show] = useState<null | 'swap' | 'alert' | 'buy' | 'sell'>(null)
   const navigate = Route.useNavigate()
   const market = a.mint || a.id
   const trade = (side: 'buy' | 'sell', confirmed = false) => {
     if (!a.canSwap) return
-    if (view.cluster === 'devnet' && !confirmed) {
+    // Test USDC is free, so buying it is a request for test money.
+    if (a.cash && side === 'buy' && view.cluster === 'devnet' && !confirmed) {
+      void navigate({ to: test ? '/add' : '/test-funds' })
+      return
+    }
+    if (!a.swapsHere && !confirmed) {
       show(side)
       return
     }
-    if (confirmed) setPrefs({ cluster: 'mainnet' })
     show(null)
+    if (confirmed && !toMainnet()) return
     if (a.cash) void navigate({ to: side === 'buy' ? '/card' : '/cash-out' })
     else void navigate({ to: '/trade', search: { mint: a.mint, side } })
   }
@@ -163,7 +181,14 @@ function Detail() {
                         <line key={y} y1={y} y2={y} x1={0} x2={500} stroke="var(--line)" strokeDasharray="4 5" />
                       ))}
                       {!point && coords.length ? (
-                        <circle cx={coords.at(-1)?.x} cy={coords.at(-1)?.y} r={5} fill="currentColor" stroke="var(--bg)" strokeWidth={2} />
+                        <circle
+                          cx={coords.at(-1)?.x}
+                          cy={coords.at(-1)?.y}
+                          r={5}
+                          fill="currentColor"
+                          stroke="var(--bg)"
+                          strokeWidth={2}
+                        />
                       ) : null}
                       <path d={path + ' L500,195 L0,195 Z'} fill="url(#price)" />
                       <path
@@ -176,7 +201,14 @@ function Detail() {
                       />
                       {point ? (
                         <>
-                          <line y1={0} y2={195} x1={point.x} x2={point.x} stroke="var(--text-2)" strokeDasharray="3 3" />
+                          <line
+                            y1={0}
+                            y2={195}
+                            x1={point.x}
+                            x2={point.x}
+                            stroke="var(--text-2)"
+                            strokeDasharray="3 3"
+                          />
                           <circle cx={point.x} cy={point.y} r={5} fill="currentColor" />
                         </>
                       ) : null}
@@ -187,7 +219,9 @@ function Detail() {
                     </div>
                     {narrow || a.chartStale ? (
                       <p className="credit">
-                        {[narrow ? 'Magnified scale · move below 1%' : '', a.chartStale ? chartLabel : ''].filter(Boolean).join(' · ')}
+                        {[narrow ? 'Magnified scale · move below 1%' : '', a.chartStale ? chartLabel : '']
+                          .filter(Boolean)
+                          .join(' · ')}
                       </p>
                     ) : null}
                   </div>
@@ -284,7 +318,9 @@ function Detail() {
               }}
             />
           ) : null}
-          {sheet === 'alert' ? <AssetAlert key={market} asset={market} symbol={a.symbol} image={a.image} close={() => show(null)} /> : null}
+          {sheet === 'alert' ? (
+            <AssetAlert key={market} asset={market} symbol={a.symbol} image={a.image} close={() => show(null)} />
+          ) : null}
           <Sheet
             open={sheet === 'buy' || sheet === 'sell'}
             title={(sheet === 'sell' ? 'Sell ' : 'Buy ') + a.symbol}
@@ -300,9 +336,12 @@ function Detail() {
                   </p>
                 </div>
               </div>
-              <p>Trading uses real funds on Mainnet. Your Devnet balance stays separate. You’ll review the quote before signing.</p>
+              <p>
+                Trading uses real funds on Mainnet. Your Devnet balance stays separate. You’ll review the quote before
+                signing.
+              </p>
               <button className="button" onClick={() => trade(sheet === 'sell' ? 'sell' : 'buy', true)}>
-                Switch to Mainnet
+                {test ? 'Use your own wallet' : 'Switch to Mainnet'}
               </button>
               <button className="button secondary" onClick={() => show(null)}>
                 Stay on Devnet

@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 
 import { persistOptions, queryClient } from '@/lib/api'
 import { applyTheme, prefs, watchTheme } from '@/lib/prefs'
+import { rememberPage } from '@/lib/sheet'
 
 import { RecoverScreen } from '@/ui/recover-screen'
 import { registerTestWallet } from '@/wallets/test-wallet'
@@ -35,6 +36,9 @@ const router = createRouter({
   scrollRestoration: true,
   defaultPendingMinMs: 0,
 })
+
+// Drawers with an address open over the last page shown.
+router.subscribe('onResolved', ({ toLocation }) => rememberPage(toLocation))
 
 declare module '@tanstack/react-router' {
   interface Register {

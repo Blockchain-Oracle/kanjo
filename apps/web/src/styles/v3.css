@@ -61,7 +61,100 @@
   color: var(--text-3);
 }
 
+/* Ways to connect are flat rows, as on the phones. */
+.options.flat {
+  gap: 0;
+}
+.options.flat .option {
+  min-height: 62px;
+  padding: 11px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* ---------- large amounts: the sign at full size, cents raised ---------- */
+
+.amount .amount-sym,
+.amount .amount-dec {
+  color: inherit;
+}
+.amount .amount-sym {
+  font-size: 1em;
+  margin: 0;
+  align-self: baseline;
+}
+.amount {
+  letter-spacing: -0.05em;
+}
+.amount .amount-dec {
+  font-size: 0.61em;
+  letter-spacing: -0.035em;
+  align-self: baseline;
+  transform: translateY(-0.42em);
+}
+
 /* ---------- phone shell ---------- */
+
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.title-row .page-title {
+  margin: 0;
+}
+/* From 810 px the header names the page, so the row keeps only its own label and currency. */
+@media (min-width: 810px) {
+  .title-row {
+    display: none;
+  }
+  .content > .getpaid-switch {
+    max-width: 500px;
+  }
+}
+.content > .getpaid-switch {
+  margin-bottom: 16px;
+}
+.navbar {
+  align-items: center;
+  height: calc(76px + var(--safe-bottom));
+}
+.nav-item {
+  height: 76px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.nav-scan {
+  align-content: center;
+  height: 76px;
+  margin: 0;
+  padding: 0;
+  text-decoration: none;
+}
+.nav-scan .disc {
+  align-content: center;
+  gap: 1px;
+  color: var(--ember-ink);
+  box-shadow: none;
+  letter-spacing: 0;
+  line-height: 14px;
+}
+.nav-scan .icon {
+  width: 23px;
+  height: 23px;
+}
+@media (max-width: 809px) {
+  .bill .bill-amount {
+    text-align: center;
+    justify-items: center;
+  }
+  .bill .bill-amount::placeholder {
+    text-align: center;
+  }
+}
 
 /* Large page titles scroll with the content; the bar's own title fades in once the page scrolls. */
 .page-title {
@@ -87,31 +180,62 @@
 .chrome-top.scrolled .appbar .inline-title {
   opacity: 1;
 }
-.appbar > .kanjo-mark {
-  width: 24px;
-  height: 24px;
-  margin: 0 6px 0 12px;
-  flex: none;
-}
-.you-avatar {
+.you-mark {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-left: 4px;
+  width: 40px;
+  height: 40px;
+  margin-left: 8px;
   border-radius: 999px;
+  background: var(--inset);
   flex: none;
 }
-.you-avatar .avatar {
-  width: 36px;
-  height: 36px;
+.you-mark .kanjo-mark,
+.you-mark svg {
+  width: 22px;
+  height: 22px;
 }
-.wallet-chip.plain {
+.appbar .wallet-chip {
   border: 0;
   background: none;
-  padding-left: 2px;
   font-size: 15px;
-  margin-left: 0;
+  margin-left: 2px;
+}
+.appbar .wallet-chip {
+  min-width: 0;
+  flex: 0 1 auto;
+  gap: 6px;
+  padding-right: 4px;
+}
+.appbar .wallet-chip .avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+.appbar .wallet-chip .chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.appbar .network-control {
+  padding: 0;
+  flex: none;
+}
+.appbar .guest-name {
+  margin-left: 4px;
+}
+/* At 320 px the wallet is its avatar and caret; the network keeps its name. */
+@media (max-width: 359px) {
+  .appbar .wallet-chip .chip-text {
+    display: none;
+  }
+}
+.faucet-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
 }
 @media (max-width: 374px) {
   .page-title {
@@ -349,9 +473,9 @@
   font-size: 13px;
   align-self: center;
 }
-/* 320 px: the guest Home bar keeps the mark, currency, network, alerts and You; the word goes. */
-@media (max-width: 374px) {
-  .guest-brand .title {
+/* On a phone the guest Home bar keeps the mark, currency, network and alerts; the word goes. */
+@media (max-width: 480px) {
+  .appbar .guest-name {
     display: none;
   }
 }

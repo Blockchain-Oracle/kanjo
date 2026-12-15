@@ -1,7 +1,9 @@
+import { MainnetButton } from '@/ui/preferences'
 import { Fragment } from 'react'
 import '@/styles/trade.css'
-import { setPrefs, useActiveWallet } from '@/lib/prefs'
+import { useActiveWallet } from '@/lib/prefs'
 import { useSwapAssets } from '@kanjo/api-client'
+import { CLUSTERS } from '@kanjo/domain'
 import { queries } from '@/lib/api'
 import { useView } from '@/lib/view'
 import { Sheet } from './sheet'
@@ -19,9 +21,10 @@ type Props = {
 export function SwapAssets({ source, symbol, amount, select, close, picking, currentMint }: Props) {
   const view = useView()
   const wallet = useActiveWallet()
-  const owner = view.cluster === 'mainnet' && !view.hidden && wallet?.cluster === 'mainnet' ? wallet.address : ''
-  const a = useSwapAssets(queries, source, select, picking === 'pay', currentMint, owner, view.locale)
+  const owner = !view.hidden && wallet?.cluster === view.cluster ? wallet.address : ''
+  const a = useSwapAssets(queries, view.cluster, source, select, picking === 'pay', currentMint, owner, view.locale)
   const balance = owner ? amount : null
+  const network = CLUSTERS[view.cluster].label
   const grouped = a.assets[0]?.balance != null
   const status =
     a.error ||
@@ -42,12 +45,10 @@ export function SwapAssets({ source, symbol, amount, select, close, picking, cur
       onClose={close}
       locked={a.busy}
     >
-      {view.cluster === 'devnet' ? (
+      {!a.open ? (
         <div className="stack">
           <p>Swaps use real funds on Mainnet. Your Devnet balance stays separate.</p>
-          <button className="button" onClick={() => setPrefs({ cluster: 'mainnet' })}>
-            Switch to Mainnet
-          </button>
+          <MainnetButton replace />
           <button className="button secondary" onClick={close}>
             Stay on Devnet
           </button>
@@ -56,7 +57,7 @@ export function SwapAssets({ source, symbol, amount, select, close, picking, cur
         <div className="stack-sm swap-picker">
           {balance != null ? (
             <p className="body-sm">
-              Mainnet · Balance {balance} {symbol}
+              {network} · Balance {balance} {symbol}
             </p>
           ) : null}
           <input
@@ -69,9 +70,9 @@ export function SwapAssets({ source, symbol, amount, select, close, picking, cur
           />
           <span className={grouped ? 'row-sub' : 'row-title'}>
             {picking
-              ? 'Mainnet · ' + (picking === 'pay' ? 'Receive ' : 'Pay ') + symbol
+              ? network + ' · ' + (picking === 'pay' ? 'Receive ' : 'Pay ') + symbol
               : balance == null
-                ? 'You receive · Mainnet'
+                ? 'You receive · ' + network
                 : 'You receive'}
           </span>
           {status ? <p role="status">{status}</p> : null}

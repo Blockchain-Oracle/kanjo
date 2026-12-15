@@ -136,7 +136,18 @@ export function ActivityRow({
   row,
   fallbackImage,
 }: {
-  row: { id: string; name: string; detail: string; amount: string; time: string; value?: string | null; positive?: boolean; symbol: string; image?: string | null }
+  row: {
+    id: string
+    name: string
+    detail: string
+    amount: string
+    time: string
+    value?: string | null
+    positive?: boolean
+    closed?: boolean
+    symbol: string
+    image?: string | null
+  }
   fallbackImage?: string | null
 }) {
   return (
@@ -147,7 +158,7 @@ export function ActivityRow({
         <span className="row-sub">{row.detail}</span>
       </span>
       <span className="row-end">
-        <span className={'row-title tnum' + (row.positive ? ' up' : '')}>{row.amount}</span>
+        <span className={'row-title tnum' + (row.positive ? ' up' : row.closed ? ' dim' : '')}>{row.amount}</span>
         <span className="row-sub">{row.time}</span>
         {row.value ? <span className="row-sub">{row.value}</span> : null}
       </span>

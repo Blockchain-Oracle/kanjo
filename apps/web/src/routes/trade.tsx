@@ -1,16 +1,16 @@
+import { MainnetButton } from '@/ui/preferences'
 import { lazy, Suspense, useState } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import gecko from '@kanjo/tokens/coingecko.png'
-import { CLUSTERS, AddressSchema, shortAddress, dateTime, usdcNetwork, ago, COINGECKO_CREDIT_URL } from '@kanjo/domain'
-import { useTradeAssets, type Side } from '@kanjo/api-client'
+import { CLUSTERS, AddressSchema, shortAddress, dateTime, usdcNetwork, ago, type ClusterId } from '@kanjo/domain'
+import { useSwapsHere, useTradeAssets, type Side } from '@kanjo/api-client'
 import { queries } from '@/lib/api'
 import { useTradeTicket, useTrader } from '@/lib/trade'
 import { useView } from '@/lib/view'
-import { setPrefs, usePrefs, LOCALE } from '@/lib/prefs'
+import { usePrefs, LOCALE } from '@/lib/prefs'
 import { SwapAssets } from '@/ui/swap-assets'
 import { DockSlot, Screen } from '@/ui/screen'
-import { CopyButton, ClusterChip } from '@/ui/parts'
+import { CopyButton, ClusterChip, GeckoLink, SkeletonRows, GeckoText, Problem } from '@/ui/parts'
 import { Icon, Logo } from '@/ui/marks'
 import '@/styles/trade.css'
 
@@ -26,8 +26,8 @@ export const Route = createFileRoute('/trade')({
   component: Trade,
 })
 function PairHeading({ mint, counter, side }: { mint: string; counter?: string; side: Side }) {
-  const { from, to } = useTradeAssets(queries, mint, side, counter)
-  if (!from.identified || !to.identified) return <h2 className="title">{counter ? 'Swap' : 'Trade'} on Mainnet</h2>
+  const { from, to } = useTradeAssets(queries, 'mainnet', mint, side, counter)
+  if (!from.identified || !to.identified) return <h2 className="title">Swap on Mainnet</h2>
   return (
     <h2 className="title cluster">
       <Logo symbol={from.symbol} src={from.image} size="sm" />
@@ -39,39 +39,41 @@ function PairHeading({ mint, counter, side }: { mint: string; counter?: string; 
 function Trade() {
   const { mint, counter, side, resume, alert } = Route.useSearch(),
     { cluster } = usePrefs()
-  const address = useTrader()
+  const address = useTrader(cluster)
+  const here = useSwapsHere(queries.desk(), cluster)
   if (
     !mint ||
     usdcNetwork(mint) ||
     (counter !== undefined && (!AddressSchema.safeParse(counter).success || usdcNetwork(counter) || counter === mint))
   )
     return (
-      <Screen kind="pushed" title="Trade" back="/explore" narrow>
+      <Screen kind="pushed" title="Swap" back="/explore" narrow>
         <div className="stack desk-narrow">
-          <p>Choose two different Solana assets.</p>
+          <p>Choose two different tokens.</p>
           <Link className="button" to="/explore">
-            Explore markets
+            Open Markets
           </Link>
         </div>
       </Screen>
     )
-  if (cluster !== 'mainnet')
+  if (here.checking)
     return (
-      <Screen
-        kind="pushed"
-        title={counter ? 'Swap' : 'Trade'}
-        back="/explore"
-        narrow
-        actions={<ClusterChip cluster="devnet" short />}
-      >
+      <Screen kind="pushed" title="Swap" back="/explore" narrow actions={<ClusterChip cluster="devnet" short />}>
+        <div className="desk-narrow">
+          <SkeletonRows count={3} />
+        </div>
+      </Screen>
+    )
+  if (!here.has(mint) || (counter && !here.has(counter)))
+    return (
+      <Screen kind="pushed" title="Swap" back="/explore" narrow actions={<ClusterChip cluster="devnet" short />}>
         <div className="stack desk-narrow">
           <PairHeading mint={mint} counter={counter} side={side} />
           <p className="body-sm">
-            This pair trades on Mainnet with real money. Switching networks won’t move your funds.
+            {here.open ? 'Kanjo’s test swaps don’t cover this pair. ' : ''}It trades on Mainnet with real money.
+            Switching networks won’t move your funds.
           </p>
-          <button className="button" onClick={() => setPrefs({ cluster: 'mainnet' })}>
-            Switch to Mainnet
-          </button>
+          <MainnetButton />
           <Link className="button secondary" to="/token/$ref" params={{ ref: mint }}>
             Stay on Devnet
           </Link>
@@ -80,7 +82,8 @@ function Trade() {
     )
   return (
     <Ticket
-      key={[mint, counter, side, address].join('.') + (alert ?? '')}
+      key={[cluster, mint, counter, side, address].join('.') + (alert ?? '')}
+      cluster={cluster}
       mint={mint}
       counter={counter}
       side={side}
@@ -92,6 +95,7 @@ function Trade() {
 }
 
 function Ticket({
+  cluster,
   mint,
   counter,
   side,
@@ -99,6 +103,7 @@ function Ticket({
   resume,
   alert,
 }: {
+  cluster: ClusterId
   mint: string
   counter?: string
   side: Side
@@ -112,7 +117,8 @@ function Ticket({
   const [fiat, toggle] = useState(false)
   const [focused, focus] = useState<string | null>(null)
   const navigate = Route.useNavigate()
-  const t = useTradeTicket(mint, side, address, resume, alert, counter)
+  const t = useTradeTicket(cluster, mint, side, address, resume, alert, counter)
+  const network = CLUSTERS[cluster].label
   const { estimate: q, order, summary, d, open } = t
   const [expanded, expand] = useState(false)
   const [showDetails, toggleDetails] = useState(false)
@@ -215,14 +221,14 @@ function Ticket({
   }
   const action = (label: string, click: () => void, disabled = false) => (
     <button type="button" className="button" disabled={t.busy || disabled} onClick={click}>
-      {t.busy ? 'Checking trade…' : label}
+      {t.busy ? 'Checking…' : label}
     </button>
   )
   const cta = t.orderMissing ? (
     action('Check status', t.refresh)
   ) : order && summary ? (
     summary.closed ? (
-      action('New trade', () => t.restart())
+      action(counter ? 'New swap' : 'New order', () => t.restart())
     ) : order.status !== 'quoted' ? (
       action('Check status', t.refresh)
     ) : !t.seconds ? (
@@ -231,7 +237,7 @@ function Ticket({
       <Suspense fallback={<p>Opening wallet…</p>}>
         <PrivyPayment
           payer={address}
-          cluster="mainnet"
+          cluster={cluster}
           label={t.approveLabel}
           busy={t.busy || !!t.error}
           approve={t.approve}
@@ -242,14 +248,14 @@ function Ticket({
     )
   ) : open ? (
     open.mint === mint && open.review.counter === counter ? (
-      action('Check open trade', () => t.reopen(open))
+      action('Check open order', () => t.reopen(open))
     ) : (
       <Link
         className="button"
         to="/trade"
         search={{ mint: open.mint, counter: open.review.counter, side: open.review.side }}
       >
-        Check open trade
+        Check open order
       </Link>
     )
   ) : t.noRoute ? (
@@ -260,7 +266,7 @@ function Ticket({
     action('Refresh quote', t.refresh)
   ) : !address ? (
     <Link className="button" to="/connect" search={{ then: t.then }}>
-      Connect to trade
+      Connect wallet
     </Link>
   ) : (
     action(
@@ -272,10 +278,10 @@ function Ticket({
   return (
     <Screen
       kind="pushed"
-      title={counter && !order ? 'Swap' : 'Trade'}
+      title={counter ? 'Swap' : d.side === 'buy' ? 'Buy ' + t.symbol : 'Sell ' + t.symbol}
       back="/explore"
       narrow
-      actions={<ClusterChip cluster="mainnet" short />}
+      actions={<ClusterChip cluster={cluster} short />}
       dock={cta}
       slotted
     >
@@ -291,7 +297,7 @@ function Ticket({
                   ? shortAddress(d.side === 'buy' ? counter : mint) +
                     ' → ' +
                     shortAddress(d.side === 'buy' ? mint : counter)
-                  : 'Solana Mainnet · ' + shortAddress(mint)}
+                  : 'Solana ' + network + ' · ' + shortAddress(mint)}
               </p>
             </div>
             {!counter ? <CopyButton text={mint} label="Copy mint" /> : null}
@@ -316,26 +322,25 @@ function Ticket({
               aria-expanded={showDetails}
               onClick={() => toggleDetails(!showDetails)}
             >
-              {showDetails ? 'Hide details' : 'Trade details'}
+              {showDetails ? 'Hide details' : 'Details'}
             </button>
             {showDetails ? (
               <>
                 <Figures rows={summary.details} />
-                <p className="body-sm">{summary.pay} · Mainnet</p>
-                <p className="address-full mono">{order.review.input}</p>
-                <p className="body-sm">{summary.receive} · Mainnet</p>
-                <p className="address-full mono">{order.review.output}</p>
-                <p className="body-sm">Wallet · Mainnet</p>
+                <p className="body-sm">
+                  {summary.pay} · {network}
+                </p>
+                <p className="address-full mono">{summary.mints.pay}</p>
+                <p className="body-sm">
+                  {summary.receive} · {network}
+                </p>
+                <p className="address-full mono">{summary.mints.receive}</p>
+                <p className="body-sm">Wallet · {network}</p>
                 <p className="address-full mono">{address}</p>
               </>
             ) : null}
-            {summary.signature ? (
-              <a
-                className="button secondary"
-                href={CLUSTERS.mainnet.explorerTx(summary.signature)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
+            {summary.url ? (
+              <a className="button secondary" href={summary.url} target="_blank" rel="noopener noreferrer">
                 Open Solana Explorer
               </a>
             ) : null}
@@ -346,7 +351,7 @@ function Ticket({
             ) : null}
           </section>
         ) : t.orderMissing ? (
-          <p className="body-sm">Checking the saved trade for this wallet…</p>
+          <p className="body-sm">Opening your saved order…</p>
         ) : (
           <>
             {picking ? (
@@ -378,10 +383,14 @@ function Ticket({
               </button>
               {field(true)}
             </div>
+            {t.error && !t.noRoute ? <Problem>{t.error}</Problem> : null}
             {t.noRoute ? (
               <p role="status">
                 No route for {t.pay} to {t.receive} at this amount. Change the amount or choose another market.
               </p>
+            ) : null}
+            {cluster === 'devnet' ? (
+              <p className="row-sub">Test swap at today’s real price. No real money moves.</p>
             ) : null}
             <div className="pair-info">
               <button
@@ -415,15 +424,14 @@ function Ticket({
                   {t.at ? <p className="row-sub">USD prices updated {ago(t.at, LOCALE)}</p> : null}
                 </div>
               ) : null}
-              <a className="pair-source" href={COINGECKO_CREDIT_URL} target="_blank" rel="noopener">
-                Price data provided by <img src={gecko} alt="" />
-                CoinGecko
-              </a>
+              <p className="pair-source">
+                Prices by <GeckoLink />
+              </p>
             </div>
-            {open ? <p className="body-sm">Check your open trade first.</p> : null}
+            {open ? <p className="body-sm">Check your open order first.</p> : null}
             {t.history.length ? (
               <details className="pair-history">
-                <summary>Recent trades</summary>
+                <summary>Recent swaps</summary>
                 {t.history.slice(0, 5).map((r) => (
                   <button className="button secondary" key={r.id} onClick={() => t.reopen(r)}>
                     {r.review.counter ? 'Swap' : r.review.side === 'buy' ? 'Buy' : 'Sell'} · {r.status} ·{' '}
@@ -432,14 +440,10 @@ function Ticket({
                 ))}
               </details>
             ) : null}
-            {t.historyFailed ? <p className="body-sm">Trade history is unavailable.</p> : null}
+            {t.historyFailed ? <p className="body-sm">Your recent swaps didn’t load.</p> : null}
           </>
         )}
-        {t.error && !t.noRoute ? (
-          <p className="body-sm" role="alert">
-            {t.error}
-          </p>
-        ) : null}
+        {(order || t.orderMissing) && t.error ? <Problem>{t.error}</Problem> : null}
         <DockSlot />
       </div>
     </Screen>
@@ -451,7 +455,9 @@ function Figures({ rows }: { rows: [string, string][] }) {
       {rows.map(([label, value]) => (
         <div key={label}>
           <dt className="body-sm">{label}</dt>
-          <dd className="row-title tnum">{value}</dd>
+          <dd className="row-title tnum">
+            <GeckoText text={value} />
+          </dd>
         </div>
       ))}
     </dl>

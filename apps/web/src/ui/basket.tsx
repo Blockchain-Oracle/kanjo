@@ -1,10 +1,10 @@
+import { MainnetButton } from '@/ui/preferences'
 import { BasketOrder } from './basket-order'
 import { useBaskets } from '@kanjo/api-client'
 import { chartShape, price, shortAddress } from '@kanjo/domain'
 import { useNavigate, Link } from '@tanstack/react-router'
 import { api } from '@/lib/api'
 import { stored } from '@/lib/stored'
-import { setPrefs } from '@/lib/prefs'
 import { useTrader } from '@/lib/trade'
 import { useView } from '@/lib/view'
 import { PriceCredit, CopyButton, SkeletonRows } from './parts'
@@ -21,7 +21,8 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
     navigate = useNavigate()
   const b = useBaskets(api, stored, wallet, v.locale, sharedId, resume)
   const url = b.opened?.share ? location.origin + '/b/' + b.opened.share : ''
-  const title = b.mode === 'pick' ? 'Stock baskets' : b.mode === 'edit' ? 'Set weights' : sharedId ? 'Shared basket' : 'Basket'
+  const title =
+    b.mode === 'pick' ? 'Stock baskets' : b.mode === 'edit' ? 'Set weights' : sharedId ? 'Shared basket' : 'Basket'
   const cta =
     b.mode === 'pick' ? (
       <button className="button" disabled={!b.rows.length} onClick={() => b.show('edit')}>
@@ -46,9 +47,7 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
         My baskets
       </button>
     ) : v.cluster !== 'mainnet' ? (
-      <button className="button" onClick={() => setPrefs({ cluster: 'mainnet' })}>
-        Switch to Mainnet
-      </button>
+      <MainnetButton />
     ) : !wallet ? (
       <Link className="button" to="/connect" search={{ then: b.then }}>
         Connect to save
@@ -59,7 +58,8 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
       </button>
     )
   const blocked = b.loading || b.unavailable || !b.market.data
-  const goBack = !sharedId && b.mode !== 'pick' ? () => (b.mode === 'preview' && !b.opened ? b.show('edit') : b.home()) : '/explore'
+  const goBack =
+    !sharedId && b.mode !== 'pick' ? () => (b.mode === 'preview' && !b.opened ? b.show('edit') : b.home()) : '/explore'
   return (
     <Screen kind="pushed" narrow title={title} back={goBack} dock={blocked ? undefined : cta} slotted>
       <div className="stack desk-narrow basket-page">
@@ -83,7 +83,9 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
                     {s.name} · {s.legs.length}
                   </button>
                 ))}
-                {b.saveFailed ? <p className="body-sm">Saved baskets unavailable. Your draft is on this device.</p> : null}
+                {b.saveFailed ? (
+                  <p className="body-sm">Saved baskets unavailable. Your draft is on this device.</p>
+                ) : null}
                 <div className="stack-sm">
                   <h2 className="title">Choose up to five xStocks</h2>
                   <p className="body-sm">Each token stays in your wallet. Weights tell Kanjo how to split your USDC.</p>
@@ -144,7 +146,12 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
                   <>
                     <label className="stack-sm">
                       <span className="body-sm">Basket name</span>
-                      <input value={b.d.name} maxLength={48} onChange={(e) => b.name(e.target.value)} placeholder={b.title} />
+                      <input
+                        value={b.d.name}
+                        maxLength={48}
+                        onChange={(e) => b.name(e.target.value)}
+                        placeholder={b.title}
+                      />
                     </label>
                     <div className="spread">
                       <h2 className="title tnum">{b.total}%</h2>
@@ -162,12 +169,17 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
                     {sharedId ? <p className="body-sm">This link only shares the stocks and their weights.</p> : null}
                   </>
                 )}
-                {b.opened && wallet && !sharedId ? <BasketOrder key={b.opened.id} wallet={wallet} basket={b.opened} /> : null}
+                {b.opened && wallet && !sharedId ? (
+                  <BasketOrder key={b.opened.id} wallet={wallet} basket={b.opened} />
+                ) : null}
                 <div className="basket-bar">
                   {b.rows.map((l, i) => (
                     <span
                       key={l.mint}
-                      style={{ width: (l.weight / Math.max(100, b.total)) * 100 + '%', opacity: 1 - Math.floor(i / 2) * 0.22 }}
+                      style={{
+                        width: (l.weight / Math.max(100, b.total)) * 100 + '%',
+                        opacity: 1 - Math.floor(i / 2) * 0.22,
+                      }}
                     />
                   ))}
                 </div>
@@ -217,11 +229,22 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
                         {b.change ? (
                           <>
                             <svg className="market-curve" viewBox="0 0 460 112" aria-hidden="true">
-                              <path d={chartShape(b.points, 460, 112).path} fill="none" stroke="currentColor" strokeWidth={2} />
+                              <path
+                                d={chartShape(b.points, 460, 112).path}
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth={2}
+                              />
                             </svg>
                             <p className="body-sm">{b.span}</p>
-                            <p className="body-sm">US$100 held at the starting weights. Excludes fees, slippage and dividends.</p>
-                            <PriceCredit locale={v.locale} at={b.history.data?.fetchedAt} stale={b.history.data?.stale} />
+                            <p className="body-sm">
+                              US$100 held at the starting weights. Excludes fees, slippage and dividends.
+                            </p>
+                            <PriceCredit
+                              locale={v.locale}
+                              at={b.history.data?.fetchedAt}
+                              stale={b.history.data?.stale}
+                            />
                           </>
                         ) : b.history.isLoading ? (
                           <SkeletonRows count={2} />
@@ -247,7 +270,9 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
                     {b.opened ? (
                       <section className="stack-sm basket-summary">
                         <h3 className="row-title">Share basket</h3>
-                        <p className="body-sm">Anyone with the link can see the name, stocks and weights. Your balances stay private.</p>
+                        <p className="body-sm">
+                          Anyone with the link can see the name, stocks and weights. Your balances stay private.
+                        </p>
                         {url ? (
                           <>
                             <div className="cluster">

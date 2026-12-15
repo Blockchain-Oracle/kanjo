@@ -3,12 +3,13 @@ import { CLUSTERS, shortAddress, type ClusterId } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { api, queries } from '@/lib/api'
+import { useSplits } from '@/lib/bills'
 import { LOCALE, usePrefs, useActiveWallet } from '@/lib/prefs'
 import { useSession, isSignedIn } from '@/lib/session'
 import { useNow } from '@/lib/view'
 import { ActivityRow } from '@/ui/rows'
 import { Screen } from '@/ui/screen'
-import { PriceCredit, RpcCredit, TerminalCredit, SkeletonRows } from '@/ui/parts'
+import { ClusterChip, Credits, PriceCredit, RpcCredit, TerminalCredit, SkeletonRows } from '@/ui/parts'
 import { Icon, Logo } from '@/ui/marks'
 
 export const Route = createFileRoute('/activity')({ component: Activity })
@@ -25,11 +26,14 @@ function Activity() {
       tab="activity"
       title="Activity"
       actions={
-        signed ? (
-          <Link className="icon-button" to="/export" aria-label="Export activity">
-            <Icon name="export" />
-          </Link>
-        ) : null
+        <>
+          <ClusterChip cluster={cluster} short />
+          {signed ? (
+            <Link className="icon-button" to="/export" aria-label="Export activity">
+              <Icon name="export" />
+            </Link>
+          ) : null}
+        </>
       }
     >
       <div className="desk-narrow stack-sm">
@@ -46,7 +50,9 @@ function Activity() {
           <section className="bill-card activity-start">
             <Icon name="clock-counter-clockwise" />
             <h2 className="title">Your payments and requests</h2>
-            <p className="body-sm">Sign in with your wallet to see its {CLUSTERS[cluster].label} history and receipts.</p>
+            <p className="body-sm">
+              Sign in with your wallet to see its {CLUSTERS[cluster].label} history and receipts.
+            </p>
             <Link className="button" to="/connect" search={{ then: '/activity' }}>
               {address ? 'Verify this wallet' : 'Connect wallet'}
             </Link>
@@ -59,19 +65,27 @@ function Activity() {
     </Screen>
   )
 }
+/** Where an empty filter sends a person to put something in it. */
+const STARTS = {
+  ask: ['Get paid', '/request'],
+  send: ['Send', '/send'],
+  shop: ['Open a counter', '/counters'],
+  markets: ['Markets', '/explore'],
+} as const
 function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: string; hidden: boolean }) {
   const rates = useQuery(queries.rates())
   const { currency } = usePrefs()
-  const a = useActivity(api, { cluster, address, currency }, LOCALE, hidden)
+  const a = useActivity(api, { cluster, address, currency }, LOCALE, hidden, useSplits())
+  const start = a.empty.start && STARTS[a.empty.start]
   const { swaps } = a
-  const showSwaps = cluster === 'mainnet' && (a.filter === 'All' || a.filter === 'Swaps')
+  const showSwaps = a.swapsHere && (a.filter === 'All' || a.filter === 'Swaps')
   const only = a.filter === 'Swaps'
   const { feed, summary } = a
   const search = showSwaps ? 'Search activity' : 'Search payments'
   return (
     <>
       <p className="row-sub">
-        {CLUSTERS[cluster].label} · {shortAddress(address)} · {cluster === 'mainnet' ? 'Payments and swaps' : 'Kanjo payments'}
+        {shortAddress(address)} · {a.swapsHere ? 'Payments and swaps' : 'Kanjo payments'}
       </p>
       <div className="asset-search">
         <Icon name="magnifying-glass" />
@@ -134,7 +148,11 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
             </div>
           ) : null}
           {swaps.partial ? <p className="body-sm">Some swaps may be missing or out of date.</p> : null}
-          {only && !swaps.groups.length && swaps.history.data ? <p className="body-sm">No matching swaps in the loaded dates.</p> : null}
+          {only && !swaps.groups.length && swaps.history.data ? (
+            <p className="body-sm">
+              {a.searching || swaps.history.hasNextPage ? 'No matching swaps in the loaded dates.' : a.empty.title}
+            </p>
+          ) : null}
           {(only ? swaps.groups : swaps.groups.slice(0, 3)).map((g) => (
             <article key={g.id}>
               <button
@@ -149,7 +167,10 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
                   <span className="row-sub">{g.note}</span>
                 </span>
                 <span className="row-end">
-                  <span className="row-title tnum">{g.amount} ›</span>
+                  <span className="row-title tnum">
+                    {g.lines.length === 1 ? '+' + g.got + ' ' + g.into : g.amount} ›
+                  </span>
+                  {g.lines.length === 1 ? <span className="row-sub tnum">{g.amount}</span> : null}
                 </span>
               </button>
               {g.id === swaps.selected ? (
@@ -187,11 +208,11 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
             </button>
           ) : null}
           {swaps.groups.length || swaps.summary ? (
-            <>
+            <Credits>
               <PriceCredit locale={LOCALE} at={swaps.at} />
-              <TerminalCredit locale={LOCALE} at={swaps.at} />
+              {cluster === 'mainnet' ? <TerminalCredit locale={LOCALE} at={swaps.at} /> : null}
               <RpcCredit cluster={cluster} locale={LOCALE} at={null} />
-            </>
+            </Credits>
           ) : null}
         </section>
       ) : null}
@@ -205,20 +226,18 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
       ) : null}
       {!only && feed.isPending ? (
         <SkeletonRows count={4} />
-      ) : !only && !feed.isError && !a.groups.length && !(showSwaps && (swaps.groups.length || swaps.history.isPending)) ? (
+      ) : !only &&
+        !feed.isError &&
+        !a.groups.length &&
+        !(showSwaps && (swaps.groups.length || swaps.history.isPending)) ? (
         <div className="bill-card">
-          <h2 className="title">{a.empty}</h2>
-          <p className="body-sm">
-            {a.filter === 'All' && !a.input
-              ? cluster === 'mainnet'
-                ? 'Your payments, requests and swaps will appear here.'
-                : 'Your requests and payments will appear here.'
-              : 'Try another search or filter.'}
-          </p>
-          {a.filter === 'All' && !a.input ? (
-            <Link className="button" to="/request">
-              Request money
-            </Link>
+          <h2 className="title">{a.empty.title}</h2>
+          {!a.searching ? (
+            start ? (
+              <Link className="button" to={start[1]}>
+                {start[0]}
+              </Link>
+            ) : null
           ) : (
             <button
               className="button secondary"
@@ -247,9 +266,17 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
             </div>
           </section>
         ))}
-      {!only && a.groups.length && cluster === 'mainnet' ? <PriceCredit locale={LOCALE} at={null} /> : null}
+      {!only && a.groups.length && cluster === 'mainnet' ? (
+        <Credits>
+          <PriceCredit locale={LOCALE} at={null} />
+        </Credits>
+      ) : null}
       {feed.hasNextPage ? (
-        <button className="button secondary" disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()}>
+        <button
+          className="button secondary"
+          disabled={feed.isFetchingNextPage}
+          onClick={() => void feed.fetchNextPage()}
+        >
           Show earlier activity
         </button>
       ) : null}

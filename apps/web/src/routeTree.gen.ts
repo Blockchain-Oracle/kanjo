@@ -28,6 +28,7 @@ import { Route as ReceiveRouteImport } from './routes/receive'
 import { Route as RequestRouteImport } from './routes/request'
 import { Route as ScanRouteImport } from './routes/scan'
 import { Route as SendRouteImport } from './routes/send'
+import { Route as SplitRouteImport } from './routes/split'
 import { Route as TestFundsRouteImport } from './routes/test-funds'
 import { Route as TradeRouteImport } from './routes/trade'
 import { Route as WelcomeRouteImport } from './routes/welcome'
@@ -35,6 +36,7 @@ import { Route as YouRouteImport } from './routes/you'
 import { Route as BIdRouteImport } from './routes/b.$id'
 import { Route as CIdRouteImport } from './routes/c.$id'
 import { Route as RIdRouteImport } from './routes/r.$id'
+import { Route as SplitIdRouteImport } from './routes/split_.$id'
 import { Route as TokenRefRouteImport } from './routes/token.$ref'
 import { Route as RIdRefundRefundIdRouteImport } from './routes/r.$id_.refund.$refundId'
 
@@ -133,6 +135,11 @@ const SendRoute = SendRouteImport.update({
   path: '/send',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SplitRoute = SplitRouteImport.update({
+  id: '/split',
+  path: '/split',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TestFundsRoute = TestFundsRouteImport.update({
   id: '/test-funds',
   path: '/test-funds',
@@ -168,6 +175,11 @@ const RIdRoute = RIdRouteImport.update({
   path: '/r/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SplitIdRoute = SplitIdRouteImport.update({
+  id: '/split_/$id',
+  path: '/split/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TokenRefRoute = TokenRefRouteImport.update({
   id: '/token/$ref',
   path: '/token/$ref',
@@ -199,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/request': typeof RequestRoute
   '/scan': typeof ScanRoute
   '/send': typeof SendRoute
+  '/split': typeof SplitRoute
   '/test-funds': typeof TestFundsRoute
   '/trade': typeof TradeRoute
   '/welcome': typeof WelcomeRoute
@@ -206,6 +219,7 @@ export interface FileRoutesByFullPath {
   '/b/$id': typeof BIdRoute
   '/c/$id': typeof CIdRoute
   '/r/$id': typeof RIdRoute
+  '/split/$id': typeof SplitIdRoute
   '/token/$ref': typeof TokenRefRoute
   '/r/$id/refund/$refundId': typeof RIdRefundRefundIdRoute
 }
@@ -229,6 +243,7 @@ export interface FileRoutesByTo {
   '/request': typeof RequestRoute
   '/scan': typeof ScanRoute
   '/send': typeof SendRoute
+  '/split': typeof SplitRoute
   '/test-funds': typeof TestFundsRoute
   '/trade': typeof TradeRoute
   '/welcome': typeof WelcomeRoute
@@ -236,6 +251,7 @@ export interface FileRoutesByTo {
   '/b/$id': typeof BIdRoute
   '/c/$id': typeof CIdRoute
   '/r/$id': typeof RIdRoute
+  '/split/$id': typeof SplitIdRoute
   '/token/$ref': typeof TokenRefRoute
   '/r/$id/refund/$refundId': typeof RIdRefundRefundIdRoute
 }
@@ -260,6 +276,7 @@ export interface FileRoutesById {
   '/request': typeof RequestRoute
   '/scan': typeof ScanRoute
   '/send': typeof SendRoute
+  '/split': typeof SplitRoute
   '/test-funds': typeof TestFundsRoute
   '/trade': typeof TradeRoute
   '/welcome': typeof WelcomeRoute
@@ -267,6 +284,7 @@ export interface FileRoutesById {
   '/b/$id': typeof BIdRoute
   '/c/$id': typeof CIdRoute
   '/r/$id': typeof RIdRoute
+  '/split_/$id': typeof SplitIdRoute
   '/token/$ref': typeof TokenRefRoute
   '/r/$id_/refund/$refundId': typeof RIdRefundRefundIdRoute
 }
@@ -292,6 +310,7 @@ export interface FileRouteTypes {
     | '/request'
     | '/scan'
     | '/send'
+    | '/split'
     | '/test-funds'
     | '/trade'
     | '/welcome'
@@ -299,6 +318,7 @@ export interface FileRouteTypes {
     | '/b/$id'
     | '/c/$id'
     | '/r/$id'
+    | '/split/$id'
     | '/token/$ref'
     | '/r/$id/refund/$refundId'
   fileRoutesByTo: FileRoutesByTo
@@ -322,6 +342,7 @@ export interface FileRouteTypes {
     | '/request'
     | '/scan'
     | '/send'
+    | '/split'
     | '/test-funds'
     | '/trade'
     | '/welcome'
@@ -329,6 +350,7 @@ export interface FileRouteTypes {
     | '/b/$id'
     | '/c/$id'
     | '/r/$id'
+    | '/split/$id'
     | '/token/$ref'
     | '/r/$id/refund/$refundId'
   id:
@@ -352,6 +374,7 @@ export interface FileRouteTypes {
     | '/request'
     | '/scan'
     | '/send'
+    | '/split'
     | '/test-funds'
     | '/trade'
     | '/welcome'
@@ -359,6 +382,7 @@ export interface FileRouteTypes {
     | '/b/$id'
     | '/c/$id'
     | '/r/$id'
+    | '/split_/$id'
     | '/token/$ref'
     | '/r/$id_/refund/$refundId'
   fileRoutesById: FileRoutesById
@@ -383,6 +407,7 @@ export interface RootRouteChildren {
   RequestRoute: typeof RequestRoute
   ScanRoute: typeof ScanRoute
   SendRoute: typeof SendRoute
+  SplitRoute: typeof SplitRoute
   TestFundsRoute: typeof TestFundsRoute
   TradeRoute: typeof TradeRoute
   WelcomeRoute: typeof WelcomeRoute
@@ -390,6 +415,7 @@ export interface RootRouteChildren {
   BIdRoute: typeof BIdRoute
   CIdRoute: typeof CIdRoute
   RIdRoute: typeof RIdRoute
+  SplitIdRoute: typeof SplitIdRoute
   TokenRefRoute: typeof TokenRefRoute
   RIdRefundRefundIdRoute: typeof RIdRefundRefundIdRoute
 }
@@ -529,6 +555,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SendRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/split': {
+      id: '/split'
+      path: '/split'
+      fullPath: '/split'
+      preLoaderRoute: typeof SplitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/test-funds': {
       id: '/test-funds'
       path: '/test-funds'
@@ -578,6 +611,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/split_/$id': {
+      id: '/split_/$id'
+      path: '/split/$id'
+      fullPath: '/split/$id'
+      preLoaderRoute: typeof SplitIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/token/$ref': {
       id: '/token/$ref'
       path: '/token/$ref'
@@ -615,6 +655,7 @@ const rootRouteChildren: RootRouteChildren = {
   RequestRoute: RequestRoute,
   ScanRoute: ScanRoute,
   SendRoute: SendRoute,
+  SplitRoute: SplitRoute,
   TestFundsRoute: TestFundsRoute,
   TradeRoute: TradeRoute,
   WelcomeRoute: WelcomeRoute,
@@ -622,6 +663,7 @@ const rootRouteChildren: RootRouteChildren = {
   BIdRoute: BIdRoute,
   CIdRoute: CIdRoute,
   RIdRoute: RIdRoute,
+  SplitIdRoute: SplitIdRoute,
   TokenRefRoute: TokenRefRoute,
   RIdRefundRefundIdRoute: RIdRefundRefundIdRoute,
 }

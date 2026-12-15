@@ -13,6 +13,7 @@ import {
   sayProblem,
 } from '@kanjo/api-client'
 import { api } from '@/lib/api'
+import { MainnetButton } from '@/ui/preferences'
 import { usePrefs, useActiveWallet, LOCALE, setPrefs } from '@/lib/prefs'
 import { useSession, isSignedIn } from '@/lib/session'
 import { stored } from '@/lib/stored'
@@ -81,11 +82,20 @@ export function Shop() {
     now = useNow()
   if (!address || !isSignedIn(address, session) || Date.parse(session?.expiresAt ?? '') <= now)
     return (
-      <Screen kind="root" tab="getpaid" narrow title="Get paid" actions={<ClusterChip cluster={cluster} short />}>
+      <Screen
+        kind="root"
+        tab="getpaid"
+        narrow
+        title="Get paid"
+        pinned={<GetPaidSwitch current="shop" />}
+        actions={<ClusterChip cluster={cluster} short />}
+      >
         <div className="stack-sm desk-narrow">
-          <GetPaidSwitch current="shop" />
           <h2 className="title">Take payments at your counter</h2>
-          <p>Use one QR code for every customer. Each sale gets its own ticket and receipt. Sign in with the wallet that receives USDC.</p>
+          <p>
+            Use one QR code for every customer. Each sale gets its own ticket and receipt. Sign in with the wallet that
+            receives USDC.
+          </p>
           <Link className="button" to="/connect" search={{ then: '/counters' }}>
             Choose a receiving wallet
           </Link>
@@ -122,7 +132,8 @@ function Seller({ address }: { address: string }) {
       await navigator.clipboard.writeText(url)
       setNotice('Link copied')
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) setNotice('Copy this link to share the counter. ' + url)
+      if (!(error instanceof DOMException && error.name === 'AbortError'))
+        setNotice('Copy this link to share the counter. ' + url)
     }
   }
   return (
@@ -133,10 +144,10 @@ function Seller({ address }: { address: string }) {
       narrow
       title={mode === 'list' ? 'Get paid' : shopTitles[mode]}
       back={mode === 'list' ? undefined : m.back}
+      pinned={mode === 'list' ? <GetPaidSwitch current="shop" /> : null}
       actions={<ClusterChip cluster={cluster} short />}
     >
       <div className="stack-sm desk-narrow bill shop-panel">
-        {mode === 'list' ? <GetPaidSwitch current="shop" /> : null}
         {m.error && (
           <>
             <p role="alert">{m.error}</p>
@@ -199,7 +210,10 @@ function Seller({ address }: { address: string }) {
             </div>
             {m.fixed && <Input label="Price" currency={m.currency} value={m.price} change={m.setPrice} />}
             <div className="bill-card">
-              <p>Every checkout locks a fresh USDC amount. This counter will always pay this {CLUSTERS[cluster].label} wallet.</p>
+              <p>
+                Every checkout locks a fresh USDC amount. This counter will always pay this {CLUSTERS[cluster].label}{' '}
+                wallet.
+              </p>
               <p className="mono">{address}</p>
             </div>
             <button className="button" disabled={!m.canCreate} onClick={() => void m.create()}>
@@ -238,7 +252,11 @@ function Seller({ address }: { address: string }) {
                     {notice && <p role="status">{notice}</p>}
                   </>
                 )}
-                <button className={c.paused ? 'button' : 'button tonal'} disabled={m.busy} onClick={() => void m.pause()}>
+                <button
+                  className={c.paused ? 'button' : 'button tonal'}
+                  disabled={m.busy}
+                  onClick={() => void m.pause()}
+                >
                   {c.paused ? 'Resume counter' : 'Pause counter'}
                 </button>
               </div>
@@ -249,7 +267,9 @@ function Seller({ address }: { address: string }) {
           <>
             <h2 className="title">{c.name}</h2>
             <Input label="Order name" placeholder="Table 4" value={m.order} change={m.setOrder} />
-            <p className="shop-sub">Anyone scanning this code can see open order names and prices. Leave out personal details.</p>
+            <p className="shop-sub">
+              Anyone scanning this code can see open order names and prices. Leave out personal details.
+            </p>
             <Input label="Order total" currency={c.currency} value={m.price} change={m.setPrice} />
             <p className="shop-sub">Customers choose an order instead of the usual price while any orders are open.</p>
             <button className="button" disabled={!m.canRing} onClick={() => void m.ring()}>
@@ -263,10 +283,21 @@ function Seller({ address }: { address: string }) {
         {mode === 'sales' && (
           <>
             <h2 className="title">{c?.name ?? 'All counters'}</h2>
-            <Input label="Search charges" placeholder="Name or ticket number" search value={m.search} change={m.setSearch} />
+            <Input
+              label="Search charges"
+              placeholder="Name or ticket number"
+              search
+              value={m.search}
+              change={m.setSearch}
+            />
             <div className="shop-options">
               {SALES_FILTERS.map((key) => (
-                <Choice key={key} name={saleFilterNames[key]} active={m.filter === key} choose={() => m.setFilter(key)} />
+                <Choice
+                  key={key}
+                  name={saleFilterNames[key]}
+                  active={m.filter === key}
+                  choose={() => m.setFilter(key)}
+                />
               ))}
             </div>
           </>
@@ -315,7 +346,11 @@ function Seller({ address }: { address: string }) {
               </div>
             ))}
             {mode === 'sales' && m.sales.hasNextPage && (
-              <button className="button secondary" disabled={m.sales.isFetchingNextPage} onClick={() => void m.sales.fetchNextPage()}>
+              <button
+                className="button secondary"
+                disabled={m.sales.isFetchingNextPage}
+                onClick={() => void m.sales.fetchNextPage()}
+              >
                 Load more
               </button>
             )}
@@ -336,7 +371,9 @@ export function Checkout({ id }: { id: string }) {
       <div className="stack-sm desk-narrow bill shop-panel">
         {q.counter.isError || q.counter.isPaused ? (
           <>
-            <p role="alert">{sayProblem(q.counter.error, 'Can’t check the counter. Confirm the link and connection.')}</p>
+            <p role="alert">
+              {sayProblem(q.counter.error, 'Can’t check the counter. Confirm the link and connection.')}
+            </p>
             <button className="button secondary" onClick={() => void q.counter.refetch()}>
               Try again
             </button>
@@ -360,15 +397,24 @@ export function Checkout({ id }: { id: string }) {
                   You’re on {CLUSTERS[cluster].label}. This counter uses {CLUSTERS[c.cluster].label}.
                   {c.cluster === 'mainnet' ? ' Mainnet uses real funds.' : ''}
                 </p>
-                <button className="button" onClick={() => setPrefs({ cluster: c.cluster })}>
-                  Switch to {CLUSTERS[c.cluster].label}
-                </button>
+                {c.cluster === 'mainnet' ? (
+                  <MainnetButton />
+                ) : (
+                  <button className="button" onClick={() => setPrefs({ cluster: 'devnet' })}>
+                    Switch to Devnet
+                  </button>
+                )}
               </>
             ) : c.orders.length ? (
               <>
                 <h3 className="title">{c.orders.length === 1 ? 'Confirm your order' : 'Choose your order'}</h3>
                 {c.orders.map((o) => (
-                  <button key={o.id} className="shop-order bill-card" disabled={o.status !== 'open'} onClick={() => review(o.id)}>
+                  <button
+                    key={o.id}
+                    className="shop-order bill-card"
+                    disabled={o.status !== 'open'}
+                    onClick={() => review(o.id)}
+                  >
                     <span>
                       {o.order} · No. {o.ticket}
                     </span>
@@ -385,7 +431,9 @@ export function Checkout({ id }: { id: string }) {
                 ) : (
                   <Input label="Amount" currency={c.currency} value={q.input} change={q.setInput} />
                 )}
-                <p className="shop-sub">Continue to get a ticket and review the USDC amount before approving payment.</p>
+                <p className="shop-sub">
+                  Continue to get a ticket and review the USDC amount before approving payment.
+                </p>
                 <button className="button" disabled={q.disabled} onClick={() => void q.create()}>
                   {q.busy ? 'Checking price…' : 'Continue to review'}
                 </button>

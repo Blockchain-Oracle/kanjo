@@ -7,14 +7,20 @@
 import { sayProblem } from '@kanjo/api-client'
 import { CLUSTERS, WalletProblem, fromBase58, signatureBytes, signInOutput, type ClusterId } from '@kanjo/domain'
 import { PrivyProvider, useLoginWithOAuth, usePrivy } from '@privy-io/react-auth'
-import { useCreateWallet, useExportWallet, useSignTransaction, useSignMessage, useWallets } from '@privy-io/react-auth/solana'
+import {
+  useCreateWallet,
+  useExportWallet,
+  useSignTransaction,
+  useSignMessage,
+  useWallets,
+} from '@privy-io/react-auth/solana'
 import { createSignInMessageText } from '@solana/wallet-standard-util'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { addWallet, resolveTheme, usePrefs } from '@/lib/prefs'
 import { Icon } from '@/ui/marks'
-import { ClusterChip, Label, Problem, StatusBlock } from '@/ui/parts'
-import { DockSlot, Screen } from '@/ui/screen'
+import { Opening } from '@/ui/connect-sheet'
+import { Problem } from '@/ui/parts'
 
 import { completeSignIn, issueSignIn } from './auth'
 import { EXPORT_MARK } from './pending'
@@ -158,75 +164,51 @@ function CreateFlow({ cluster, onConfirmed, onCancel }: CreateProps) {
 
   if (ready && authenticated && user && !user.google) {
     return (
-      <Screen kind="pushed" title="Switch accounts" back="/connect" narrow>
-        <div className="stack desk-narrow">
-          <StatusBlock glyph="key" title="This account doesn’t use Google">
-            A different account is signed in on this browser. To use Google, sign out of that account first.
-          </StatusBlock>
-          {problem ? <Problem>{problem}</Problem> : null}
-          <button type="button" className="button" onClick={() => void switchAccount()}>
-            Sign out and choose again
-          </button>
-          <button type="button" className="button secondary" onClick={() => onCancel(null)}>
-            Go back
-          </button>
-        </div>
-      </Screen>
+      <div className="stack-sm">
+        <h2 className="title">Switch accounts</h2>
+        <p>
+          This account doesn’t use Google. A different account is signed in on this browser. To use Google, sign out of
+          that account first.
+        </p>
+        {problem ? <Problem>{problem}</Problem> : null}
+        <button type="button" className="button" onClick={() => void switchAccount()}>
+          Sign out and choose again
+        </button>
+        <button type="button" className="button secondary" onClick={() => onCancel(null)}>
+          Use another way
+        </button>
+      </div>
     )
   }
 
   if (!ready || !authenticated || !walletsReady || !embedded) {
     return (
-      <Screen kind="pushed" title="Connect wallet" back="/connect" narrow>
-        <div className="stack desk-narrow" aria-busy="true">
-          <StatusBlock glyph="spinner-gap" title={authenticated ? 'Getting your wallet' : 'Opening Google'}>
-            {authenticated ? 'This takes a few seconds.' : 'Sign in with Google to create or recover your Kanjo wallet.'}
-          </StatusBlock>
-        </div>
-      </Screen>
+      <Opening title={authenticated ? 'Getting your wallet' : 'Opening Google'}>
+        {authenticated ? 'This takes a few seconds.' : 'Sign in with Google to create or recover your Kanjo wallet.'}
+      </Opening>
     )
   }
 
   return (
-    <Screen
-      kind="pushed"
-      title="Your wallet"
-      back="/connect"
-      narrow
-      slotted
-      dock={
-        <>
-          <button type="button" className="button" disabled={signing} onClick={() => void confirm()}>
-            {signing ? <Icon name="spinner-gap" className="spin" /> : null}
-            {signing ? 'Signing in' : 'Confirm this address'}
-          </button>
-          <button type="button" className="button secondary" disabled={signing} onClick={() => onCancel(null)}>
-            Use another way
-          </button>
-        </>
-      }
-    >
-      <div className="stack desk-narrow">
-        {problem ? <Problem>{problem}</Problem> : null}
-        <StatusBlock glyph="key" tone="ember" title="Check your address">
-          If you’ve used Kanjo before, check that this is the address you recognise. Requests and deposits go here.
-        </StatusBlock>
-        <div className="card">
-          <div className="card-head">
-            <Label>Wallet address</Label>
-            <ClusterChip cluster={cluster} />
-          </div>
-          <p className="mono address-full" style={{ padding: '0 10px 12px' }}>
-            {embedded.address}
-          </p>
-        </div>
-        <p className="body-sm">Use the same Google account to return to this wallet. You’ll approve each payment separately.</p>
-        <button type="button" className="button secondary" disabled={signing} onClick={() => void switchAccount()}>
-          Sign out and choose another account
-        </button>
-        <DockSlot />
-      </div>
-    </Screen>
+    <div className="stack-sm">
+      <h2 className="title">Check your address</h2>
+      {problem ? <Problem>{problem}</Problem> : null}
+      <p>If you’ve used Kanjo before, check that this is the address you recognise. Requests and deposits go here.</p>
+      <p className="mono address-full">{embedded.address}</p>
+      <p className="body-sm">
+        Use the same Google account to return to this wallet. You’ll approve each payment separately.
+      </p>
+      <button type="button" className="button" disabled={signing} onClick={() => void confirm()}>
+        {signing ? <Icon name="spinner-gap" className="spin" /> : null}
+        {signing ? 'Signing in' : 'Confirm this address'}
+      </button>
+      <button type="button" className="button secondary" disabled={signing} onClick={() => onCancel(null)}>
+        Use another way
+      </button>
+      <button type="button" className="text-button" disabled={signing} onClick={() => void switchAccount()}>
+        Sign out and choose another account
+      </button>
+    </div>
   )
 }
 

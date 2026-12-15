@@ -3,13 +3,12 @@
  * current cluster and its value, a check on the active one, and "Add a wallet". Choosing one
  * switches every screen to it at once.
  */
-import { money, shortAddress, summarizeWallet, tokenAmount } from '@kanjo/domain'
+import { clusterOf, isTestWallet, money, shortAddress, summarizeWallet, tokenAmount } from '@kanjo/domain'
 import { useQueries } from '@tanstack/react-query'
 import { Link, useRouter } from '@tanstack/react-router'
 
 import { queries } from '@/lib/api'
-import { clusterName } from '@/lib/format'
-import { setPrefs, usePrefs } from '@/lib/prefs'
+import { switchWallet, usePrefs } from '@/lib/prefs'
 import { useView } from '@/lib/view'
 
 import { Icon } from './marks'
@@ -17,11 +16,15 @@ import { Avatar, Credits, PriceCredit, RpcCredit } from './parts'
 import { Sheet } from './sheet'
 
 export function WalletsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { wallets, active } = usePrefs()
+  const prefs = usePrefs()
+  const { wallets, active } = prefs
   const view = useView()
   const router = useRouter()
   const results = useQueries({
-    queries: wallets.map((wallet) => ({ ...queries.holdings(view.cluster, wallet.address), enabled: open })),
+    queries: wallets.map((wallet) => ({
+      ...queries.holdings(clusterOf(wallet, prefs), wallet.address),
+      enabled: open,
+    })),
   })
   const answered = results.find((result) => result.data)?.data
   const fetchedAt = answered?.fetchedAt ?? null
@@ -57,13 +60,15 @@ export function WalletsSheet({ open, onClose }: { open: boolean; onClose: () => 
                 role="radio"
                 aria-checked={wallet.address === active}
                 onClick={() => {
-                  setPrefs({ active: wallet.address })
+                  switchWallet(wallet.address)
                   onClose()
                 }}
               >
                 <Avatar address={wallet.address} />
                 <span className="row-main">
-                  <span className="row-title mono">{shortAddress(wallet.address)}</span>
+                  <span className={isTestWallet(wallet) ? 'row-title' : 'row-title mono'}>
+                    {isTestWallet(wallet) ? wallet.name : shortAddress(wallet.address)}
+                  </span>
                   <span className="row-sub">{sub}</span>
                 </span>
                 <span className="tnum value-sm">
@@ -80,9 +85,7 @@ export function WalletsSheet({ open, onClose }: { open: boolean; onClose: () => 
             )
           })}
         </div>
-        <p className="body-sm">
-          Balances on {clusterName(view.cluster)}. Requests, receipts and alerts stay with the wallet that made them.
-        </p>
+        {wallets.length > 1 ? <p className="body-sm">Receipts stay with the wallet that made them.</p> : null}
         {/* Replaces the sheet's own history entry, so back from connect returns to the screen, not the sheet. */}
         <Link className="button secondary" to="/connect" replace={Boolean(router.state.location.state.sheetOpened)}>
           <Icon name="plus" />

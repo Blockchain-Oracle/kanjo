@@ -2,6 +2,7 @@
  * The shared components (S02 check 14), built on the board's CSS so markup and class names match
  * `preview/app`. Each takes plain props; navigation uses real links, so open-in-new-tab works.
  */
+import gecko from '@kanjo/tokens/coingecko.png'
 import {
   COINGECKO_CREDIT_URL,
   GECKOTERMINAL_CREDIT_URL,
@@ -10,15 +11,17 @@ import {
   amountParts,
   change as changeText,
   initials,
+  isTestWallet,
   shortAddress,
   type ClusterId,
   type FiatCurrency,
 } from '@kanjo/domain'
 import type { IconName, PayMarkName } from '@kanjo/tokens'
 import { Link, type LinkProps } from '@tanstack/react-router'
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 
 import { clusterName } from '@/lib/format'
+import { useActiveWallet } from '@/lib/prefs'
 import { useWidth } from '@/lib/view'
 
 import { Icon, PayMarks } from './marks'
@@ -79,6 +82,15 @@ export function Amount({
   )
 }
 
+/** An amount that is already words, such as "5.43 USDC", at the amount's size. */
+export function Figure({ text }: { text: string }) {
+  return (
+    <p className="amount" style={fit(useWidth(), text.length, '', '')}>
+      {text}
+    </p>
+  )
+}
+
 // The board's fluid size: the amount fills its column without wrapping (ui.js `amount`).
 function fit(width: number, whole: number, symbol: string, decimals: string) {
   const em = whole * 0.56 + (symbol ? symbol.length * 0.36 + 0.06 : 0) + decimals.length * 0.28
@@ -92,14 +104,29 @@ function fit(width: number, whole: number, symbol: string, decimals: string) {
 
 // ---------- chips, avatars, heads ----------
 
-export function ClusterChip({ cluster, short = false, className = '' }: { cluster: ClusterId; short?: boolean; className?: string }) {
+export function ClusterChip({
+  cluster,
+  short = false,
+  className = '',
+}: {
+  cluster: ClusterId
+  short?: boolean
+  className?: string
+}) {
+  const wallet = useActiveWallet()
   return (
     <span
       className={`chip ${cluster === 'devnet' ? 'chip-test' : ''} ${className}`.trim()}
       title={clusterName(cluster)}
       aria-label={cluster === 'devnet' ? `${clusterName(cluster)}, test money` : clusterName(cluster)}
     >
-      {cluster === 'devnet' ? 'Test money' : short ? CLUSTERS[cluster].label : clusterName(cluster)}
+      {cluster === 'devnet'
+        ? wallet && !isTestWallet(wallet)
+          ? 'Devnet'
+          : 'Test money'
+        : short
+          ? CLUSTERS[cluster].label
+          : clusterName(cluster)}
     </span>
   )
 }
@@ -131,8 +158,9 @@ export function Change({ value, locale }: { value: number | null | undefined; lo
   const result = changeText(value, locale)
   if (!result) return <span className="muted">No change data</span>
   return (
-    <span className={`${result.direction} nowrap`} aria-label={result.label}>
-      <Icon name={result.direction === 'up' ? 'arrow-up' : 'arrow-down'} size="sm" /> {result.text}
+    <span className={`${result.direction} nowrap tnum`} aria-label={result.label}>
+      {{ up: '+', down: '−', flat: '' }[result.direction]}
+      {result.text}
     </span>
   )
 }
@@ -237,7 +265,30 @@ export function Credits({ children }: { children: ReactNode }) {
   return <p className="credit credits">{children}</p>
 }
 
-/** "Price data by CoinGecko · 2 minutes ago" (S02 check 15, R4). */
+/** A sentence that names CoinGecko, with CoinGecko's own mark in front of the name. */
+export function GeckoText({ text }: { text: string }) {
+  return text.split('CoinGecko').map((part, i) => (
+    <Fragment key={i}>
+      {i ? (
+        <span className="gecko">
+          <img src={gecko} alt="" width={14} height={14} /> CoinGecko
+        </span>
+      ) : null}
+      {part}
+    </Fragment>
+  ))
+}
+
+/** CoinGecko's own mark and name, linked: the one way the app names its price source. */
+export function GeckoLink() {
+  return (
+    <a className="gecko" href={COINGECKO_CREDIT_URL} target="_blank" rel="noopener">
+      <img src={gecko} alt="" width={14} height={14} /> <span>CoinGecko</span>
+    </a>
+  )
+}
+
+/** "Prices by CoinGecko · 2 minutes ago" (S02 check 15, R4). */
 export function PriceCredit({
   at,
   stale = false,
@@ -251,10 +302,7 @@ export function PriceCredit({
 }) {
   return (
     <span className="credit-line">
-      {prefix}Price data by{' '}
-      <a href={COINGECKO_CREDIT_URL} target="_blank" rel="noopener">
-        CoinGecko
-      </a>
+      {prefix}Prices by <GeckoLink />
       <Age at={at} locale={locale} prefix={stale ? 'last update ' : ''} />
     </span>
   )
@@ -267,13 +315,21 @@ export function TerminalCredit({ at, locale }: { at: string | number | null | un
       <a href={GECKOTERMINAL_CREDIT_URL} target="_blank" rel="noopener">
         GeckoTerminal
       </a>
-      , a CoinGecko product
+      <GeckoText text={', a CoinGecko product'} />
       <Age at={at} locale={locale} />
     </span>
   )
 }
 
-export function RpcCredit({ cluster, at, locale }: { cluster: ClusterId; at: string | number | null | undefined; locale: string }) {
+export function RpcCredit({
+  cluster,
+  at,
+  locale,
+}: {
+  cluster: ClusterId
+  at: string | number | null | undefined
+  locale: string
+}) {
   return (
     <span className="credit-line">
       Balances from {clusterName(cluster)} RPC
@@ -289,7 +345,7 @@ export function ReceiptRows({ rows }: { rows: Array<[string, ReactNode] | null |
         .filter((row): row is [string, ReactNode] => Boolean(row))
         .map(([name, value]) => (
           <div key={name} style={{ display: 'contents' }}>
-            <dt className="label">/ {name}</dt>
+            <dt className="label">{name}</dt>
             <dd>{value}</dd>
           </div>
         ))}
@@ -352,6 +408,7 @@ export function Row({
   externalHref,
   onClick,
   disabled = false,
+  busy = false,
 }: {
   glyph: IconName
   title: ReactNode
@@ -362,6 +419,8 @@ export function Row({
   externalHref?: string
   onClick?: () => void
   disabled?: boolean
+  /** Its own work is running: a spinner in place of the chevron. */
+  busy?: boolean
 }) {
   const indicator = disabled ? 'lock-simple' : externalHref ? 'arrow-square-out' : 'caret-right'
   const body = (
@@ -373,7 +432,11 @@ export function Row({
         <span className={`row-title ${tone === 'fail' ? 'fail-text' : ''}`.trim()}>{title}</span>
         {sub ? <span className="row-sub">{sub}</span> : null}
       </span>
-      {end ?? (link || externalHref || onClick ? <Icon name={indicator} className="chev" /> : null)}
+      {busy ? (
+        <Icon name="spinner-gap" className="chev spin" />
+      ) : (
+        (end ?? (link || externalHref || onClick ? <Icon name={indicator} className="chev" /> : null))
+      )}
     </>
   )
   if (externalHref && !disabled) {
@@ -392,7 +455,7 @@ export function Row({
   }
   if (onClick) {
     return (
-      <button type="button" className="row" onClick={onClick} aria-disabled={disabled || undefined} disabled={disabled}>
+      <button type="button" className="row" onClick={onClick} aria-busy={busy || undefined} disabled={disabled || busy}>
         {body}
       </button>
     )
@@ -463,9 +526,14 @@ export function Option({
   title,
   sub,
   facts = [],
+  chevron = false,
+  disabled = false,
   onSelect,
 }: {
-  checked: boolean
+  checked?: boolean
+  /** A way to go somewhere rather than a choice: a chevron instead of the radio. */
+  chevron?: boolean
+  disabled?: boolean
   glyph: IconName
   tone?: '' | 'ember'
   title: string
@@ -474,7 +542,14 @@ export function Option({
   onSelect: () => void
 }) {
   return (
-    <button type="button" className="option" role="radio" aria-checked={checked} onClick={onSelect}>
+    <button
+      type="button"
+      className="option"
+      role={chevron ? undefined : 'radio'}
+      aria-checked={chevron ? undefined : Boolean(checked)}
+      disabled={disabled}
+      onClick={onSelect}
+    >
       <span className={`row-icon ${tone}`.trim()}>
         <Icon name={glyph} />
       </span>
@@ -491,16 +566,32 @@ export function Option({
           </span>
         ) : null}
       </span>
-      <span className="radio">
-        <Icon name="check" />
-      </span>
+      {chevron ? (
+        <Icon name="caret-right" className="chev" />
+      ) : (
+        <span className="radio">
+          <Icon name="check" />
+        </span>
+      )}
     </button>
   )
 }
 
 export type StepState = 'done' | 'waiting' | 'checking' | 'todo'
 
-export function Step({ n, state, title, sub, action }: { n: number; state: StepState; title: string; sub: ReactNode; action?: ReactNode }) {
+export function Step({
+  n,
+  state,
+  title,
+  sub,
+  action,
+}: {
+  n: number
+  state: StepState
+  title: string
+  sub: ReactNode
+  action?: ReactNode
+}) {
   return (
     <li className={`step ${state === 'done' ? 'done' : state === 'todo' ? '' : 'waiting'}`.trim()}>
       <span className="step-dot">
@@ -523,7 +614,16 @@ export function Step({ n, state, title, sub, action }: { n: number; state: StepS
 
 // ---------- the wallet chip ----------
 
-export function WalletChip({ address, onOpen, plain = false }: { address: string | null; onOpen: () => void; plain?: boolean }) {
+export function WalletChip({
+  address,
+  name,
+  onOpen,
+}: {
+  address: string | null
+  /** Shown in place of the address: "Test wallet". */
+  name?: string | null
+  onOpen: () => void
+}) {
   if (!address) {
     return (
       <Link className="wallet-chip" to="/connect" aria-label="Connect wallet">
@@ -537,13 +637,13 @@ export function WalletChip({ address, onOpen, plain = false }: { address: string
   return (
     <button
       type="button"
-      className={`wallet-chip ${plain ? 'plain' : ''}`.trim()}
+      className="wallet-chip"
       onClick={onOpen}
       aria-haspopup="dialog"
       aria-label={`Wallet ${shortAddress(address)}, switch wallet`}
     >
-      {plain ? null : <span className="avatar sm">{initials(address)}</span>}
-      {shortAddress(address)}
+      <span className="avatar sm">{initials(address)}</span>
+      <span className="chip-text">{name || shortAddress(address)}</span>
       <Icon name="caret-down" />
     </button>
   )

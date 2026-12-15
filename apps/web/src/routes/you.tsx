@@ -1,10 +1,10 @@
-import { NetworkSheet, CurrencySheet } from '@/ui/preferences'
 /**
  * You (S02 checks 33–35): network, display currency, theme, hidden balances and the wallets in this
- * browser. Every change applies at once and survives a reload.
+ * browser, behind Kanjo's mark on every tab. Help holds only help: shops live in Get paid, and exports in
+ * Activity. Every change applies at once and survives a reload.
  */
 import { sayProblem } from '@kanjo/api-client'
-import { COINGECKO_CREDIT_URL, GECKOTERMINAL_CREDIT_URL, currencyName, shortAddress } from '@kanjo/domain'
+import { GECKOTERMINAL_CREDIT_URL, currencyName, isTestWallet, shortAddress } from '@kanjo/domain'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { lazy, Suspense, useState } from 'react'
 
@@ -14,7 +14,7 @@ import { useView } from '@/lib/view'
 import { disconnectWallet } from '@/wallets/auth'
 import { pendingExport } from '@/wallets/pending'
 import { Icon } from '@/ui/marks'
-import { Avatar, ClusterChip, CopyButton, Credits, Group, Problem, Row, Switch } from '@/ui/parts'
+import { Avatar, ClusterChip, CopyButton, Credits, GeckoLink, Group, Problem, Row, Switch, GeckoText } from '@/ui/parts'
 import { Screen } from '@/ui/screen'
 import { Sheet } from '@/ui/sheet'
 
@@ -39,6 +39,7 @@ function You() {
   const [problem, setProblem] = useState<string | null>(null)
   const [exporting, setExporting] = useState(pendingExport)
   const shownTheme = resolveTheme(prefs.theme)
+  const test = isTestWallet(wallet)
 
   const disconnect = async () => {
     if (!wallet) return
@@ -53,13 +54,13 @@ function You() {
   }
 
   return (
-    <Screen kind="pushed" tab="you" title="You" back="/" narrow onWallets={() => open('wallets')}>
+    <Screen kind="pushed" tab="you" title="You" back="/" narrow>
       <div className="stack desk-narrow you">
         {wallet ? (
           <section className="profile">
             <Avatar address={wallet.address} />
             <div className="row-main">
-              <p className="row-title">Your wallet</p>
+              <p className="row-title">{test ? wallet.name : 'Your wallet'}</p>
               <p className="mono">
                 {shortAddress(wallet.address)}
                 <CopyButton text={wallet.address} />
@@ -86,13 +87,7 @@ function You() {
         )}
         {problem ? <Problem>{problem}</Problem> : null}
 
-        <Group title="Wallet">
-          <Row
-            glyph="globe"
-            title="Network"
-            sub={view.cluster === 'mainnet' ? 'Solana\u00a0Mainnet · real money' : 'Solana\u00a0Devnet · test funds'}
-            onClick={() => open('network')}
-          />
+        <Group title="Money">
           <Row
             glyph="coins"
             title="Display currency"
@@ -100,46 +95,65 @@ function You() {
             onClick={() => open('currency')}
           />
           <Row
-            glyph="circle-half"
-            title="Theme"
-            sub={prefs.theme === 'system' ? `System · ${THEME_NAMES[shownTheme]} now` : THEME_NAMES[prefs.theme]}
-            onClick={() => open('theme')}
+            glyph="globe"
+            title="Network"
+            sub={
+              test
+                ? 'Test money'
+                : view.cluster === 'mainnet'
+                  ? 'Solana\u00a0Mainnet · real money'
+                  : 'Solana\u00a0Devnet · free test tokens'
+            }
+            onClick={() => open('network')}
           />
           <Row
             glyph="eye-slash"
             title="Hide balances"
-            sub="Also on widgets and notifications"
+            sub="On every page in this browser"
             end={<Switch on={prefs.hidden} label="Hide balances" onChange={(hidden) => setPrefs({ hidden })} />}
           />
           <Row
             glyph="wallet"
             title="Wallets"
-            sub={prefs.wallets.length ? `${prefs.wallets.length} in this browser · switch or add one` : 'None yet · add one'}
+            sub={
+              prefs.wallets.length
+                ? `${prefs.wallets.length} in this browser · switch or add one`
+                : 'None yet · add one'
+            }
             onClick={() => open('wallets')}
           />
           {wallet?.via === 'privy' ? (
-            <Row glyph="key" title="Export recovery key" sub="Privy shows your wallet's private key" onClick={() => setExporting(true)} />
+            <Row
+              glyph="key"
+              title="Export recovery key"
+              sub="Privy shows your wallet's private key"
+              onClick={() => setExporting(true)}
+            />
           ) : null}
+          <Row glyph="credit-card" title="Kanjo debit card" sub="Coming soon" />
         </Group>
 
-        <Group title="Cards">
-          <Row glyph="credit-card" title="Kanjo debit card" sub="Coming soon · Not yet available to order" />
+        <Group title="Alerts">
+          <Row glyph="bell" title="Price alerts" sub="Market moves and loan health" link={{ to: '/alerts' }} />
         </Group>
 
-        <Group title="Notifications">
-          <Row glyph="bell" title="Alerts" sub="Market moves and loan health" link={{ to: '/alerts' }} />
-          <Row glyph="hand-coins" title="Payments received" sub="View verified receipts in Activity" link={{ to: '/activity' }} />
-          <Row glyph="calendar-blank" title="Weekly digest" sub="Last seven days in Activity" link={{ to: '/activity' }} />
+        <Group title="This browser">
+          <Row
+            glyph="circle-half"
+            title="Theme"
+            sub={prefs.theme === 'system' ? `System · ${THEME_NAMES[shownTheme]} now` : THEME_NAMES[prefs.theme]}
+            onClick={() => open('theme')}
+          />
         </Group>
 
-        <Group title="Getting paid">
-          <Row glyph="tag" title="Counters" sub="Reusable QR codes and charge history" link={{ to: '/counters' }} />
-        </Group>
-
-        <Group title="Data and help">
-          <Row glyph="export" title="Export activity" sub="CSV of your receipts" link={{ to: '/export' }} />
-          <Row glyph="info" title="Data sources" sub="Prices by CoinGecko. Token checks by GeckoTerminal. Balances from Solana RPC." />
+        <Group title="Help">
           <Row glyph="question" title="Help center" sub="Wallet setup, payments and markets" externalHref={HELP_URL} />
+          <Row glyph="receipt" title="How Kanjo works" sub="The short walk-through" link={{ to: '/welcome' }} />
+          <Row
+            glyph="info"
+            title="Data sources"
+            sub={<GeckoText text={'Prices by CoinGecko. Token checks by GeckoTerminal. Balances from Solana RPC.'} />}
+          />
         </Group>
 
         {wallet ? (
@@ -149,19 +163,13 @@ function You() {
         ) : null}
 
         <Credits>
-          Price data by{' '}
-          <a href={COINGECKO_CREDIT_URL} target="_blank" rel="noopener">
-            CoinGecko
-          </a>{' '}
-          · On-chain data by{' '}
+          Prices by <GeckoLink /> · On-chain data by{' '}
           <a href={GECKOTERMINAL_CREDIT_URL} target="_blank" rel="noopener">
             GeckoTerminal
           </a>
         </Credits>
       </div>
 
-      <NetworkSheet open={sheet === 'network'} onClose={close} cluster={view.cluster} />
-      <CurrencySheet open={sheet === 'currency'} onClose={close} />
       <ThemeSheet open={sheet === 'theme'} onClose={close} />
       {exporting && wallet ? (
         <Suspense fallback={null}>

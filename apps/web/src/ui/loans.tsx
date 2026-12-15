@@ -8,6 +8,7 @@ import {
   type LoanProps,
   type StockVault,
 } from '@kanjo/api-client'
+import { MainnetButton } from '@/ui/preferences'
 import { CLUSTERS, shortAddress, percent } from '@kanjo/domain'
 import { Link } from '@tanstack/react-router'
 import { lazy, Suspense } from 'react'
@@ -15,7 +16,7 @@ import { api } from '@/lib/api'
 import { useView } from '@/lib/view'
 import { useLoan } from '@/lib/loan'
 import { useTrader } from '@/lib/trade'
-import { setPrefs, useActiveWallet } from '@/lib/prefs'
+import { useActiveWallet } from '@/lib/prefs'
 import { Logo } from './marks'
 import { ClusterChip, SkeletonRows } from './parts'
 import { Screen } from './screen'
@@ -82,7 +83,9 @@ export function LoanStrip({ home = false }: { home?: boolean }) {
   return (
     <section className="stack-sm">
       <h3 className="row-title">{list.length ? 'Your loans' : 'No loans'}</h3>
-      {q.data?.incomplete ? <p className="body-sm">Some vaults are unavailable. Check again for other positions.</p> : null}
+      {q.data?.incomplete ? (
+        <p className="body-sm">Some vaults are unavailable. Check again for other positions.</p>
+      ) : null}
       {list.map((l) => (
         <Link className="loan-entry" key={l.vaultId + '-' + l.id} to="/loan" search={{ vault: l.vaultId, id: l.id }}>
           <Logo symbol={l.vault.symbol} src={l.vault.image} />
@@ -90,7 +93,9 @@ export function LoanStrip({ home = false }: { home?: boolean }) {
             <span className="row-title">
               {l.vault.symbol} · #{l.id}
             </span>
-            <span className="body-sm">{view.hidden ? 'Balances hidden' : l.health.debt + ' USDC owed · ' + l.health.health}</span>
+            <span className="body-sm">
+              {view.hidden ? 'Balances hidden' : l.health.debt + ' USDC owed · ' + l.health.health}
+            </span>
             <span className="row-sub">
               {view.hidden ? '' : l.shown + ' locked · '}
               {l.vault.stale ? 'Last known terms' : 'Jupiter Lend'}
@@ -102,14 +107,23 @@ export function LoanStrip({ home = false }: { home?: boolean }) {
     </section>
   )
 }
-export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vaultId?: number; positionId?: number; existing?: boolean }) {
+export function Loans({
+  vaultId = 0,
+  positionId = 0,
+  existing = false,
+}: {
+  vaultId?: number
+  positionId?: number
+  existing?: boolean
+}) {
   const device = useActiveWallet()
   const list = useLoanVaults(api),
     wallet = useTrader(),
     v = list.data?.items.find((t) => t.id === vaultId)
   const view = useView(),
     devnet = view.cluster !== 'mainnet'
-  const then = (existing ? '/loan' : '/borrow') + (vaultId ? '?vault=' + vaultId + (positionId ? '&id=' + positionId : '') : '')
+  const then =
+    (existing ? '/loan' : '/borrow') + (vaultId ? '?vault=' + vaultId + (positionId ? '&id=' + positionId : '') : '')
   return (
     <Screen
       kind="pushed"
@@ -130,7 +144,9 @@ export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vault
             <LoanStrip />
             {wallet ? <Recent wallet={wallet} /> : null}
             <h2 className="title">Choose collateral</h2>
-            <p className="body-sm">Borrow USDC on Mainnet. Interest varies and your collateral can be sold if its value falls.</p>
+            <p className="body-sm">
+              Borrow USDC on Mainnet. Interest varies and your collateral can be sold if its value falls.
+            </p>
             {list.data?.incomplete ? <p className="body-sm">Some vaults are unavailable.</p> : null}
             <div>
               {list.data?.items.map((v) => (
@@ -156,7 +172,12 @@ export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vault
               </div>
             </div>
             {wallet && !devnet ? (
-              <Ticket key={wallet + ':' + vaultId + ':' + positionId} wallet={wallet} vaultId={vaultId} positionId={positionId} />
+              <Ticket
+                key={wallet + ':' + vaultId + ':' + positionId}
+                wallet={wallet}
+                vaultId={vaultId}
+                positionId={positionId}
+              />
             ) : (
               <>
                 <Terms v={v} />
@@ -164,11 +185,10 @@ export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vault
                   <div className="stack-sm">
                     <h2 className="title">Stock loans use Mainnet</h2>
                     <p className="body-sm">
-                      You can read the terms here. Borrowing locks stock tokens as collateral. Devnet test funds stay on Devnet.
+                      You can read the terms here. Borrowing locks stock tokens as collateral. Devnet test funds stay on
+                      Devnet.
                     </p>
-                    <button className="button" onClick={() => setPrefs({ cluster: 'mainnet' })}>
-                      Switch to Mainnet
-                    </button>
+                    <MainnetButton />
                   </div>
                 ) : !wallet ? (
                   <div className="stack-sm">
@@ -200,7 +220,8 @@ function Ticket(props: LoanProps) {
       <div className="stack">
         <h2 className="title">No {v.symbol} available to lock</h2>
         <p className="body-sm">
-          A loan locks your available {v.symbol} as collateral and sends USDC to this wallet. Stock already locked in a loan stays separate.
+          A loan locks your available {v.symbol} as collateral and sends USDC to this wallet. Stock already locked in a
+          loan stays separate.
         </p>
         <Link className="button" to="/trade" search={{ mint: v.mint, side: 'buy' }}>
           Buy {v.symbol}
@@ -213,7 +234,9 @@ function Ticket(props: LoanProps) {
     )
   const actions = loanModes.filter(
     (m) =>
-      m === 'add' || (m === 'repay' && t.a?.balances.debt !== '0') || ((m === 'more' || m === 'withdraw') && t.a?.balances.supply !== '0'),
+      m === 'add' ||
+      (m === 'repay' && t.a?.balances.debt !== '0') ||
+      ((m === 'more' || m === 'withdraw') && t.a?.balances.supply !== '0'),
   )
   return (
     <div className="stack">
@@ -238,7 +261,8 @@ function Ticket(props: LoanProps) {
               <>
                 {!positionId ? (
                   <p className="body-sm">
-                    This locks all available {v.symbol} in the selected wallet. A drop in price can liquidate collateral.
+                    This locks all available {v.symbol} in the selected wallet. A drop in price can liquidate
+                    collateral.
                   </p>
                 ) : null}
                 {!t.all ? (
@@ -261,8 +285,8 @@ function Ticket(props: LoanProps) {
             )}
             {(q?.all ?? t.all) && t.action === 'repay' ? (
               <p className="body-sm">
-                Jupiter Lend takes the full debt at settlement. Keep another 15 minutes of interest available. Withdraw your collateral
-                separately.
+                Jupiter Lend takes the full debt at settlement. Keep another 15 minutes of interest available. Withdraw
+                your collateral separately.
               </p>
             ) : null}
             <Facts rows={t.detail} />
@@ -317,11 +341,18 @@ function Ticket(props: LoanProps) {
             </>
           ) : null}
           {t.waiting ? (
-            <p className="body-sm">Kanjo is checking the transaction. You can leave and return here without approving again.</p>
+            <p className="body-sm">
+              Kanjo is checking the transaction. You can leave and return here without approving again.
+            </p>
           ) : null}
           {t.receipt ? (
             <>
-              <a className="button secondary" target="_blank" rel="noreferrer" href={CLUSTERS.mainnet.explorerTx(t.receipt.signature)}>
+              <a
+                className="button secondary"
+                target="_blank"
+                rel="noreferrer"
+                href={CLUSTERS.mainnet.explorerTx(t.receipt.signature)}
+              >
                 View on Solana Explorer ↗
               </a>
               <Link className="button" to="/loan">
@@ -390,7 +421,12 @@ function Recent({ wallet }: { wallet: string }) {
             )
           ) : null}
           {i.signature ? (
-            <a className="button secondary" target="_blank" rel="noreferrer" href={CLUSTERS.mainnet.explorerTx(i.signature)}>
+            <a
+              className="button secondary"
+              target="_blank"
+              rel="noreferrer"
+              href={CLUSTERS.mainnet.explorerTx(i.signature)}
+            >
               View on Solana Explorer ↗
             </a>
           ) : null}

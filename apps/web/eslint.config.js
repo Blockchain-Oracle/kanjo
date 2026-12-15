@@ -18,6 +18,11 @@ export default tseslint.config([
       ecmaVersion: 2022,
       globals: globals.browser,
     },
+    rules: {
+      // Sheets have their own open() and close() (lib/sheet.ts). Forget to ask for them and the browser's
+      // window.open and window.close answer instead, with no type error.
+      'no-restricted-globals': ['error', 'open', 'close'],
+    },
   },
   {
     // TanStack Router route files export `Route` beside their components by design; the router

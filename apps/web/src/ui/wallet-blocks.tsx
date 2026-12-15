@@ -6,12 +6,13 @@ import { pnlState, signedMoney, type ClusterId, type FiatCurrency } from '@kanjo
 import { useQuery } from '@tanstack/react-query'
 
 import { api, queries } from '@/lib/api'
+import { useSplits } from '@/lib/bills'
 import { LOCALE } from '@/lib/prefs'
 import { isSignedIn, useSession } from '@/lib/session'
 import { useNow } from '@/lib/view'
 import type { View } from '@/lib/view'
 
-import { Banner, Credits, PriceCredit, SeeAll, SectionHead, SkeletonRows } from './parts'
+import { Banner, Credits, PriceCredit, SeeAll, SectionHead, SkeletonRows, GeckoText } from './parts'
 import { ActivityRow, MarketRow } from './rows'
 
 type Pnl = Parameters<typeof pnlState>[0]
@@ -32,16 +33,17 @@ function Figure({
   if (hidden) return <span className="value-sm tnum">••••</span>
   const value = usd == null || fxRate == null ? null : usd * fxRate
   const tone = value == null ? '' : value < 0 ? 'down' : value > 0 ? 'up' : ''
-  return (
-    <span className={`value-sm tnum nowrap ${tone}`.trim()}>
-      {signedMoney(value, currency, locale)}
-    </span>
-  )
+  return <span className={`value-sm tnum nowrap ${tone}`.trim()}>{signedMoney(value, currency, locale)}</span>
 }
 
 /** Profit and loss on Solana Mainnet, from CoinGecko's on-chain trades. The sign carries direction, as on the board. */
 export function PnlStrip({ pnl, failed, view }: { pnl: Pnl | undefined; failed: boolean; view: View }) {
-  if (failed && !pnl) return <p className="body-sm dim">Profit and loss didn't load from CoinGecko.</p>
+  if (failed && !pnl)
+    return (
+      <p className="body-sm dim">
+        <GeckoText text={"Profit and loss didn't load from CoinGecko."} />
+      </p>
+    )
   if (!pnl) return null
   const state = pnlState(pnl)
   const figure = (usd: number | null) => (
@@ -51,8 +53,9 @@ export function PnlStrip({ pnl, failed, view }: { pnl: Pnl | undefined; failed: 
   if (state.kind === 'no-cost') {
     return (
       <p className="body-sm dim">
-        Profit and loss: none of the {state.traded} tokens CoinGecko sees you trade has a buy on record, so their cost
-        is unknown.
+        <GeckoText
+          text={`Profit and loss: none of the ${state.traded} tokens CoinGecko sees you trade has a buy on record, so their cost is unknown.`}
+        />
       </p>
     )
   }
@@ -62,18 +65,24 @@ export function PnlStrip({ pnl, failed, view }: { pnl: Pnl | undefined; failed: 
     <>
       <div className="pnl-strip" role="group" aria-label="Profit and loss on Solana Mainnet">
         <div className="stack-xs">
-          <span className="label">/ Unrealised</span>
+          <span className="label">Unrealised</span>
           {figure(partial ? state.unrealizedKnownUsd : state.unrealizedUsd)}
         </div>
         <div className="stack-xs">
-          <span className="label">/ Realised</span>
+          <span className="label">Realised</span>
           {figure(partial ? state.realizedKnownUsd : state.realizedUsd)}
         </div>
       </div>
       <p className="body-sm dim">
-        {partial || state.leftOut
-          ? 'At average cost, from Solana trades CoinGecko tracks. Tokens that came in by transfer are left out: their cost is unknown.'
-          : 'At average cost, from Solana trades CoinGecko tracks.'}
+        {partial || state.leftOut ? (
+          <GeckoText
+            text={
+              'At average cost, from Solana trades CoinGecko tracks. Tokens that came in by transfer are left out: their cost is unknown.'
+            }
+          />
+        ) : (
+          <GeckoText text={'At average cost, from Solana trades CoinGecko tracks.'} />
+        )}
       </p>
     </>
   )
@@ -102,7 +111,7 @@ export function Watchlist({ view, credit = true, seeAll = true }: { view: View; 
             </button>
           }
         >
-          Prices didn't load from CoinGecko.
+          <GeckoText text={"Prices didn't load from CoinGecko."} />
         </Banner>
       ) : (
         <SkeletonRows count={3} />
@@ -128,10 +137,13 @@ export function HomeActivity({ address, cluster, view }: { address: string; clus
 }
 function HomeActivityRows({ address, cluster, view }: { address: string; cluster: ClusterId; view: View }) {
   const rates = useQuery(queries.rates())
-  const a = useActivity(api, { cluster, address, currency: view.currency }, LOCALE, view.hidden)
+  const a = useActivity(api, { cluster, address, currency: view.currency }, LOCALE, view.hidden, useSplits())
   const image = (symbol: string) => rates.data?.value.coins[symbol === 'SOL' ? 'solana' : 'usd-coin']?.image
   const waiting = a.groups.find(([day]) => day === 'Waiting')?.[1] ?? []
-  const recent = a.groups.filter(([day]) => day !== 'Waiting').flatMap(([, rows]) => rows).slice(0, 3)
+  const recent = a.groups
+    .filter(([day]) => day !== 'Waiting')
+    .flatMap(([, rows]) => rows)
+    .slice(0, 3)
   if (a.feed.isPending) return <SkeletonRows count={2} />
   if (a.feed.isError || (!waiting.length && !recent.length)) return null
   return (
@@ -148,7 +160,10 @@ function HomeActivityRows({ address, cluster, view }: { address: string; cluster
       ) : null}
       {recent.length ? (
         <section>
-          <SectionHead title="Recent activity" action={waiting.length ? undefined : <SeeAll to="/activity" text="See all" />} />
+          <SectionHead
+            title="Recent activity"
+            action={waiting.length ? undefined : <SeeAll to="/activity" text="See all" />}
+          />
           <div className="list">
             {recent.map((row) => (
               <ActivityRow key={row.id} row={row} fallbackImage={image(row.symbol)} />

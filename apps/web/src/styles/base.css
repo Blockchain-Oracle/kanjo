@@ -21,10 +21,23 @@ body {
     system-ui,
     sans-serif;
   font-feature-settings: 'ss01';
+  /* The design sets this font with optical sizes, which open small text up. Our files carry none, so
+     reading sizes get the spacing that gives the same measured width. Headings set their own. */
+  letter-spacing: 0.3px;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
 
+button,
+select,
+textarea,
+input {
+  letter-spacing: inherit;
+}
+.mono,
+.mono-sm {
+  letter-spacing: 0;
+}
 button,
 select,
 input {
@@ -232,6 +245,20 @@ p {
   font-size: 12px;
   line-height: 16px;
   color: var(--text-3);
+}
+.gecko {
+  white-space: nowrap;
+  text-decoration: none;
+}
+.gecko img {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+}
+.gecko span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .credit a {
   text-underline-offset: 3px;

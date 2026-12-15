@@ -41,6 +41,7 @@ function Send() {
     verified,
     fiatCurrency: currency,
     initial: to,
+    available: balance.available,
     open: (id) => void navigate({ to: '/r/$id', params: { id } }),
     setup: () => void navigate({ to: '/connect', search: { then: '/send?resume=' + stores.draft.get().key } }),
   })
@@ -115,7 +116,11 @@ function Send() {
               />
             )}
             <button className="text-button" onClick={s.toggleSaved}>
-              {s.contact ? 'Remove ' + s.contact.name + ' from saved' : s.naming ? 'Save in this browser' : 'Save recipient'}
+              {s.contact
+                ? 'Remove ' + s.contact.name + ' from saved'
+                : s.naming
+                  ? 'Save in this browser'
+                  : 'Save recipient'}
             </button>
           </>
         )}

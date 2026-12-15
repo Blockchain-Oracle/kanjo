@@ -1,15 +1,9 @@
-.guest-brand,
 .home-control,
 .asset-search,
-.guest-buttons,
 .market-tabs {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.guest-brand svg {
-  width: 26px;
-  height: 26px;
 }
 .home-control {
   min-height: 48px;
@@ -37,27 +31,16 @@
 .guest-grid:has(.asset-results) .guest-left {
   display: none;
 }
-.guest-card {
-  display: grid;
-  gap: 12px;
-  padding: 18px;
+.guest-wallet {
+  padding: 6px;
   border-radius: var(--radius-card);
-  border: 1px solid var(--line);
+  background: var(--inset);
+}
+.guest-wallet .row {
+  padding: 8px 10px;
+}
+.guest-wallet .row-icon {
   background: var(--raised);
-  box-shadow: var(--card-shadow);
-}
-.guest-card .icon-button {
-  margin: -10px;
-}
-.guest-buttons {
-  flex-wrap: wrap;
-  margin-top: 4px;
-}
-.guest-buttons .button {
-  flex: 1 1 auto;
-  min-height: 48px;
-  padding-inline: 12px;
-  white-space: nowrap;
 }
 .asset-search {
   border-radius: var(--radius-row);
@@ -136,19 +119,10 @@
   margin: 4px 0;
 }
 @media (width<=360px) {
-  .guest-brand {
-    gap: 4px;
-  }
-  .guest-brand .title {
-    font-size: 19px;
-  }
   .home-control {
     gap: 4px;
     font-size: 13px;
     padding-inline: 4px;
-  }
-  .guest-buttons .button {
-    width: 100%;
   }
   .asset-search {
     padding-inline: 12px;
@@ -174,10 +148,6 @@
   .guest-grid .guest-invest {
     display: block;
   }
-  .guest-card {
-    padding: 24px;
-    gap: 16px;
-  }
 }
 .home-control,
 .market-tabs button {
@@ -191,15 +161,6 @@
 }
 .home-control:hover {
   background: var(--state-layer);
-}
-.guest-card .icon-button {
-  margin: -8px 0;
-}
-.guest-card .spread {
-  gap: 8px;
-}
-.guest-card .body-sm {
-  margin: 0;
 }
 .guest-grid .credit-line,
 .asset-page .credit-line,
@@ -237,12 +198,6 @@
     gap: 24px;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   }
-  .guest-card {
-    padding: 18px;
-  }
-  .guest-grid .guest-buttons .button {
-    padding-inline: 8px;
-  }
   .guest-grid .actions {
     gap: 4px;
   }
@@ -252,20 +207,6 @@
   }
   .guest-grid .asset-search input {
     font-size: 15px;
-  }
-}
-@media (width<=360px) {
-  .guest-card {
-    padding: 16px;
-  }
-  .guest-buttons .button {
-    width: auto;
-    font-size: 14px;
-    padding-inline: 8px;
-    gap: 4px;
-  }
-  .guest-buttons .icon {
-    display: none;
   }
 }
 .research,
@@ -510,13 +451,16 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-@media (width>=810px) {
+/* Beside the chart only where the price and chart still have room. */
+@media (width>=1040px) {
   [data-platform='web'] .desk-split.instrument {
     display: grid;
     grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
     column-gap: clamp(24px, 5vw, 80px);
     align-items: start;
   }
+}
+@media (width>=810px) {
   .instrument .asset-orders {
     box-shadow: var(--card-shadow);
     border-radius: var(--radius-card);

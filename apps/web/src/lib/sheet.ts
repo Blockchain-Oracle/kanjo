@@ -3,12 +3,37 @@
  * Opening pushes a history entry marked as ours; closing goes back over it, or, for a sheet that
  * arrived in the link itself, replaces the URL without it.
  */
-import { useLocation, useNavigate, useRouter } from '@tanstack/react-router'
+import { redirect, useLocation, useNavigate, useRouter, type ParsedLocation } from '@tanstack/react-router'
 
 declare module '@tanstack/history' {
   interface HistoryState {
     sheetOpened?: boolean
   }
+}
+
+/** The last page shown, without its sheet: what a drawer opened by its own address sits over. */
+let page: { pathname: string; search: Record<string, unknown> } | null = null
+
+export function rememberPage({ pathname, search }: ParsedLocation) {
+  if (pathname === '/connect') return
+  const rest: Record<string, unknown> = { ...search }
+  delete rest.sheet
+  delete rest.next
+  page = { pathname, search: rest }
+}
+
+/**
+ * `/connect`, `/add`, `/receive` and `/test-funds` are drawers with an address: following a link to one opens it over
+ * the page the person is on, and a link from outside opens it over Home. `next` is where
+ * connecting or the faucet goes on to.
+ */
+export function openOverPage(sheet: 'connect' | 'add' | 'receive' | 'faucet', next?: string) {
+  return redirect({
+    to: (page?.pathname ?? '/') as '/',
+    search: { ...page?.search, sheet, next },
+    state: page ? { sheetOpened: true } : {},
+    replace: true,
+  })
 }
 
 export function useSheet<Name extends string>() {
@@ -33,6 +58,7 @@ export function useSheet<Name extends string>() {
           search: (prev: Record<string, unknown>) => {
             const next = { ...prev }
             delete next.sheet
+            delete next.next
             return next
           },
           replace: true,

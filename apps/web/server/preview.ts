@@ -35,7 +35,7 @@ async function details(id: string) {
     if (bill.id !== id || (bill.status === 'paid' && !bill.receiptId)) return fallback
     const status = bill.status === 'open' && Date.parse(bill.expiresAt) <= Date.now() ? 'expired' : bill.status
     const amount = usdcAmount(bill.usdcBase)
-    const title = status === 'open' ? 'Pay ' + amount : status === 'paid' ? 'Receipt · ' + amount : statusText[status]
+    const title = status === 'open' ? 'Pay ' + amount : status === 'paid' ? 'Receipt · ' + amount : /^(expired|cancelled)$/.test(status) ? 'Bill ' + status : statusText[status]
     const network = CLUSTERS[bill.cluster].label
     const description = lockedFiat(bill.fiatMinor, bill.fiatCurrency, 'en-US') + ' · To ' + bill.recipient + ' · Solana ' + network
     return { title: title + ' · ' + network, description }

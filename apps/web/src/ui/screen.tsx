@@ -4,14 +4,17 @@
  * scrolls with the content, the dock and the navigation bar with the Pay disc. A screen says what
  * it is (root tab, pushed page or bare) and the shell draws the rest.
  */
-import { CLUSTERS, shortAddress } from '@kanjo/domain'
+import { CLUSTERS, isTestWallet, shortAddress } from '@kanjo/domain'
 import { Link, useCanGoBack, useNavigate, useRouter, type LinkProps } from '@tanstack/react-router'
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 
-import { setPrefs, useActiveWallet, usePrefs, resolveTheme } from '@/lib/prefs'
+import { setPrefs, useActiveWallet, usePrefs, resolveTheme, type DeviceWallet } from '@/lib/prefs'
+import { useSheet } from '@/lib/sheet'
 
 import { KanjoMark, Flag, Icon } from './marks'
 import { WalletChip } from './parts'
+
+const testName = (wallet: DeviceWallet | null) => (isTestWallet(wallet) ? wallet?.name : null)
 
 export type Glow = 'none' | 'soft' | 'full'
 
@@ -63,12 +66,15 @@ export function Screen({
   narrow = false,
   slotted = false,
   back = '/',
-  onWallets,
+  pinned,
+  titleEnd,
+  quiet = false,
+  paper = false,
   children,
 }: {
   kind: 'root' | 'pushed' | 'bare'
   title: string
-  tab?: Tab
+  tab?: Tab | 'pay'
   /** Root screens: the wallet chip in place of the title (Home). */
   lead?: 'wallet'
   actions?: ReactNode
@@ -81,12 +87,20 @@ export function Screen({
   slotted?: boolean
   /** Where back goes when there is no in-app history (a page opened directly). */
   back?: LinkProps['to'] | (() => void)
-  onWallets?: () => void
+  /** Sits above the page title (Get paid's Friend and Shop). */
+  pinned?: ReactNode
+  /** On the title's row, at its end. */
+  titleEnd?: ReactNode
+  /** The phone layout names the page in its bar only, as on the board's bill screens. */
+  quiet?: boolean
+  /** The warm page behind a bill or receipt card, on phones. */
+  paper?: boolean
   children: ReactNode
 }) {
   const top = useRef<HTMLElement>(null)
   const bottom = useRef<HTMLElement>(null)
   const wallet = useActiveWallet()
+  const { open } = useSheet<'wallets'>()
 
   useEffect(() => {
     document.title = title === 'Kanjo' ? 'Kanjo' : `${title} · Kanjo`
@@ -95,7 +109,8 @@ export function Screen({
   useLayoutEffect(() => {
     document.body.dataset.glow = glow
     document.body.dataset.layout = narrow ? 'narrow' : ''
-  }, [glow, narrow])
+    document.body.dataset.paper = paper ? 'true' : ''
+  }, [glow, narrow, paper])
 
   // The content pads itself by the bars' measured heights (the board's --top-h and --bottom-h).
   useLayoutEffect(() => {
@@ -123,46 +138,26 @@ export function Screen({
     <>
       {bare ? null : <WebSide tab={tab} address={wallet?.address ?? null} />}
       <header ref={top} className={`chrome-top ${bare ? 'bare' : ''}`.trim()}>
-        {bare ? null : (
-          <WebBar
-            tab={tab}
-            title={title}
-            back={kind === 'pushed' ? back : undefined}
-            onWallets={onWallets}
-            address={wallet?.address ?? null}
-          />
-        )}
+        {bare ? null : <WebBar tab={tab} title={title} back={kind === 'pushed' ? back : undefined} wallet={wallet} />}
         {bare ? null : kind === 'root' ? (
           <div className="appbar mobile-only">
+            {/* Kanjo's mark opens You on every tab, as on the phones. */}
+            <Link className="you-mark" to="/you" aria-label="You and settings">
+              <KanjoMark />
+            </Link>
             {home ? (
               wallet ? (
-                <>
-                  <Link className="you-avatar" to="/you" aria-label="You">
-                    <span className="avatar sm">{wallet.address.slice(0, 2).toUpperCase()}</span>
-                  </Link>
-                  <WalletChip address={wallet.address} onOpen={() => onWallets?.()} plain />
-                </>
+                <WalletChip address={wallet.address} name={testName(wallet)} onOpen={() => open('wallets')} />
               ) : (
-                <span className="guest-brand">
-                  <KanjoMark />
-                  <span className="title">Kanjo</span>
-                </span>
+                <span className="title guest-name">Kanjo</span>
               )
             ) : (
-              <>
-                <KanjoMark />
-                <span className="title inline-title" aria-hidden="true">
-                  {title}
-                </span>
-              </>
+              <span className="title inline-title" aria-hidden="true">
+                {title}
+              </span>
             )}
             <span className="spacer" />
             {actions}
-            {home && !wallet ? (
-              <Link className="icon-button" to="/you" aria-label="You">
-                <Icon name="user-circle" />
-              </Link>
-            ) : null}
           </div>
         ) : (
           <div className="appbar pushed">
@@ -175,7 +170,15 @@ export function Screen({
         )}
       </header>
       <main id="main" className={`content ${bare ? 'full' : ''}`.trim()} tabIndex={-1}>
-        {bare || home ? null : <h1 className={`page-title ${kind === 'root' ? 'root' : ''}`.trim()}>{title}</h1>}
+        {pinned}
+        {bare || home ? null : titleEnd ? (
+          <div className="title-row">
+            <h1 className="page-title root">{title}</h1>
+            {titleEnd}
+          </div>
+        ) : (
+          <h1 className={quiet ? 'sr-only' : 'page-title root'}>{title}</h1>
+        )}
         <DockContext.Provider value={dock}>{children}</DockContext.Provider>
         {dock && !slotted ? <div className="dock-inline">{dock}</div> : null}
       </main>
@@ -200,23 +203,38 @@ function BackButton({ fallback }: { fallback: LinkProps['to'] | (() => void) }) 
       type="button"
       className="icon-button"
       aria-label="Back"
-      onClick={() => (typeof fallback === 'function' ? fallback() : canGoBack ? router.history.back() : void navigate({ to: fallback }))}
+      onClick={() =>
+        typeof fallback === 'function'
+          ? fallback()
+          : canGoBack
+            ? router.history.back()
+            : void navigate({ to: fallback })
+      }
     >
       <Icon name="arrow-left" size="lg" />
     </button>
   )
 }
 
-function NavBar({ tab }: { tab?: Tab }) {
+/** The QR on the Pay button, as on the phone apps. */
+function PayGlyph() {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} aria-hidden="true">
+      <path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 7h3v3H7zM14 7h3v3h-3zM7 14h3v3H7zM14 14h3v3" />
+    </svg>
+  )
+}
+
+function NavBar({ tab }: { tab?: Tab | 'pay' }) {
   return (
     <nav className="navbar" aria-label="Main">
       {TABS.map((item) =>
         item.tab === 'pay' ? (
           <Link key={item.tab} className="nav-scan" to={item.to}>
             <span className="disc">
-              <Icon name="scan" />
+              <PayGlyph />
+              <span>{item.text}</span>
             </span>
-            <span>{item.text}</span>
           </Link>
         ) : (
           <Link key={item.tab} className="nav-item" to={item.to} aria-current={tab === item.tab ? 'page' : undefined}>
@@ -232,7 +250,7 @@ function NavBar({ tab }: { tab?: Tab }) {
 }
 
 /** From 810 px: the board's persistent left navigation, with Shop, Alerts and You under the tabs. */
-function WebSide({ tab, address }: { tab?: Tab; address: string | null }) {
+function WebSide({ tab, address }: { tab?: Tab | 'pay'; address: string | null }) {
   const extra = (to: LinkProps['to'], glyph: Glyph, text: string) => (
     <Link className="side-extra" to={to}>
       <span className="side-disc">
@@ -268,7 +286,9 @@ function WebSide({ tab, address }: { tab?: Tab; address: string | null }) {
         )}
         <span className="side-text">
           <span className="row-title">You</span>
-          <span className={`row-sub ${address ? 'mono' : ''}`.trim()}>{address ? shortAddress(address) : 'Settings'}</span>
+          <span className={`row-sub ${address ? 'mono' : ''}`.trim()}>
+            {address ? shortAddress(address) : 'Settings'}
+          </span>
         </span>
       </Link>
     </aside>
@@ -279,19 +299,19 @@ function WebBar({
   tab,
   title,
   back,
-  address,
-  onWallets,
+  wallet,
 }: {
-  tab?: Tab
+  tab?: Tab | 'pay'
   title: string
   back?: LinkProps['to'] | (() => void)
-  address: string | null
-  onWallets?: () => void
+  wallet: DeviceWallet | null
 }) {
   const { cluster, theme, currency } = usePrefs()
   const shown = resolveTheme(theme)
-  const navigate = useNavigate()
+  const { open } = useSheet<'currency' | 'network' | 'wallets'>()
+  const address = wallet?.address ?? null
   const label = CLUSTERS[cluster].label
+  const testMoney = cluster === 'devnet' && (!wallet || isTestWallet(wallet))
   return (
     <div className="webbar">
       <div className="webbar-inner">
@@ -303,7 +323,7 @@ function WebBar({
               type="button"
               className="home-control"
               aria-label="Display currency"
-              onClick={() => void navigate({ to: '/', search: { sheet: 'currency' } })}
+              onClick={() => open('currency')}
             >
               <Flag currency={currency} />
               {currency}
@@ -313,26 +333,12 @@ function WebBar({
           <button
             type="button"
             className={`chip ${cluster === 'devnet' ? 'chip-test' : ''}`.trim()}
-            onClick={() => void navigate({ to: tab === 'home' ? '/' : '/you', search: { sheet: 'network' } })}
-            aria-label={`Network: Solana ${label}`}
+            onClick={() => open('network')}
+            aria-label={testMoney ? 'Network: Test money' : `Network: Solana ${label}`}
           >
-            {cluster === 'devnet' ? 'Test money' : label}
+            {testMoney ? 'Test money' : label}
           </button>
-          {address ? (
-            <button
-              type="button"
-              className="wallet-chip"
-              aria-haspopup="dialog"
-              aria-label={`Wallet ${shortAddress(address)}, switch wallet`}
-              onClick={() => (onWallets ? onWallets() : void navigate({ to: '/', search: { sheet: 'wallets' } }))}
-            >
-              <span className="avatar sm">{address.slice(0, 2).toUpperCase()}</span>
-              <span className="chip-text">{shortAddress(address)}</span>
-              <Icon name="caret-down" />
-            </button>
-          ) : (
-            <WalletChip address={null} onOpen={() => undefined} />
-          )}
+          <WalletChip address={address} name={testName(wallet)} onOpen={() => open('wallets')} />
           <Link className="icon-button" to="/alerts" aria-label="Price alerts">
             <Icon name="bell" />
           </Link>
@@ -351,7 +357,17 @@ function WebBar({
 }
 
 /** A screen whose job lands in a later build: its title and one line (S02 check 17). */
-export function Later({ title, tab, kind = 'pushed', line }: { title: string; tab?: Tab; kind?: 'root' | 'pushed'; line: string }) {
+export function Later({
+  title,
+  tab,
+  kind = 'pushed',
+  line,
+}: {
+  title: string
+  tab?: Tab
+  kind?: 'root' | 'pushed'
+  line: string
+}) {
   return (
     <Screen kind={kind} title={title} tab={tab} narrow>
       <div className="later desk-narrow">

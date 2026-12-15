@@ -13,7 +13,11 @@ import { session } from './session'
 
 export const API_URL = (import.meta.env.VITE_API_URL ?? 'https://api.kanjo.84.46.247.92.sslip.io').replace(/\/$/, '')
 
-export const api = createApiClient(API_URL, { token: () => session.get()?.token })
+export const api = createApiClient(API_URL, {
+  token: () => session.get()?.token,
+  // Only the token that was refused: a newer sign-in may already have replaced it.
+  onSignedOut: (token) => session.set((current) => (current?.token === token ? null : current)),
+})
 export const queries = createQueries(api)
 
 /** A token or coin logo, served through our image proxy (check 5); never hotlinked. */

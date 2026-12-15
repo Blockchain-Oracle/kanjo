@@ -4,7 +4,7 @@
  * session, and the wallet joins this browser's list as the active one. A declined sign-in still
  * connects: reading balances needs no session.
  */
-import type { ClusterId, WalletVia } from '@kanjo/domain'
+import { TEST_WALLET_NAME, type ClusterId, type WalletVia } from '@kanjo/domain'
 import { SeekerConnectWalletName } from '@solana-mobile/seeker-connect-wallet-standard'
 import {
   SolanaMobileWalletAdapterRemoteWalletName,
@@ -18,13 +18,15 @@ import { completeSignIn, issueSignIn } from './auth'
 import { connectAndSignIn } from './standard'
 
 export const viaOf = (wallet: Wallet): WalletVia =>
-  wallet.name === SeekerConnectWalletName
-    ? 'seeker-connect'
-    : wallet.name === SolanaMobileWalletAdapterWalletName || wallet.name === SolanaMobileWalletAdapterRemoteWalletName
-      ? 'mwa'
-      : 'wallet-standard'
+  wallet.name === TEST_WALLET_NAME
+    ? 'test'
+    : wallet.name === SeekerConnectWalletName
+      ? 'seeker-connect'
+      : wallet.name === SolanaMobileWalletAdapterWalletName || wallet.name === SolanaMobileWalletAdapterRemoteWalletName
+        ? 'mwa'
+        : 'wallet-standard'
 
-export const isMobileWallet = (wallet: Wallet) => viaOf(wallet) !== 'wallet-standard'
+export const isMobileWallet = (wallet: Wallet) => ['mwa', 'seeker-connect'].includes(viaOf(wallet))
 
 export async function connectWallet(
   wallet: Wallet,

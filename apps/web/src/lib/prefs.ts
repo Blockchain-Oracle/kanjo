@@ -4,10 +4,14 @@
  * before the first paint by the inline script in index.html, which reads the same key.
  */
 import {
+  TEST_WALLET_NAME,
+  chooseWallet,
   isClusterId,
   isFiatCurrency,
+  leaveWallet,
   localeRegion,
   regionCurrency,
+  settleWallet,
   type ClusterId,
   type FiatCurrency,
   type WalletVia,
@@ -37,6 +41,8 @@ export interface Prefs {
   wallets: DeviceWallet[]
   /** Notification choices from You, kept until S09's notifications read them (on by default, as on the board). */
   notifyPayments: boolean
+  /** Suggestions on Home the person has put away. */
+  putAway: string[]
   notifyDigest: boolean
 }
 
@@ -44,7 +50,8 @@ export const PREFS_KEY = 'kanjo.prefs'
 export const LOCALE = typeof navigator === 'undefined' ? 'en-US' : navigator.language || 'en-US'
 
 const defaults = (): Prefs => ({
-  cluster: 'devnet',
+  // Real money is the default for a person's own wallet. A test wallet brings Devnet with it.
+  cluster: 'mainnet',
   currency: regionCurrency(localeRegion(LOCALE)),
   theme: 'system',
   hidden: false,
@@ -52,6 +59,7 @@ const defaults = (): Prefs => ({
   active: null,
   wallets: [],
   notifyPayments: false,
+  putAway: [],
   notifyDigest: false,
 })
 
@@ -60,13 +68,16 @@ function parse(raw: unknown): Prefs | null {
   const value = raw as Partial<Prefs>
   const base = defaults()
   const wallets = Array.isArray(value.wallets)
-    ? value.wallets.filter((w): w is DeviceWallet => typeof w?.address === 'string' && isClusterId(w.cluster))
+    ? value.wallets
+        .filter((w): w is DeviceWallet => typeof w?.address === 'string' && isClusterId(w.cluster))
+        // Saved before test wallets had a kind of their own.
+        .map((w) => (w.name === 'Kanjo test wallet' ? { ...w, via: 'test' as const, name: TEST_WALLET_NAME } : w))
     : []
   const active =
-    typeof value.active === 'string' && wallets.some((w) => w.address === value.active)
-      ? value.active
+    value.active === null || wallets.some((w) => w.address === value.active)
+      ? (value.active as string | null)
       : (wallets[0]?.address ?? null)
-  return {
+  return settleWallet({
     cluster: isClusterId(value.cluster) ? value.cluster : base.cluster,
     currency: isFiatCurrency(value.currency) ? value.currency : base.currency,
     theme: value.theme === 'dark' || value.theme === 'light' || value.theme === 'system' ? value.theme : base.theme,
@@ -75,16 +86,19 @@ function parse(raw: unknown): Prefs | null {
     active,
     wallets,
     notifyPayments: value.notifyPayments === true,
+    putAway: Array.isArray(value.putAway) ? value.putAway.filter((id) => typeof id === 'string') : [],
     notifyDigest: value.notifyDigest === true,
-  }
+  })
 }
 
 export const prefs = stored<Prefs>(PREFS_KEY, defaults, parse)
 export const usePrefs = prefs.use
 
 export function setPrefs(patch: Partial<Prefs> | ((current: Prefs) => Partial<Prefs>)) {
-  prefs.set((current) => ({ ...current, ...(typeof patch === 'function' ? patch(current) : patch) }))
+  prefs.set((current) => settleWallet({ ...current, ...(typeof patch === 'function' ? patch(current) : patch) }))
 }
+
+export const putAway = (id: 'try' | 'widget') => setPrefs((now) => ({ putAway: [...now.putAway, id] }))
 
 /** The wallet screens read from: the active one, or null with none added (guest). */
 export function useActiveWallet(): DeviceWallet | null {
@@ -99,15 +113,18 @@ export function addWallet(wallet: Omit<DeviceWallet, 'addedAt'>) {
     return {
       wallets: [...rest, { ...wallet, addedAt: existing?.addedAt ?? new Date().toISOString() }],
       active: wallet.address,
+      cluster: wallet.cluster,
     }
   })
 }
 
+export const switchWallet = (address: string) => setPrefs((current) => chooseWallet(current, address))
+
 export function removeWallet(address: string) {
-  setPrefs((current) => {
-    const wallets = current.wallets.filter((w) => w.address !== address)
-    return { wallets, active: current.active === address ? (wallets.at(-1)?.address ?? null) : current.active }
-  })
+  setPrefs((current) => ({
+    ...leaveWallet(current, address),
+    wallets: current.wallets.filter((w) => w.address !== address),
+  }))
 }
 
 // ---------- theme ----------

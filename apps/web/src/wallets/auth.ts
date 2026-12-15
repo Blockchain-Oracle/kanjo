@@ -56,6 +56,7 @@ export async function disconnectWallet(address: string) {
       session.set(null)
     }
   }
-  if (wallet?.via === 'wallet-standard' && wallet.name) await disconnectStandard(wallet.name)
+  if ((wallet?.via === 'wallet-standard' || wallet?.via === 'test') && wallet.name)
+    await disconnectStandard(wallet.name)
   removeWallet(address)
 }

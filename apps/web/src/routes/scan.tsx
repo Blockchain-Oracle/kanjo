@@ -2,9 +2,10 @@ import { useScanner } from '@kanjo/api-client'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { api, API_URL } from '@/lib/api'
+import { useToMainnet } from '@/lib/network'
 import { setPrefs, usePrefs, LOCALE } from '@/lib/prefs'
 import { useDesktop } from '@/lib/view'
-import { PriceCredit } from '@/ui/parts'
+import { ClusterChip, PriceCredit } from '@/ui/parts'
 import { Icon } from '@/ui/marks'
 import { Screen } from '@/ui/screen'
 import { Sheet } from '@/ui/sheet'
@@ -68,13 +69,18 @@ function Webcam({ found, failed }: { found: (value: string) => void; failed: (re
     }
     const open = async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        })
         if (disposed) {
           stop()
           return
         }
         el.srcObject = stream
-        stream.getVideoTracks()[0]?.addEventListener('ended', () => error('Camera disconnected. Try again or choose a photo.'))
+        stream
+          .getVideoTracks()[0]
+          ?.addEventListener('ended', () => error('Camera disconnected. Try again or choose a photo.'))
         await el.play()
         await scan()
       } catch (e) {
@@ -107,6 +113,7 @@ function Webcam({ found, failed }: { found: (value: string) => void; failed: (re
 function Scan() {
   const desktop = useDesktop()
   const navigate = useNavigate()
+  const toMainnet = useToMainnet()
   const { cluster } = usePrefs()
   const s = useScanner(api, cluster, LOCALE, origins)
   const [camera, setCamera] = useState(false)
@@ -161,12 +168,8 @@ function Scan() {
     </button>
   )
   return (
-    <Screen kind="pushed" title="Pay" narrow>
+    <Screen kind="pushed" title="Pay" narrow actions={<ClusterChip cluster={cluster} short />}>
       <div className="desk-narrow scan-page">
-        <div className="spread">
-          <span className="mono">{s.network}</span>
-          <span className="small">Review before paying</span>
-        </div>
         {!desktop && (
           <div className="scan-intro">
             <div className="scan-frame" aria-hidden="true">
@@ -257,19 +260,26 @@ function Scan() {
                   <button
                     className="button"
                     onClick={() => {
-                      if (s.switchTo) setPrefs({ cluster: s.switchTo })
+                      if (s.switchTo === 'mainnet') toMainnet()
+                      else setPrefs({ cluster: 'devnet' })
                     }}
                   >
                     {s.switchLabel}
                   </button>
                 )}
                 {s.sendTo && (
-                  <button className="button" onClick={() => void navigate({ to: '/send', search: { to: s.sendTo! }, replace: true })}>
+                  <button
+                    className="button"
+                    onClick={() => void navigate({ to: '/send', search: { to: s.sendTo! }, replace: true })}
+                  >
                     Send to this address
                   </button>
                 )}
                 {s.counter && (
-                  <button className="button" onClick={() => void navigate({ to: '/c/$id', params: { id: s.counter! }, replace: true })}>
+                  <button
+                    className="button"
+                    onClick={() => void navigate({ to: '/c/$id', params: { id: s.counter! }, replace: true })}
+                  >
                     Open counter
                   </button>
                 )}
@@ -285,7 +295,10 @@ function Scan() {
                   </button>
                 )}
                 {token && (
-                  <button className="button" onClick={() => void navigate({ to: '/token/$ref', params: { ref: token }, replace: true })}>
+                  <button
+                    className="button"
+                    onClick={() => void navigate({ to: '/token/$ref', params: { ref: token }, replace: true })}
+                  >
                     Open token check
                   </button>
                 )}

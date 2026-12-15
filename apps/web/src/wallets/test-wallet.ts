@@ -4,14 +4,21 @@
  * and every payment use the paths they already use. Devnet only: it lists no other chain, and its
  * key never signs on Mainnet. One per browser: trying again opens the same wallet and its test money.
  */
-import { CLUSTERS, fromBase64, toBase64, WalletProblem } from '@kanjo/domain'
+import { CLUSTERS, fromBase64, TEST_WALLET_NAME, toBase64, WalletProblem } from '@kanjo/domain'
 import {
   SolanaSignMessage,
   SolanaSignTransaction,
   type SolanaSignMessageFeature,
   type SolanaSignTransactionFeature,
 } from '@solana/wallet-standard-features'
-import { createKeyPairFromPrivateKeyBytes, getAddressFromPublicKey, getTransactionDecoder, getTransactionEncoder, signBytes, type Address } from '@solana/kit'
+import {
+  createKeyPairFromPrivateKeyBytes,
+  getAddressFromPublicKey,
+  getTransactionDecoder,
+  getTransactionEncoder,
+  signBytes,
+  type Address,
+} from '@solana/kit'
 import { getWallets } from '@wallet-standard/app'
 import type { Wallet, WalletAccount } from '@wallet-standard/base'
 import {
@@ -24,7 +31,6 @@ import {
   type StandardEventsListeners,
 } from '@wallet-standard/features'
 
-export const TEST_WALLET_NAME = 'Kanjo test wallet'
 const KEY = 'kanjo.test-wallet'
 const CHAIN = CLUSTERS.devnet.chain
 const ICON =
@@ -55,7 +61,11 @@ async function keys() {
     const seed = crypto.getRandomValues(new Uint8Array(32))
     const pair = await createKeyPairFromPrivateKeyBytes(seed, true)
     const publicKey = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))
-    stored = { seed: toBase64(seed), address: await getAddressFromPublicKey(pair.publicKey), publicKey: toBase64(publicKey) }
+    stored = {
+      seed: toBase64(seed),
+      address: await getAddressFromPublicKey(pair.publicKey),
+      publicKey: toBase64(publicKey),
+    }
     localStorage.setItem(KEY, JSON.stringify(stored))
   }
   return { stored, pair: await createKeyPairFromPrivateKeyBytes(fromBase64(stored.seed)) }
@@ -81,13 +91,21 @@ class TestWallet implements Wallet {
     return stored ? [accountOf(stored)] : []
   }
 
-  get features(): StandardConnectFeature & StandardDisconnectFeature & StandardEventsFeature & SolanaSignMessageFeature & SolanaSignTransactionFeature {
+  get features(): StandardConnectFeature &
+    StandardDisconnectFeature &
+    StandardEventsFeature &
+    SolanaSignMessageFeature &
+    SolanaSignTransactionFeature {
     return {
       [StandardConnect]: { version: '1.0.0', connect: this.#connect },
       [StandardDisconnect]: { version: '1.0.0', disconnect: this.#disconnect },
       [StandardEvents]: { version: '1.0.0', on: this.#on },
       [SolanaSignMessage]: { version: '1.1.0', signMessage: this.#signMessage },
-      [SolanaSignTransaction]: { version: '1.0.0', supportedTransactionVersions: ['legacy', 0], signTransaction: this.#signTransaction },
+      [SolanaSignTransaction]: {
+        version: '1.0.0',
+        supportedTransactionVersions: ['legacy', 0],
+        signTransaction: this.#signTransaction,
+      },
     }
   }
 
@@ -138,7 +156,10 @@ class TestWallet implements Wallet {
         const address = account.address as Address
         if (!(address in decoded.signatures)) throw new WalletProblem('The test wallet is not a signer here.')
         const signature = await signBytes(pair.privateKey, decoded.messageBytes)
-        const signed = getTransactionEncoder().encode({ ...decoded, signatures: { ...decoded.signatures, [address]: signature } })
+        const signed = getTransactionEncoder().encode({
+          ...decoded,
+          signatures: { ...decoded.signatures, [address]: signature },
+        })
         return { signedTransaction: Uint8Array.from(signed) }
       }),
     )

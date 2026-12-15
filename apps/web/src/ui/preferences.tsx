@@ -1,38 +1,59 @@
 import { useState } from 'react'
-import { type FiatCurrency, FIAT_CURRENCIES, COINGECKO_CREDIT_URL, DISPLAY_CURRENCIES, currencyName, type ClusterId } from '@kanjo/domain'
-import { setPrefs, usePrefs } from '@/lib/prefs'
+import { type FiatCurrency, FIAT_CURRENCIES, DISPLAY_CURRENCIES, currencyName, isTestWallet } from '@kanjo/domain'
+import { useToMainnet } from '@/lib/network'
+import { setPrefs, useActiveWallet, usePrefs } from '@/lib/prefs'
 import { useView } from '@/lib/view'
 import { Flag, Icon } from './marks'
-import { Option } from './parts'
+import { GeckoLink, Option } from './parts'
 import { Sheet } from './sheet'
-export function NetworkSheet({ open, onClose, cluster }: { open: boolean; onClose: () => void; cluster: ClusterId }) {
-  const choose = (next: ClusterId) => {
-    setPrefs({ cluster: next })
-    onClose()
-  }
+/** Your own wallet moves between Mainnet and Devnet. A test wallet only ever holds test money. */
+export function NetworkSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { cluster, wallets } = usePrefs()
+  const toMainnet = useToMainnet()
+  const test = isTestWallet(useActiveWallet())
+  const own = wallets.some((wallet) => !isTestWallet(wallet))
   return (
-    <Sheet open={open} onClose={onClose} title="Network">
+    <Sheet open={open} onClose={onClose} title={test ? 'Test wallet' : 'Network'}>
       <div className="stack-sm" role="radiogroup" aria-label="Network">
-        <Option
-          checked={cluster === 'devnet'}
-          glyph="drop"
-          tone="ember"
-          title="Solana&nbsp;Devnet"
-          sub="Try payments with free test tokens"
-          facts={['No cash value', 'Test funds in onboarding']}
-          onSelect={() => choose('devnet')}
-        />
+        {test ? <p className="body-sm">Try anything here. None of it is real money.</p> : null}
         <Option
           checked={cluster === 'mainnet'}
-          glyph="globe"
-          title="Solana&nbsp;Mainnet"
-          sub="Real money, real prices"
-          facts={['Card top-ups', 'Trading']}
-          onSelect={() => choose('mainnet')}
+          chevron={test}
+          glyph={test ? 'wallet' : 'globe'}
+          title={test ? (own ? 'Use your own wallet' : 'Connect your own wallet') : 'Mainnet'}
+          sub={test ? 'For real money, on Mainnet' : 'Real money'}
+          onSelect={() => {
+            if (toMainnet(true)) onClose()
+          }}
         />
-        <p className="body-sm">Your address is the same on both. Balances, requests and receipts stay on the network they were made on.</p>
+        {test ? null : (
+          <>
+            <Option
+              checked={cluster === 'devnet'}
+              glyph="drop"
+              title="Devnet"
+              sub="Free test tokens, no cash value"
+              onSelect={() => {
+                setPrefs({ cluster: 'devnet' })
+                onClose()
+              }}
+            />
+            <p className="body-sm">Same address on both. Balances and receipts stay separate.</p>
+          </>
+        )}
       </div>
     </Sheet>
+  )
+}
+
+/** Where something needs real money: the network for your own wallet, or your own wallet for a test one. */
+export function MainnetButton({ replace }: { replace?: boolean }) {
+  const toMainnet = useToMainnet()
+  const test = isTestWallet(useActiveWallet())
+  return (
+    <button type="button" className="button" onClick={() => toMainnet(replace)}>
+      {test ? 'Use your own wallet' : 'Switch to Mainnet'}
+    </button>
   )
 }
 
@@ -67,10 +88,7 @@ export function CurrencySheet({ open, onClose }: { open: boolean; onClose: () =>
         ))}
       </div>
       <p className="credit" style={{ marginTop: 12 }}>
-        Rates by{' '}
-        <a href={COINGECKO_CREDIT_URL} target="_blank" rel="noopener">
-          CoinGecko
-        </a>
+        Rates by <GeckoLink />
       </p>
     </Sheet>
   )
