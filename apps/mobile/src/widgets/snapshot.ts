@@ -15,7 +15,7 @@ import {
   pnlState,
   timeOnly,
 } from '@kanjo/domain'
-import { comet, marks, type Artwork } from './art'
+import { marks, type Artwork } from './art'
 import { imageUrl, queryClient, queries } from '../lib/api'
 import { LOCALE, prefs, type ThemePref } from '../lib/prefs'
 import { stored } from '../lib/stored'
@@ -24,7 +24,12 @@ type Settings = { pin: string; lockValue: boolean; live: boolean }
 const defaults = (): Settings => ({ pin: 'solana', lockValue: false, live: false })
 export const settings = stored<Settings>('kanjo.widget-settings', defaults, (raw) => {
   const v = raw as Settings
-  if (!v || typeof v.pin !== 'string' || (!AddressSchema.safeParse(v.pin).success && !CoinIdSchema.safeParse(v.pin).success)) return null
+  if (
+    !v ||
+    typeof v.pin !== 'string' ||
+    (!AddressSchema.safeParse(v.pin).success && !CoinIdSchema.safeParse(v.pin).success)
+  )
+    return null
   return { pin: v.pin, lockValue: v.lockValue === true, live: v.live === true }
 })
 export function pinMarket(pin: string) {
@@ -33,7 +38,6 @@ export function pinMarket(pin: string) {
 type QuoteRow = { symbol: string; value: string; logo?: Artwork; direction: number }
 export type Snapshot = {
   rows: QuoteRow[]
-  brand: Artwork
   logo?: Artwork
   trend: number
   spark: string
@@ -100,7 +104,6 @@ export function blank(p = prefs.get(), opts = settings.get()): Snapshot {
     priceLink: 'kanjo:///token/' + encodeURIComponent(pin),
     marketAt: 0,
     marketStale: true,
-    brand: comet,
     rows: [],
     logo: Object.hasOwn(marks, pin) ? marks[pin] : undefined,
     trend: 0,
@@ -121,7 +124,11 @@ export const cache = stored<{ scope: string; data: Snapshot } | null>(
 export function cached(previous = cache.get(), p = prefs.get(), opts = settings.get(), now = Date.now()) {
   if (previous?.scope !== identity(p, opts)) return blank(p, opts)
   const snap = previous.data
-  return { ...snap, stale: snap.stale || now - snap.at > 900000, marketStale: snap.marketStale || now - snap.marketAt > 900000 }
+  return {
+    ...snap,
+    stale: snap.stale || now - snap.at > 900000,
+    marketStale: snap.marketStale || now - snap.marketAt > 900000,
+  }
 }
 const read = async <T>(options: { queryKey: readonly unknown[]; queryFn: () => Promise<T>; staleTime?: number }) => {
   try {
@@ -187,7 +194,8 @@ async function refresh(key: string): Promise<Snapshot> {
   const rate = currency === 'USD' ? 1 : (fx?.value[currency] ?? null)
   const fxTime = fx?.sourceAt ?? fx?.fetchedAt
   const age = (n: number) => !n || Date.now() - n > 900000
-  const quote = (value?: number | null) => (value != null && rate ? price(value * rate, currency, LOCALE) : 'Unavailable')
+  const quote = (value?: number | null) =>
+    value != null && rate ? price(value * rate, currency, LOCALE) : 'Unavailable'
   const source = coin ?? token ?? rwa
   const detail = coin?.value ?? token?.value
   const current = detail?.price ?? rwa?.value.market.price
@@ -199,8 +207,10 @@ async function refresh(key: string): Promise<Snapshot> {
     data.change = [delta == null ? '' : percent(delta, LOCALE, { signed: true }) + ' · 24h', rwa ? 'Token average' : '']
       .filter(Boolean)
       .join(' · ')
-    data.logo = (await artwork(byMint ? (token?.value.coingeckoId ?? null) : pin, detail?.image ?? rwa?.value.image)) ?? last.logo
-    if (history && !history.stale && history.value.points.length > 1) data.spark = chartShape(history.value.points, 120, 48).path
+    data.logo =
+      (await artwork(byMint ? (token?.value.coingeckoId ?? null) : pin, detail?.image ?? rwa?.value.image)) ?? last.logo
+    if (history && !history.stale && history.value.points.length > 1)
+      data.spark = chartShape(history.value.points, 120, 48).path
     data.marketAt = oldest(source.sourceAt ?? source.fetchedAt, fxTime)
     data.marketStale = !!(source.stale || fx?.stale || age(data.marketAt))
     data.marketStamp = stamp(data.marketAt)
@@ -220,7 +230,11 @@ async function refresh(key: string): Promise<Snapshot> {
       symbol,
       logo: marks[id],
       direction: main ? Math.sign(market?.change24h ?? 0) : 0,
-      value: main ? (market?.change24h == null ? '—' : percent(market.change24h, LOCALE, { signed: true })) : quote(market?.prices.USD),
+      value: main
+        ? market?.change24h == null
+          ? '—'
+          : percent(market.change24h, LOCALE, { signed: true })
+        : quote(market?.prices.USD),
     }
   }
   data.rows = [
@@ -278,19 +292,31 @@ async function refresh(key: string): Promise<Snapshot> {
       if (moves.length) {
         data.heading = moves.length === owned.length && !partial ? 'Impact · 24h' : 'Partial · 24h'
         data.rows = await Promise.all(
-          moves
-            .slice(0, 3)
-            .map(async ({ line, impact }) => ({
-              logo: await artwork(line.coinId, line.image),
-              symbol: line.symbol,
-              value: signedMoney(impact, currency, LOCALE, 1000),
-              direction: Math.sign(impact),
-            })),
+          moves.slice(0, 3).map(async ({ line, impact }) => ({
+            logo: await artwork(line.coinId, line.image),
+            symbol: line.symbol,
+            value: signedMoney(impact, currency, LOCALE, 1000),
+            direction: Math.sign(impact),
+          })),
         )
       }
     }
-    data.at = oldest(balances.fetchedAt, balances.value.prices.fetchedAt, summary.oldestPriceAt, fxTime, pnl?.fetchedAt, rates?.fetchedAt)
-    data.stale = !!(balances.stale || balances.value.prices.stale || fx?.stale || pnl?.stale || rates?.stale || age(data.at))
+    data.at = oldest(
+      balances.fetchedAt,
+      balances.value.prices.fetchedAt,
+      summary.oldestPriceAt,
+      fxTime,
+      pnl?.fetchedAt,
+      rates?.fetchedAt,
+    )
+    data.stale = !!(
+      balances.stale ||
+      balances.value.prices.stale ||
+      fx?.stale ||
+      pnl?.stale ||
+      rates?.stale ||
+      age(data.at)
+    )
     data.stamp = stamp(data.at)
   } else if (active && !hidden && last.at) {
     data.label = last.label

@@ -8,11 +8,19 @@ export function QR({ url, label }: { url: string; label: string }) {
     <View
       accessible
       accessibilityLabel={label}
-      style={{ alignSelf: 'center', maxWidth: '100%', width: 240, aspectRatio: 1, borderRadius: 12, overflow: 'hidden' }}
+      style={{
+        alignSelf: 'center',
+        maxWidth: '100%',
+        backgroundColor: '#ffffff',
+        width: 228,
+        aspectRatio: 1,
+        borderRadius: 18,
+        overflow: 'hidden',
+      }}
     >
       <Svg width="100%" height="100%" viewBox={'0 0 ' + size + ' ' + size}>
         <Rect width={size} height={size} fill="white" />
-        <Path d={path} fill="black" />
+        <Path d={path} fill="#131311" />
       </Svg>
     </View>
   )

@@ -1,3 +1,4 @@
+import { themes } from '@kanjo/tokens'
 import { COINGECKO_CREDIT_URL } from '@kanjo/domain'
 import {
   getWidgetInfo,
@@ -19,14 +20,13 @@ function render(data: Snapshot, info: WidgetInfo) {
   return { light: layout(data, info, 'light'), dark: layout(data, info, 'dark') }
 }
 function layout(data: Snapshot, info: WidgetInfo, mode: 'dark' | 'light') {
-  const dark = resolveTheme(data.theme, mode) === 'dark'
-  const bg = dark ? '#0D0D0D' : '#FAFAF7',
-    fg = dark ? '#F5F3EC' : '#0B0B0B',
-    dim = dark ? '#B8B7B1' : '#545454'
+  const p = themes[resolveTheme(data.theme, mode)]
+  const { raised: bg, fg, fg3: dim } = p
+  const network = data.network === 'Devnet' ? 'Test money' : data.network
   const market = info.widgetName === 'KanjoMarket'
   const wide = info.width >= 244 && !market
   const spark = info.width >= 244 && market && data.spark
-  const tone = (direction: number) => (direction > 0 ? (dark ? '#60DE99' : '#007439') : direction < 0 ? (dark ? '#FF9589' : '#BD291B') : fg)
+  const tone = (direction: number) => (direction < 0 ? p.down : fg)
   const short = info.height < 158
   const space = short ? 7 : 14
   const tap = market ? data.priceLink : 'kanjo:///portfolio'
@@ -46,10 +46,10 @@ function layout(data: Snapshot, info: WidgetInfo, mode: 'dark' | 'light') {
   )
   const stale = market ? data.marketStale : data.stale,
     stamp = market ? data.marketStamp : data.stamp
-  const credit = 'Price data by CoinGecko'
+  const credit = 'Prices by CoinGecko'
   const button = (label: string, to: string) => (
     <FlexWidget style={{ flex: 1, paddingVertical: 6, alignItems: 'center' }} {...open(to)}>
-      <TextWidget text={label} style={{ fontSize: 11, fontWeight: 'bold', color: fg }} />
+      <TextWidget text={label} maxLines={1} style={{ fontSize: 11, adjustsFontSizeToFit: true, color: fg }} />
     </FlexWidget>
   )
   return (
@@ -60,30 +60,62 @@ function layout(data: Snapshot, info: WidgetInfo, mode: 'dark' | 'light') {
         flexDirection: 'row',
         padding: space,
         borderRadius: 22,
-        backgroundGradient: { from: bg, to: dark ? '#221410' : '#FFF2E7', orientation: 'TL_BR' },
+        backgroundColor: bg,
         flexGap: wide ? 14 : 0,
       }}
       {...open(tap)}
     >
-      <FlexWidget style={{ flex: 1, height: 'match_parent', justifyContent: 'space-between', flexDirection: 'column' }} {...open(tap)}>
+      <FlexWidget
+        style={{ flex: 1, height: 'match_parent', justifyContent: 'space-between', flexDirection: 'column' }}
+        {...open(tap)}
+      >
         <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 6, width: 'match_parent' }}>
           {market && data.logo ? (
             <ImageWidget image={data.logo} imageWidth={24} imageHeight={24} style={{ borderRadius: 12 }} />
           ) : (
-            <ImageWidget image={data.brand} imageWidth={18} imageHeight={8} />
+            <SvgWidget
+              style={{ width: 16, height: 16 }}
+              svg={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="${fg}" d="M10.8 2a10 10 0 0 0 0 20zM13.2 2a10 10 0 0 1 0 20z"/></svg>`}
+            />
           )}
-          <FlexWidget style={{ flex: 1 }}>
-            {text(market ? data.market : data.network + (data.wallet ? '   ' + data.wallet : ''), short ? 11 : 12, true)}
-          </FlexWidget>
+          <FlexWidget style={{ flex: 1 }}>{text(market ? data.market : 'Kanjo', short ? 11 : 12, true)}</FlexWidget>
+          {!market && (
+            <FlexWidget
+              style={{
+                borderRadius: 14,
+                paddingHorizontal: 5,
+                paddingVertical: 2,
+                backgroundColor: data.network === 'Devnet' ? p.test : p.inset,
+              }}
+            >
+              <TextWidget
+                maxLines={1}
+                text={network}
+                style={{ fontSize: 10, adjustsFontSizeToFit: true, color: data.network === 'Devnet' ? p.testInk : dim }}
+              />
+            </FlexWidget>
+          )}
         </FlexWidget>
         <FlexWidget style={{ width: 'match_parent', flexDirection: 'column', flexGap: short ? 1 : 5 }}>
-          {text(market ? data.asset : data.label, short ? 11 : 12, false, true)}
+          {text(
+            market ? data.asset : [data.wallet, data.label].filter(Boolean).join(' · '),
+            short ? 11 : 12,
+            false,
+            true,
+          )}
           {text(market ? data.quote : wide ? data.wide : data.small, short ? 20 : 26, true)}
-          {text(market ? data.change : data.line, short ? 11 : 12, false, false, undefined, market ? data.trend : data.pnlDirection)}
+          {text(
+            market ? data.change : data.line,
+            short ? 11 : 12,
+            false,
+            false,
+            undefined,
+            market ? data.trend : data.pnlDirection,
+          )}
           {wide && !!data.second ? text(data.second, 11, false, false, undefined, data.realisedDirection) : null}
         </FlexWidget>
         <FlexWidget style={{ width: 'match_parent', flexDirection: 'column', flexGap: short ? 1 : 3 }}>
-          {stamp ? text((stale ? 'Saved ' : '') + stamp, short ? 10 : 11, false, true) : null}
+          {stamp ? text((stale ? 'Stale · ' : '') + stamp, short ? 10 : 11, false, true) : null}
           {text(credit, 10, false, true, COINGECKO_CREDIT_URL)}
         </FlexWidget>
       </FlexWidget>
@@ -96,19 +128,35 @@ function layout(data: Snapshot, info: WidgetInfo, mode: 'dark' | 'light') {
           />
         </FlexWidget>
       ) : null}
-      {wide ? <FlexWidget style={{ height: 'match_parent', width: 1, backgroundColor: dark ? '#39322F' : '#EAE2D9' }} /> : null}
+      {wide ? <FlexWidget style={{ height: 'match_parent', width: 1, backgroundColor: p.line }} /> : null}
       {wide ? (
         <FlexWidget
-          style={{ height: 'match_parent', width: Math.floor(info.width * 0.39), flexDirection: 'column', justifyContent: 'space-between' }}
+          style={{
+            height: 'match_parent',
+            width: Math.floor(info.width * 0.39),
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+          }}
         >
           {text(data.heading, 11, false, true)}
           {data.rows.map((row, i) => (
             <FlexWidget
               key={i}
-              style={{ flexDirection: 'row', width: 'match_parent', alignItems: 'center', flexGap: 4, marginVertical: short ? 1 : 3 }}
+              style={{
+                flexDirection: 'row',
+                width: 'match_parent',
+                alignItems: 'center',
+                flexGap: 4,
+                marginVertical: short ? 1 : 3,
+              }}
             >
               {row.logo ? (
-                <ImageWidget image={row.logo} imageWidth={short ? 16 : 19} imageHeight={short ? 16 : 19} style={{ borderRadius: 10 }} />
+                <ImageWidget
+                  image={row.logo}
+                  imageWidth={short ? 16 : 19}
+                  imageHeight={short ? 16 : 19}
+                  style={{ borderRadius: 10 }}
+                />
               ) : null}
               <FlexWidget style={{ flex: 0.42 }}>{text(row.symbol, 11, true)}</FlexWidget>
               <FlexWidget style={{ flex: 0.58 }}>
@@ -128,10 +176,10 @@ function layout(data: Snapshot, info: WidgetInfo, mode: 'dark' | 'light') {
             </FlexWidget>
           ))}
           <FlexWidget
-            style={{ flexDirection: 'row', width: 'match_parent', backgroundColor: dark ? '#312C2A' : '#F2E8DE', borderRadius: 18 }}
+            style={{ flexDirection: 'row', width: 'match_parent', backgroundColor: p.inset, borderRadius: 18 }}
           >
-            {button('Scan', 'kanjo:///scan')}
-            {button('Request', 'kanjo:///request')}
+            {button('Get paid', 'kanjo:///request')}
+            {button('Pay', 'kanjo:///scan')}
           </FlexWidget>
         </FlexWidget>
       ) : null}
@@ -146,7 +194,10 @@ export async function publish(snapshot: Snapshot) {
   const key = identity()
   await Promise.all(
     names.map((widgetName) =>
-      requestWidgetUpdate({ widgetName, renderWidget: (info) => render(identity() === key ? snapshot : cached(), info) }),
+      requestWidgetUpdate({
+        widgetName,
+        renderWidget: (info) => render(identity() === key ? snapshot : cached(), info),
+      }),
     ),
   )
 }

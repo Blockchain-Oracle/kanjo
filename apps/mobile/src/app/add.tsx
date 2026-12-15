@@ -18,18 +18,17 @@ export default function AddMoney() {
   const mainnet = cluster === 'mainnet'
   const ios = Platform.OS === 'ios'
   return (
-    <Screen kind="pushed" title="Add money" parent="Home">
-      <View style={{ gap: 20 }}>
+    <Screen kind="pushed" title="Add money" actions={<ClusterChip cluster={cluster} short />}>
+      <View style={{ gap: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Label>Into {wallet ? <KeepCase>{shortAddress(wallet.address)}</KeepCase> : 'your wallet'}</Label>
-          <ClusterChip cluster={cluster} />
         </View>
         <View style={{ gap: 12 }}>
           {mainnet ? null : (
             <Option
               glyph="drop"
               tone="ember"
-              title="Get test funds"
+              title="Get test money"
               sub={'Free Devnet SOL and test\u00a0USDC'}
               facts={['No cash value']}
               chevron
@@ -38,7 +37,7 @@ export default function AddMoney() {
           )}
           <Option
             glyph="qr-code"
-            title="Receive from a wallet or exchange"
+            title="From a wallet or exchange"
             sub="Share your address and QR"
             chevron
             onSelect={() => router.push('/receive')}
@@ -47,7 +46,7 @@ export default function AddMoney() {
             // Coinbase on Mainnet. Which country's cards it takes is read with the card flow (S06).
             <Option
               glyph="credit-card"
-              title="Card"
+              title="Card top-up"
               sub="Through Coinbase. Needs a Coinbase account"
               marks={['visa', 'mastercard']}
               chevron
@@ -65,7 +64,7 @@ export default function AddMoney() {
             />
           )}
         </View>
-        <Row glyph="credit-card" title="Kanjo debit card" sub="Coming soon · Not yet available to order" subLines={2} />
+        <Row glyph="credit-card" title="Kanjo debit card" sub="Coming soon" subLines={2} />
         {mainnet ? null : (
           <T role="bodySm">
             Devnet is for trying Kanjo with test funds.{' '}

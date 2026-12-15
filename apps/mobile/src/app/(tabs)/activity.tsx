@@ -9,7 +9,19 @@ import { useEmber } from '@/lib/theme'
 import { useNow } from '@/lib/view'
 import { Screen } from '@/ui/screen'
 import { T, FACE } from '@/ui/text'
-import { PriceCredit, RpcCredit, TerminalCredit, go, Button, IconButton, Logo, SkeletonRows, StatusBlock } from '@/ui/parts'
+import {
+  ClusterChip,
+  Inset,
+  PriceCredit,
+  RpcCredit,
+  TerminalCredit,
+  go,
+  Button,
+  IconButton,
+  Logo,
+  SkeletonRows,
+  StatusBlock,
+} from '@/ui/parts'
 import { Icon } from '@/ui/marks'
 
 export default function Activity() {
@@ -24,7 +36,12 @@ export default function Activity() {
       title="Activity"
       withNav
       refresh
-      actions={signed ? <IconButton label="Export activity" glyph="export" onPress={() => go('/export')} /> : null}
+      actions={
+        <>
+          <ClusterChip cluster={cluster} short />
+          {signed ? <IconButton label="Export activity" glyph="export" onPress={() => go('/export')} /> : null}
+        </>
+      }
     >
       {address && signed ? (
         <Feed key={cluster + address} address={address} cluster={cluster} hidden={hidden} />
@@ -34,9 +51,11 @@ export default function Activity() {
             <T role="bodySm">Sign in with your wallet to see its {CLUSTERS[cluster].label} history and receipts.</T>
           </StatusBlock>
           <Button href="/request" kind="secondary">
-            Request money
+            Ask a friend
           </Button>
-          <Button href={{ pathname: '/connect', params: { then: '/activity' } }}>{address ? 'Verify this wallet' : 'Set up wallet'}</Button>
+          <Button href={{ pathname: '/connect', params: { then: '/activity' } }}>
+            {address ? 'Verify this wallet' : 'Set up wallet'}
+          </Button>
         </View>
       )}
     </Screen>
@@ -56,9 +75,19 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
   return (
     <View style={{ gap: 16 }}>
       <T role="rowSub" tone="fg2">
-        {CLUSTERS[cluster].label} · {shortAddress(address)} · {cluster === 'mainnet' ? 'Payments and swaps' : 'Kanjo payments'}
+        {CLUSTERS[cluster].label} · {shortAddress(address)} ·{' '}
+        {cluster === 'mainnet' ? 'Payments and swaps' : 'Kanjo payments'}
       </T>
-      <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 18, backgroundColor: p.inset, paddingLeft: 14, gap: 8 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          borderRadius: 18,
+          backgroundColor: p.inset,
+          paddingLeft: 14,
+          gap: 8,
+        }}
+      >
         <Icon name="magnifying-glass" color={p.fg2} />
         <TextInput
           accessibilityLabel={search}
@@ -73,24 +102,6 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
         />
         {!!a.input && <IconButton glyph="x" label="Clear search" onPress={() => a.setInput('')} />}
       </View>
-      {summary ? (
-        <View style={{ padding: 16, backgroundColor: p.raised, borderRadius: 22, gap: 10, borderWidth: 1, borderColor: p.line }}>
-          <T role="rowTitle">Last 7 days</T>
-          {[
-            ['Received', summary.received],
-            ['Sent', summary.sent],
-            ...(summary.sentSol ? [['Paid with SOL', summary.sentSol]] : []),
-            ...summary.assets,
-          ].map(([label, value]) => (
-            <View key={label} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between' }}>
-              <T role="bodySm" tone="fg2">
-                {label}
-              </T>
-              <T role="buttonSm">{value}</T>
-            </View>
-          ))}
-        </View>
-      ) : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {a.filters.map((value) => (
           <Pressable
@@ -99,14 +110,14 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
             accessibilityRole="button"
             accessibilityState={{ selected: a.filter === value }}
             style={{
-              minHeight: 48,
-              paddingHorizontal: 16,
+              minHeight: 44,
+              paddingHorizontal: 13,
               justifyContent: 'center',
               borderRadius: 24,
               backgroundColor: a.filter === value ? p.fg : p.inset,
             }}
           >
-            <T role="buttonSm" style={{ color: a.filter === value ? p.surface : p.fg }}>
+            <T role="label" style={{ color: a.filter === value ? p.surface : p.fg }}>
               {value}
             </T>
           </Pressable>
@@ -128,13 +139,15 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
             </View>
           ) : null}
           {swaps.partial ? <T role="bodySm">Some swaps may be missing or out of date.</T> : null}
-          {only && !swaps.groups.length && swaps.history.data ? <T role="bodySm">No matching swaps in the loaded dates.</T> : null}
+          {only && !swaps.groups.length && swaps.history.data ? (
+            <T role="bodySm">No matching swaps in the loaded dates.</T>
+          ) : null}
           {(only ? swaps.groups : swaps.groups.slice(0, 3)).map((g) => (
             <View key={g.id} style={{ gap: 8, paddingVertical: 8, borderBottomColor: p.line, borderBottomWidth: 1 }}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ expanded: g.id === swaps.selected }}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 66 }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 62 }}
                 onPress={() => swaps.select(swaps.selected === g.id ? '' : g.id)}
               >
                 <Logo src={g.image} symbol={g.symbol} size={36} />
@@ -168,7 +181,11 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
           ))}
           {only && swaps.from ? <T role="rowSub">Showing back to {swaps.from}</T> : null}
           {only && swaps.history.hasNextPage ? (
-            <Button kind="secondary" busy={swaps.history.isFetchingNextPage} onPress={() => void swaps.history.fetchNextPage()}>
+            <Button
+              kind="secondary"
+              busy={swaps.history.isFetchingNextPage}
+              onPress={() => void swaps.history.fetchNextPage()}
+            >
               {swaps.isMore ? 'More swaps' : 'Previous 30 days'}
             </Button>
           ) : null}
@@ -196,17 +213,22 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
       ) : null}
       {!only && feed.isPending ? (
         <SkeletonRows count={4} />
-      ) : !only && !feed.isError && !a.groups.length && !(showSwaps && (swaps.groups.length || swaps.history.isPending)) ? (
-        <StatusBlock glyph="clock-counter-clockwise" title={a.empty}>
-          <T role="bodySm">
-            {a.filter === 'All' && !a.input
-              ? cluster === 'mainnet'
-                ? 'Your payments, requests and swaps will appear here.'
-                : 'Your requests and payments will appear here.'
-              : 'Try another search or filter.'}
-          </T>
+      ) : !only &&
+        !feed.isError &&
+        !a.groups.length &&
+        !(showSwaps && (swaps.groups.length || swaps.history.isPending)) ? (
+        <View style={{ gap: 12 }}>
+          <StatusBlock glyph="clock-counter-clockwise" title={a.empty}>
+            <T role="bodySm">
+              {a.filter === 'All' && !a.input
+                ? cluster === 'mainnet'
+                  ? 'Your payments, requests and swaps will appear here.'
+                  : 'Your requests and payments will appear here.'
+                : 'Try another search or filter.'}
+            </T>
+          </StatusBlock>
           {a.filter === 'All' && !a.input ? (
-            <Button href="/request">Request money</Button>
+            <Button href="/request">Ask a friend</Button>
           ) : (
             <Button
               kind="secondary"
@@ -218,34 +240,38 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
               Clear filters
             </Button>
           )}
-        </StatusBlock>
+        </View>
       ) : null}
       {!only &&
         a.groups.map(([day, rows]) => (
           <View key={day} style={{ gap: 6 }}>
-            <T role="rowTitle" tone="fg2" accessibilityRole="header">
-              {day}
+            <T role="title" accessibilityRole="header">
+              {day === 'Needs a look' ? 'Needs you' : day}
             </T>
             {rows.map((row) => (
               <Pressable
                 key={row.id}
                 accessibilityRole="button"
                 onPress={() => go({ pathname: '/r/[id]', params: { id: row.id } })}
-                style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 12, minHeight: 66 }}
+                style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 12, minHeight: 62 }}
               >
                 <Logo
                   symbol={row.symbol}
-                  src={row.image !== undefined ? row.image : rates.data?.value.coins[row.symbol === 'SOL' ? 'solana' : 'usd-coin']?.image}
+                  src={
+                    row.image !== undefined
+                      ? row.image
+                      : rates.data?.value.coins[row.symbol === 'SOL' ? 'solana' : 'usd-coin']?.image
+                  }
                   size={36}
                 />
                 <View style={{ flex: 1, gap: 4 }}>
                   <T role="rowTitle">{row.name}</T>
-                  <T role="rowSub" tone="fg2" numberOfLines={2}>
+                  <T role="rowSub" tone="fg2">
                     {row.detail}
                   </T>
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 4, maxWidth: '45%' }}>
-                  <T role="rowTitle" style={{ textAlign: 'right' }} tone={row.positive ? 'up' : 'fg'}>
+                  <T role="rowTitle" tnum style={{ textAlign: 'right' }} tone={row.positive ? 'up' : 'fg'}>
                     {row.amount}
                   </T>
                   <T role="rowSub" tone="fg2">
@@ -262,6 +288,27 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
           </View>
         ))}
       {!only && a.groups.length && cluster === 'mainnet' ? <PriceCredit locale={LOCALE} at={null} /> : null}
+      {summary ? (
+        <Inset>
+          <T role="rowTitle">Weekly summary · Last 7 days</T>
+          {[
+            ['Received', summary.received],
+            ['Sent', summary.sent],
+            ...(summary.sentSol ? [['Paid with SOL', summary.sentSol]] : []),
+            ...summary.assets,
+          ].map(([label, value]) => (
+            <View
+              key={label}
+              style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between' }}
+            >
+              <T role="bodySm" tone="fg2">
+                {label}
+              </T>
+              <T role="buttonSm">{value}</T>
+            </View>
+          ))}
+        </Inset>
+      ) : null}
       {feed.hasNextPage ? (
         <Button kind="secondary" busy={feed.isFetchingNextPage} onPress={() => void feed.fetchNextPage()}>
           Show earlier activity

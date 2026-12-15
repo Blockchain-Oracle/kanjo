@@ -1,11 +1,14 @@
-/**
- * The board's bottom sheet (components.css `.sheet`): the raised surface with a 28 px top radius
- * and a 1 px line, the 32 × 4 handle, a title with a close button, over a 56% black scrim. Drawn
- * with a React Native Modal so both platforms show the same handle and corners (S02 check 12): the
- * native form sheet draws no handle on Android.
- */
 import { useEffect, useState, type ReactNode } from 'react'
-import { AccessibilityInfo, Animated, Easing, Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  Modal,
+  Pressable,
+  ScrollView,
+  View,
+  useWindowDimensions,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { mix, useEmber } from '@/lib/theme'
@@ -35,7 +38,7 @@ export function Sheet({
   const p = useEmber()
   const insets = useSafeAreaInsets()
   const gutter = useGutter()
-  const { height } = useWindowDimensions()
+  const { height, width } = useWindowDimensions()
   const [rise] = useState(() => new Animated.Value(0))
   // Stays mounted until the closing slide ends; opening mounts it in the same render.
   const [shown, setShown] = useState(open)
@@ -61,8 +64,15 @@ export function Sheet({
 
   const translateY = rise.interpolate({ inputRange: [0, 1], outputRange: [height * 0.6, 0] })
   return (
-    <Modal visible={shown} transparent statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={onClose}>
-      <Animated.View style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.56)', opacity: rise }}>
+    <Modal
+      visible={shown}
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="none"
+      onRequestClose={onClose}
+    >
+      <Animated.View style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(19,19,17,0.40)', opacity: rise }}>
         <Pressable accessibilityLabel="Close" disabled={locked} style={{ flex: 1 }} onPress={onClose} />
       </Animated.View>
       <Animated.View
@@ -73,18 +83,16 @@ export function Sheet({
           left: 0,
           right: 0,
           bottom: 0,
-          maxHeight: height * 0.82,
+          maxHeight: height - insets.top - 18,
           backgroundColor: p.raised,
-          borderTopLeftRadius: 28,
-          borderTopRightRadius: 28,
-          borderWidth: 1,
-          borderBottomWidth: 0,
-          borderColor: p.line,
+          borderTopLeftRadius: width < 360 ? 22 : 28,
+          borderTopRightRadius: width < 360 ? 22 : 28,
           transform: [{ translateY }],
-          boxShadow: p.name === 'light' ? '0 -8px 24px rgba(0,0,0,.08)' : undefined,
+          boxShadow: p.name === 'light' ? p.cardShadow : undefined,
         }}
       >
         <ScrollView
+          automaticallyAdjustKeyboardInsets
           keyboardShouldPersistTaps="handled"
           bounces={false}
           contentContainerStyle={{ paddingTop: 8, paddingHorizontal: gutter, paddingBottom: 16 + insets.bottom }}
@@ -102,8 +110,16 @@ export function Sheet({
             }}
           />
           {title ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
-              <T role="title" accessibilityRole="header">
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                marginBottom: 14,
+              }}
+            >
+              <T role="sheet" accessibilityRole="header" style={{ flex: 1 }}>
                 {title}
               </T>
               <IconButton glyph="x" label="Close" onPress={onClose} style={{ marginRight: -12 }} />
@@ -144,23 +160,25 @@ export function SheetRadioRow({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        minHeight: 64,
-        padding: 10,
+        minHeight: 54,
+        padding: 7,
         borderRadius: 18,
         borderWidth: 1.5,
-        borderColor: checked ? p.ember : 'transparent',
+        borderColor: 'transparent',
         backgroundColor: checked ? p.inset : pressed ? mix(p.inset, 70) : 'transparent',
       })}
     >
       {lead}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <T role={mono ? 'mono' : 'rowTitle'} numberOfLines={1} style={mono ? { color: p.fg, fontSize: 14, lineHeight: 20 } : null}>
+        <T
+          role={mono ? 'mono' : 'rowTitle'}
+          numberOfLines={1}
+          style={mono ? { color: p.fg, fontSize: 14, lineHeight: 20 } : null}
+        >
           {title}
         </T>
         {/* Wraps to a second line between tokens, never inside "USDC" (You review #14). */}
-        <T role="rowSub" numberOfLines={2}>
-          {sub}
-        </T>
+        <T role="rowSub">{sub}</T>
       </View>
       {end}
       <View

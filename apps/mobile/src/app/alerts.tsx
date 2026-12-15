@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router'
-import { useEffect, useRef } from 'react'
-import { Linking, Pressable, TextInput, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { Linking, Pressable, TextInput, useWindowDimensions, View } from 'react-native'
 import Svg, { Path, Circle } from 'react-native-svg'
 import { alertLabels, dateTime, shortAddress, type AlertSample } from '@kanjo/domain'
 import { alertValue, describeAlert, useAlerts, alertLink, type AlertCenter, type AlertSeed } from '@kanjo/api-client'
@@ -10,7 +10,16 @@ import { useView } from '@/lib/view'
 import { usePush } from '@/lib/notifications'
 import { useEmber } from '@/lib/theme'
 import { Screen } from '@/ui/screen'
-import { Button, TextButton, PriceCredit, TerminalCredit, SkeletonRows, Logo } from '@/ui/parts'
+import {
+  ClusterChip,
+  Button,
+  amountSize,
+  TextButton,
+  PriceCredit,
+  TerminalCredit,
+  SkeletonRows,
+  Logo,
+} from '@/ui/parts'
 import { T, FACE } from '@/ui/text'
 
 const gap = { gap: 14 },
@@ -27,14 +36,15 @@ export default function Alerts() {
   }>()
   const { seed, then } = alertLink({ asset, id: Number(id), vault: Number(vault), event })
   return (
-    <Screen kind="pushed" title="Alerts" back="/">
+    <Screen kind="pushed" title="Alerts" back="/" actions={<ClusterChip cluster="mainnet" short />}>
       {wallet ? (
         <Center key={wallet + then} wallet={wallet} seed={seed} review={review === '1'} />
       ) : (
         <View style={gap}>
           <T role="title">Know when things change</T>
           <T>
-            Follow a price, pool liquidity, the top ten holders or your loan health. Sign in with the wallet you want to use for alerts.
+            Follow a price, pool liquidity, the top ten holders or your loan health. Sign in with the wallet you want to
+            use for alerts.
           </T>
           <Button href={{ pathname: '/connect', params: { then } }}>Set up wallet</Button>
           <Button kind="secondary" href="/explore">
@@ -105,12 +115,10 @@ function Choice({ options }: { options: [string, boolean, () => void][] }) {
             padding: 10,
             justifyContent: 'center',
             alignItems: 'center',
-            backgroundColor: active ? p.fg : p.surface,
-            borderColor: p.line,
-            borderWidth: 1,
+            backgroundColor: active ? p.fg : p.inset,
           }}
         >
-          <T role="buttonSm" style={{ color: active ? p.surface : p.fg }}>
+          <T role="label" style={{ color: active ? p.surface : p.fg }}>
             {label}
           </T>
         </Pressable>
@@ -137,7 +145,7 @@ function Item({
   return (
     <Pressable
       accessibilityRole="button"
-      style={{ ...row, paddingVertical: 12, borderBottomColor: p.line, borderBottomWidth: edit ? 0 : 1, minHeight: 66 }}
+      style={{ ...row, paddingVertical: 12, borderBottomColor: p.line, borderBottomWidth: edit ? 0 : 1, minHeight: 62 }}
       onPress={onPress}
     >
       <Logo src={image} symbol={symbol} />
@@ -153,7 +161,7 @@ function PushCard({ wallet }: { wallet: string }) {
   const push = usePush(wallet)
   return (
     <View style={gap}>
-      <T role="rowTitle">Notifications</T>
+      <T role="title">Notifications</T>
       <T role="bodySm">
         {push.state === 'error'
           ? 'Couldn’t confirm notifications on this device. Alerts still appear here.'
@@ -172,19 +180,21 @@ function PushCard({ wallet }: { wallet: string }) {
 function Center({ wallet, seed, review }: { wallet: string; seed: AlertSeed; review: boolean }) {
   const p = useEmber(),
     view = useView()
+  const width = useWindowDimensions().width
   const a = useAlerts(api, queries, wallet, view, seed)
   const { locale, draft, rule, latest, history, snap } = a
+  const [crossings, setCrossings] = useState(!!seed.event)
   const root = !draft && !a.picking && !a.eventId
   const field = {
     color: p.fg,
     fontFamily: FACE[500],
-    fontSize: 16,
+    fontSize: 15,
     backgroundColor: p.inset,
-    minHeight: 56,
-    borderRadius: 20,
+    minHeight: 50,
+    borderRadius: 18,
     paddingHorizontal: 18,
   }
-  const box = { ...gap, padding: 18, borderRadius: 24, backgroundColor: p.inset }
+  const box = { ...gap, padding: 14, borderRadius: 18, backgroundColor: p.inset }
   const consumed = useRef(false)
   const id = a.event?.id
   useEffect(() => {
@@ -193,7 +203,7 @@ function Center({ wallet, seed, review }: { wallet: string; seed: AlertSeed; rev
     router.push({ pathname: '/trade', params: { mint: a.mint, side: 'sell', alert: id } })
   }, [review, id, seed.event, a.canSwap, a.mint])
   return (
-    <View style={{ gap: 20 }}>
+    <View style={{ gap: 16 }}>
       <View style={wide}>
         {root ? (
           <View>
@@ -319,10 +329,16 @@ function Center({ wallet, seed, review }: { wallet: string; seed: AlertSeed; rev
                     <>
                       <T role="rowTitle">Buffer above liquidation</T>
                       <Choice
-                        options={a.buffers.map((n) => [n + '%', rule.threshold === String(n), () => a.patch({ threshold: String(n) })])}
+                        options={a.buffers.map((n) => [
+                          n + '%',
+                          rule.threshold === String(n),
+                          () => a.patch({ threshold: String(n) }),
+                        ])}
                       />
                       {a.boundary ? (
-                        <T>Notify me below {a.format(a.boundary)}. The threshold moves with the loan’s liquidation price.</T>
+                        <T>
+                          Notify me below {a.format(a.boundary)}. The threshold moves with the loan’s liquidation price.
+                        </T>
                       ) : null}
                     </>
                   ) : (
@@ -337,17 +353,31 @@ function Center({ wallet, seed, review }: { wallet: string; seed: AlertSeed; rev
                         <T role="rowSub">Threshold · {a.unit}</T>
                         <TextInput
                           accessibilityLabel={'Threshold in ' + a.unit}
-                          style={{ ...field, fontSize: rule.threshold.length > 12 ? 20 : 32, paddingHorizontal: 0 }}
+                          style={{
+                            ...field,
+                            fontVariant: ['tabular-nums'],
+                            fontSize: Math.min(width < 360 ? 26 : 30, amountSize(rule.threshold.length, width, 38)),
+                            fontFamily: FACE[500],
+                            paddingHorizontal: 0,
+                          }}
                           keyboardType="decimal-pad"
                           returnKeyType="done"
                           placeholder="0.00"
                           placeholderTextColor={p.fg2}
                           value={rule.threshold}
                           maxLength={37}
+                          multiline
+                          submitBehavior="blurAndSubmit"
                           onChangeText={(value) => a.patch({ threshold: value.replace(',', '.') })}
                         />
                       </View>
-                      <Choice options={[-10, -5, 5, 10].map((n) => [(n > 0 ? '+' : '') + n + '%', false, () => a.relative(n)])} />
+                      <Choice
+                        options={[-10, -5, 5, 10].map((n) => [
+                          (n > 0 ? '+' : '') + n + '%',
+                          false,
+                          () => a.relative(n),
+                        ])}
+                      />
                     </>
                   )}
                   <Choice
@@ -378,10 +408,14 @@ function Center({ wallet, seed, review }: { wallet: string; seed: AlertSeed; rev
                   ) : null}
                   <T role="bodySm">{a.explanation}</T>
                   {a.canSwap ? (
-                    <Button href={{ pathname: '/trade', params: { mint: a.mint, side: 'sell', alert: a.event.id } }}>Review swap</Button>
+                    <Button href={{ pathname: '/trade', params: { mint: a.mint, side: 'sell', alert: a.event.id } }}>
+                      Review swap
+                    </Button>
                   ) : null}
                   {a.loan ? (
-                    <Button href={{ pathname: '/loan', params: { vault: rule.vaultId, id: rule.positionId } }}>Check loan</Button>
+                    <Button href={{ pathname: '/loan', params: { vault: rule.vaultId, id: rule.positionId } }}>
+                      Check loan
+                    </Button>
                   ) : (
                     <Button kind="secondary" href={{ pathname: '/token/[ref]', params: { ref: rule.subject } }}>
                       Open market
@@ -414,9 +448,16 @@ function Center({ wallet, seed, review }: { wallet: string; seed: AlertSeed; rev
             </>
           ) : null}
           {history.isLoading ? <SkeletonRows /> : null}
-          {a.events.length ? (
+          <Choice
+            options={[
+              ['Rules', !crossings, () => setCrossings(false)],
+              ['History', crossings, () => setCrossings(true)],
+            ]}
+          />
+          {crossings && history.data && !a.events.length ? <T role="bodySm">No alerts have triggered yet.</T> : null}
+          {crossings && a.events.length ? (
             <View>
-              <T role="rowTitle">Triggered</T>
+              <T role="title">Triggered</T>
               {a.events.map((e) => {
                 const { sample, rule, to } = e.snapshot,
                   d = describeAlert(rule, sample, locale)
@@ -433,15 +474,17 @@ function Center({ wallet, seed, review }: { wallet: string; seed: AlertSeed; rev
               })}
             </View>
           ) : null}
-          {history.data && !a.rows.length ? (
+          {!crossings && history.data && !a.rows.length ? (
             <View style={box}>
               <T role="title">What should we watch?</T>
-              <T role="bodySm">Set a price, liquidity or holder threshold. For loan health, open a position in Stock loans.</T>
+              <T role="bodySm">
+                Set a price, liquidity or holder threshold. For loan health, open a position in Stock loans.
+              </T>
             </View>
           ) : null}
-          {a.rows.length ? (
+          {!crossings && a.rows.length ? (
             <View>
-              <T role="rowTitle">Your rules</T>
+              <T role="title">Your rules</T>
               {a.rows.map((r) => {
                 const d = describeAlert(r.rule, r.sample, locale)
                 return (

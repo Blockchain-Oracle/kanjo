@@ -10,7 +10,8 @@ import {
 import type { FlagCode } from '@kanjo/tokens'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { setPrefs, usePrefs } from '@/lib/prefs'
+import { LOCALE, setPrefs, usePrefs } from '@/lib/prefs'
+import { useEmber } from '@/lib/theme'
 import { useView } from '@/lib/view'
 import { Icon, Flag } from './marks'
 import { Option, CreditLink } from './parts'
@@ -28,20 +29,21 @@ export function NetworkSheet({ open, onClose, cluster }: { open: boolean; onClos
           checked={cluster === 'devnet'}
           glyph="drop"
           tone="ember"
-          title="Solana&nbsp;Devnet"
-          sub="Try payments with free test tokens"
-          facts={['No cash value', 'Test funds in onboarding']}
+          title="Test money"
+          sub="Devnet · Free tokens with no cash value"
           onSelect={() => choose('devnet')}
         />
         <Option
           checked={cluster === 'mainnet'}
           glyph="globe"
-          title="Solana&nbsp;Mainnet"
-          sub="Real money, real prices"
+          title="Real money"
+          sub="Mainnet · Real funds move"
           facts={['Card top-ups', 'Trading']}
           onSelect={() => choose('mainnet')}
         />
-        <T role="bodySm">Your address is the same on both. Balances, requests and receipts stay on the network they were made on.</T>
+        <T role="bodySm">
+          Your address is the same on both. Balances, requests and receipts stay on the network they were made on.
+        </T>
       </View>
     </Sheet>
   )
@@ -49,7 +51,6 @@ export function NetworkSheet({ open, onClose, cluster }: { open: boolean; onClos
 
 export function CurrencySheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { currency } = usePrefs()
-  const view = useView()
   return (
     <Sheet open={open} onClose={onClose} title="Display currency">
       <View accessibilityRole="radiogroup" accessibilityLabel="Display currency" style={{ gap: 2 }}>
@@ -58,7 +59,7 @@ export function CurrencySheet({ open, onClose }: { open: boolean; onClose: () =>
             key={code}
             checked={code === currency}
             lead={<Flag code={CURRENCY_FLAG[code] as FlagCode} size={32} />}
-            title={currencyName(code, view.locale)}
+            title={currencyName(code, LOCALE)}
             sub={code}
             onPress={() => {
               setPrefs({ currency: code })
@@ -85,6 +86,7 @@ export function MoneyCurrency({
   title: string
   disabled?: boolean
 }) {
+  const p = useEmber()
   const [open, setOpen] = useState(false)
   const view = useView()
   return (
@@ -94,7 +96,15 @@ export function MoneyCurrency({
         accessibilityRole="button"
         accessibilityLabel={title + ' ' + currency}
         onPress={() => setOpen(true)}
-        style={{ minHeight: 48, paddingHorizontal: 8, alignItems: 'center', flexDirection: 'row', gap: 7 }}
+        style={{
+          minHeight: 44,
+          borderRadius: 999,
+          backgroundColor: p.inset,
+          paddingHorizontal: 12,
+          alignItems: 'center',
+          flexDirection: 'row',
+          gap: 7,
+        }}
       >
         <Flag code={CURRENCY_FLAG[currency] as FlagCode} size={22} />
         <T role="rowTitle">{currency}</T>

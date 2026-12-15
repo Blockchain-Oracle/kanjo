@@ -36,7 +36,7 @@ import { setPrefs, useActiveWallet, usePrefs } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
 import { useNow, useView, useOnline } from '@/lib/view'
 import { Icon } from '@/ui/marks'
-import { Button, ClusterChip, Credits, Logo, Label, Problem, RpcCredit, go } from '@/ui/parts'
+import { Button, Card, ClusterChip, Credits, Logo, Label, Problem, RpcCredit, go } from '@/ui/parts'
 import { Screen } from '@/ui/screen'
 import { T } from '@/ui/text'
 
@@ -59,8 +59,7 @@ function OnMainnet() {
   return (
     <Screen
       kind="pushed"
-      title="Test funds"
-      parent="Back"
+      title="Get test money"
       dock={
         <View style={{ gap: 8 }}>
           <Button onPress={() => setPrefs({ cluster: 'devnet' })}>Switch to Devnet</Button>
@@ -72,8 +71,7 @@ function OnMainnet() {
     >
       <View style={{ gap: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Label>Test funds</Label>
-          <ClusterChip cluster="devnet" />
+          <Label>Devnet test funds</Label>
         </View>
         <T role="bodySm">Devnet tokens are free and have no cash value.</T>
         <Problem glyph="warning-circle">
@@ -101,7 +99,9 @@ function Funds({ address, then }: { address: string; then: string | undefined })
     refetchInterval: (query) => {
       const list = query.state.data?.value.holdings
       const lines = testFundLines(list, list, need)
-      return !query.state.data?.stale && !query.state.error && fundsReady(lines.sol, lines.usdc) ? 30_000 : TEST_FUNDS_POLL_MS
+      return !query.state.data?.stale && !query.state.error && fundsReady(lines.sol, lines.usdc)
+        ? 30_000
+        : TEST_FUNDS_POLL_MS
     },
     refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
@@ -121,7 +121,11 @@ function Funds({ address, then }: { address: string; then: string | undefined })
     latest?.find((item) => item.mint === TEST_FUND_MINTS[which])?.image ??
     rate.data?.value.coins[which === 'sol' ? 'solana' : 'usd-coin']?.image
   const amount = (which: TestFund) =>
-    checked ? tokenAmount(formatUnits(lines[which].held, which === 'sol' ? 9 : 6), view.locale, { max: which === 'sol' ? 9 : 6 }) : '—'
+    checked
+      ? tokenAmount(formatUnits(lines[which].held, which === 'sol' ? 9 : 6), view.locale, {
+          max: which === 'sol' ? 9 : 6,
+        })
+      : '—'
   const sub = (which: TestFund) =>
     checked
       ? fundSub(which, lines[which], view.locale, (asked[which] ?? Infinity) < holdings.dataUpdatedAt, need)
@@ -130,7 +134,8 @@ function Funds({ address, then }: { address: string; then: string | undefined })
         : 'Unavailable'
   const [issue, setIssue] = useState('')
   const note = (which: TestFund) => setAsked((was) => ({ ...was, [which]: Date.now() }))
-  const actionText = (which: TestFund) => (which === 'usdc' ? 'Copy address and open Circle' : 'Copy address and open Solana')
+  const actionText = (which: TestFund) =>
+    which === 'usdc' ? 'Copy address and open Circle' : 'Copy address and open Solana'
 
   const copy = async () => {
     try {
@@ -147,7 +152,9 @@ function Funds({ address, then }: { address: string; then: string | undefined })
     if (!issue && !(await copy())) return
     note(which)
     try {
-      await WebBrowser.openBrowserAsync(FAUCETS[which], { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET })
+      await WebBrowser.openBrowserAsync(FAUCETS[which], {
+        presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+      })
     } catch {
       setIssue('Could not open the faucet. Try again.')
     }
@@ -157,8 +164,7 @@ function Funds({ address, then }: { address: string; then: string | undefined })
   return (
     <Screen
       kind="pushed"
-      title="Test funds"
-      parent="Back"
+      title="Get test money"
       actions={<ClusterChip cluster="devnet" short />}
       dock={
         <>
@@ -195,9 +201,9 @@ function Funds({ address, then }: { address: string; then: string | undefined })
       }
     >
       <View style={{ gap: 12 }}>
-        <T role="titleLg">{guide.title}</T>
+        <T role="title">{guide.title}</T>
         <T role="bodySm">{guide.help} Devnet tokens have no cash value.</T>
-        <View style={{ backgroundColor: p.raised, padding: 16, borderRadius: 22, gap: 8, borderWidth: 1, borderColor: p.line }}>
+        <Card style={{ gap: 8 }}>
           <View style={row}>
             <Logo src={logo('usdc')} symbol="USDC" size={32} />
             <T role="buttonSm">Test USDC</T>
@@ -211,7 +217,7 @@ function Funds({ address, then }: { address: string; then: string | undefined })
               <Icon name={copied ? 'check' : 'copy'} size={18} />
             </Pressable>
           </View>
-          <T accessibilityLiveRegion="polite" role="titleLg">
+          <T accessibilityLiveRegion="polite" role="titleLg" tnum numberOfLines={1}>
             {amount('usdc')} <T role="body">USDC</T>
           </T>
           <T role="rowSub" tone="fg2">
@@ -227,7 +233,7 @@ function Funds({ address, then }: { address: string; then: string | undefined })
           <T role="rowSub" tone="fg2">
             {sub('sol')}
           </T>
-        </View>
+        </Card>
         {issue ? (
           <>
             <T role="bodySm" accessibilityRole="alert">
@@ -245,8 +251,8 @@ function Funds({ address, then }: { address: string; then: string | undefined })
           <>
             <T role="title">{next === 'usdc' ? 'On Circle’s faucet' : 'On Solana’s faucet'}</T>
             <T role="bodySm">
-              Select Solana Devnet, paste your address and request {next === 'usdc' ? 'test USDC' : 'Devnet SOL'}. Come back here to check
-              the balance.
+              Select Solana Devnet, paste your address and request {next === 'usdc' ? 'test USDC' : 'Devnet SOL'}. Come
+              back here to check the balance.
             </T>
           </>
         ) : null}

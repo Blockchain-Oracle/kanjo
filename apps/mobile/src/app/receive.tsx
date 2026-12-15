@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Share, View } from 'react-native'
 import { useActiveWallet, usePrefs } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
-import { Button, ClusterChip } from '@/ui/parts'
+import { Button, Card, ClusterChip } from '@/ui/parts'
 import { QR } from '@/ui/qr'
 import { KanjoMark } from '@/ui/marks'
 import { Screen } from '@/ui/screen'
@@ -28,47 +28,19 @@ export default function Receive() {
     }
   }
   return (
-    <Screen kind="pushed" title="Receive" actions={<ClusterChip cluster={cluster} short />}>
+    <Screen paper kind="pushed" title="Receive" actions={<ClusterChip cluster={cluster} short />}>
       {info ? (
         <View style={{ alignSelf: 'center', width: '100%', maxWidth: 440, gap: 15 }}>
-          <View
-            style={{
-              alignSelf: 'center',
-              width: '100%',
-              maxWidth: 300,
-              alignItems: 'center',
-              gap: 10,
-              padding: 16,
-              borderRadius: 24,
-              backgroundColor: '#fff',
-              borderWidth: 1,
-              borderColor: p.line,
-            }}
-          >
-            <View style={{ width: '100%', alignItems: 'center', justifyContent: 'center' }}>
-              <QR url={info.address} label={'QR for ' + info.address + ' on ' + info.network} />
-              <View
-                pointerEvents="none"
-                style={{
-                  position: 'absolute',
-                  height: 36,
-                  width: 36,
-                  borderRadius: 18,
-                  backgroundColor: 'white',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <KanjoMark size={26} />
-              </View>
-            </View>
-            <T role="monoSm" style={{ color: '#393939' }}>
+          <Card style={{ alignItems: 'center' }}>
+            <KanjoMark size={30} />
+            <T role="title" style={{ textAlign: 'center' }}>
               {info.caption}
             </T>
-          </View>
-          <T role="mono" selectable style={{ textAlign: 'center', maxWidth: 254, alignSelf: 'center' }}>
-            {info.address}
-          </T>
+            <QR url={info.address} label={'QR for ' + info.address + ' on ' + info.network} />
+            <T role="mono" selectable style={{ textAlign: 'center', maxWidth: 254, alignSelf: 'center' }}>
+              {info.address}
+            </T>
+          </Card>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <Button
               style={{ flexGrow: 1 }}
@@ -81,7 +53,7 @@ export default function Receive() {
             <Button
               style={{ flexGrow: 1 }}
               glyph="share-network"
-              kind="tonal"
+              kind="primary"
               onPress={() =>
                 void Share.share({ message: info.share }).catch(() =>
                   setStatus({ address: info.address, message: 'Could not share. Copy the address instead.' }),

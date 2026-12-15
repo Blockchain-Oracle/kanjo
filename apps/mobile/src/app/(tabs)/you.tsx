@@ -21,7 +21,20 @@ import { resolveTheme, setPrefs, useActiveWallet, usePrefs, type ThemePref } fro
 import { useEmber } from '@/lib/theme'
 import { useView } from '@/lib/view'
 import type { IconName } from '@/ui/marks'
-import { Avatar, Button, Chip, ClusterChip, CopyButton, CreditLink, Credits, Group, Problem, Row, RowIcon, Switch } from '@/ui/parts'
+import {
+  Avatar,
+  Button,
+  Chip,
+  ClusterChip,
+  CopyButton,
+  CreditLink,
+  Credits,
+  Group,
+  Problem,
+  Row,
+  RowIcon,
+  Switch,
+} from '@/ui/parts'
 import { Screen } from '@/ui/screen'
 import { Sheet, SheetRadioRow } from '@/ui/sheet'
 import { T } from '@/ui/text'
@@ -88,21 +101,27 @@ export default function You() {
   }
 
   return (
-    <Screen kind="root" title="You" withNav>
-      <View style={{ gap: 24 }}>
+    <Screen
+      kind="pushed"
+      title="You"
+      back={() => router.navigate('/')}
+      actions={<ClusterChip cluster={view.cluster} short />}
+    >
+      <View style={{ gap: 16 }}>
         {wallet ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Avatar address={wallet.address} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <T role="rowTitle">Your wallet</T>
+              <T role="rowTitle" onPress={() => setSheet('wallets')}>
+                {wallet.name || 'Your wallet'} ⌄
+              </T>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <T role="mono" style={{ color: p.fg2 }}>
+                <T role="mono" numberOfLines={1} style={{ color: p.fg2, flexShrink: 1 }}>
                   {shortAddress(wallet.address)}
                 </T>
                 <CopyButton text={wallet.address} />
               </View>
             </View>
-            <ClusterChip cluster={view.cluster} />
           </View>
         ) : (
           <View style={{ gap: 16 }}>
@@ -129,7 +148,7 @@ export default function You() {
           />
           <Row
             glyph="coins"
-            title="Display currency"
+            title="Currency"
             sub={`${currencyName(view.currency, view.locale)} · ${view.currency}`}
             onPress={() => setSheet('currency')}
           />
@@ -149,7 +168,9 @@ export default function You() {
           <Row
             glyph="wallet"
             title="Wallets"
-            sub={prefs.wallets.length ? `${prefs.wallets.length} on this device · switch or add one` : 'None yet · add one'}
+            sub={
+              prefs.wallets.length ? `${prefs.wallets.length} on this device · switch or add one` : 'None yet · add one'
+            }
             subLines={2}
             onPress={() => setSheet('wallets')}
           />
@@ -166,7 +187,7 @@ export default function You() {
         </Group>
 
         <Group title="Getting paid">
-          <Row glyph="tag" title="Counters" sub="Reusable QR codes and charge history" href="/counters" />
+          <Row glyph="tag" title="Shop counters" sub="Reusable QR codes and charge history" href="/counters" />
           {android ? (
             <>
               <Row
@@ -216,6 +237,7 @@ export default function You() {
         </Group>
 
         <Group title="Data and help">
+          <Row glyph="receipt" title="Guide" sub="How Kanjo works" href="/welcome" />
           <Row glyph="export" title="Export activity" sub="CSV of your receipts" href="/export" />
           <Row
             glyph="info"
@@ -240,7 +262,7 @@ export default function You() {
 
         <Credits>
           <T role="credit">
-            Price data by <CreditLink url={COINGECKO_CREDIT_URL}>CoinGecko</CreditLink> · On-chain data by{' '}
+            Prices by <CreditLink url={COINGECKO_CREDIT_URL}>CoinGecko</CreditLink> · On-chain data by{' '}
             <CreditLink url={GECKOTERMINAL_CREDIT_URL}>GeckoTerminal</CreditLink>
           </T>
         </Credits>
@@ -293,7 +315,12 @@ function NoticeSetting({ topic }: { topic: 'payments' | 'digest' }) {
   const glyph = payment ? ('hand-coins' as const) : ('calendar-blank' as const)
   if (!wallet)
     return (
-      <Row glyph={glyph} title={title} sub="Sign in to turn on notifications" href={{ pathname: '/connect', params: { then: '/you' } }} />
+      <Row
+        glyph={glyph}
+        title={title}
+        sub="Sign in to turn on notifications"
+        href={{ pathname: '/connect', params: { then: '/you' } }}
+      />
     )
   if (push.state === 'settings')
     return <Row glyph={glyph} title={title} sub="Off · Open notification settings" onPress={() => void push.toggle()} />
@@ -308,7 +335,14 @@ function NoticeSetting({ topic }: { topic: 'payments' | 'digest' }) {
           : (payment ? 'After a verified payment' : 'Mondays, from 9 am') + ' · ' + network
       }
       subLines={2}
-      end={<Switch label={title} on={push.state === 'on'} disabled={push.state === 'busy'} onChange={() => void push.toggle()} />}
+      end={
+        <Switch
+          label={title}
+          on={push.state === 'on'}
+          disabled={push.state === 'busy'}
+          onChange={() => void push.toggle()}
+        />
+      }
     />
   )
 }

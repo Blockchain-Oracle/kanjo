@@ -14,6 +14,7 @@ import { useNow, useView } from '@/lib/view'
 import { Icon } from '@/ui/marks'
 import {
   Amount,
+  ClusterChip,
   Banner,
   Credits,
   IconButton,
@@ -25,14 +26,14 @@ import {
   TerminalCredit,
   TextButton,
 } from '@/ui/parts'
-import { HoldingRow } from '@/ui/rows'
+import { HoldingRow, PnlStrip } from '@/ui/rows'
 import { Screen } from '@/ui/screen'
 import { T } from '@/ui/text'
 
 export default function Portfolio() {
   const wallet = useActiveWallet()
   if (!wallet) return <Redirect href={{ pathname: '/connect', params: { then: '/portfolio' } }} />
-  return <Body wallet={wallet} />
+  return <Body key={wallet.address + wallet.cluster} wallet={wallet} />
 }
 
 function Body({ wallet }: { wallet: DeviceWallet }) {
@@ -54,7 +55,17 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
 
   if (!holdings.data) {
     return (
-      <Screen kind="pushed" title="Portfolio" parent="Home" actions={eye} refresh>
+      <Screen
+        kind="pushed"
+        title="Portfolio"
+        actions={
+          <>
+            <ClusterChip cluster={view.cluster} short />
+            {eye}
+          </>
+        }
+        refresh
+      >
         {holdings.isError ? (
           <Banner
             glyph="wifi-slash"
@@ -99,8 +110,18 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
   const basis = costBasis(lines, pnlValue?.tokens, view.fxRate)
 
   return (
-    <Screen kind="pushed" title="Portfolio" parent="Home" actions={eye} refresh glow="soft">
-      <View style={{ gap: 28 }}>
+    <Screen
+      kind="pushed"
+      title="Portfolio"
+      actions={
+        <>
+          <ClusterChip cluster={view.cluster} short />
+          {eye}
+        </>
+      }
+      refresh
+    >
+      <View style={{ gap: 16 }}>
         <View style={{ gap: 8 }}>
           <Label>{mainnet ? 'Balance · Mainnet' : 'Test value · Devnet'}</Label>
           <Amount
@@ -116,7 +137,7 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
               {summary.unpriced === 1 ? 'it' : 'them'} out.
             </T>
           ) : null}
-          {move ? (
+          {view.hidden ? null : move ? (
             // As on the board, the arrow carries the direction; the word is in the label screen readers read.
             <View
               accessible
@@ -138,7 +159,8 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
             </T>
           )}
         </View>
-        {parts.length ? (
+        {mainnet && <PnlStrip pnl={pnlValue} failed={pnl.isError} view={view} />}
+        {parts.length && !view.hidden ? (
           <View style={{ gap: 12 }}>
             <SectionHead title="Allocation" />
             <View
@@ -154,7 +176,9 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
               {parts.map((part, index) => (
                 // As on the board: swatch, name and figure are three items 8 apart.
                 <View key={part.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <View style={{ width: 10, height: 10, borderRadius: 999, backgroundColor: p.fg, opacity: tones[index] }} />
+                  <View
+                    style={{ width: 10, height: 10, borderRadius: 999, backgroundColor: p.fg, opacity: tones[index] }}
+                  />
                   <T style={{ fontSize: 14, lineHeight: 20, color: p.fg2 }}>{part.name}</T>
                   <T style={{ fontSize: 14, lineHeight: 20, fontFamily: 'GoogleSansFlex-Medium' }} tnum>
                     {share(part.share, view.locale)}
@@ -174,7 +198,9 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
                 currency={view.currency}
                 locale={view.locale}
                 hidden={view.hidden}
-                end={line.share != null ? <T role="rowSub">{`${share(line.share, view.locale)} of total`}</T> : undefined}
+                end={
+                  line.share != null ? <T role="rowSub">{`${share(line.share, view.locale)} of total`}</T> : undefined
+                }
               />
             ))}
           </View>
@@ -186,7 +212,7 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
             </T>
           ) : null}
         </View>
-        <View style={{ flexDirection: 'row', gap: 2 }}>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
           {mainnet && basis ? (
             <Stat
               label="Cost basis"
@@ -202,7 +228,11 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
               label="Cost basis"
               value="Unavailable"
               unavailable
-              meaning={mainnet ? 'CoinGecko has no buys on record for these tokens.' : 'Devnet test tokens have no purchase price.'}
+              meaning={
+                mainnet
+                  ? 'CoinGecko has no buys on record for these tokens.'
+                  : 'Devnet test tokens have no purchase price.'
+              }
             />
           )}
           {/* Every token with a balance, the folded ones too, so the tile matches the wallet. */}
@@ -222,7 +252,17 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
   )
 }
 
-function Stat({ label, value, meaning, unavailable = false }: { label: string; value: string; meaning: string; unavailable?: boolean }) {
+function Stat({
+  label,
+  value,
+  meaning,
+  unavailable = false,
+}: {
+  label: string
+  value: string
+  meaning: string
+  unavailable?: boolean
+}) {
   const p = useEmber()
   return (
     <View style={{ flex: 1, padding: 14, borderRadius: 18, backgroundColor: p.inset, gap: 6, minHeight: 96 }}>

@@ -1,24 +1,28 @@
 import { billKey } from '@kanjo/domain'
 import { requireOptionalNativeModule } from 'expo'
 import { useFocusEffect } from 'expo-router'
-import { useCallback, useRef, useState } from 'react'
-import { AppState, View, Linking, Platform, Alert } from 'react-native'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { AppState, View, Pressable, Linking, Platform, Alert } from 'react-native'
 import { usePrefs } from '@/lib/prefs'
 import { APP_ORIGIN } from '@/lib/config'
 import { readTap, writeCounter, TapIssue, type VerifiedSticker } from '@/lib/tap'
 import { useEmber } from '@/lib/theme'
 import { T } from './text'
 import { Button } from './parts'
-import { Icon } from './marks'
+import { Icon, type IconName } from './marks'
 import { QR } from './qr'
 
 const android = Platform.OS === 'android'
 type Status = 'starting' | 'ready' | 'off' | 'unsupported' | 'unavailable' | 'invalid'
-type Presenter = { present: (key: string, url: string, ms: number) => Promise<Status>; stop: (key: string) => Promise<void> }
+type Presenter = {
+  present: (key: string, url: string, ms: number) => Promise<Status>
+  stop: (key: string) => Promise<void>
+}
 const presenter = android ? requireOptionalNativeModule<Presenter>('KanjoPresenter') : null
 const prompts: Record<Status, string> = {
   starting: 'Checking NFC…',
-  ready: 'Keep this screen open. Hold the backs of the phones together. The other person reviews and approves the payment on their phone.',
+  ready:
+    'Keep this screen open. Hold the backs of the phones together. The other person reviews and approves the payment on their phone.',
   off: 'NFC is off. Turn it on in Settings or use the QR code.',
   unsupported: 'This phone can’t present a request by NFC. Use the QR code or share the link.',
   unavailable: 'Couldn’t present the link. Try again or use the QR code.',
@@ -78,12 +82,18 @@ export function ShareRequest({ url, label, expiresAt }: { url: string; label: st
     <>
       {android && (
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button small kind={tab === 'qr' ? 'tonal' : 'secondary'} glyph="qr-code" style={{ flex: 1 }} onPress={() => setTab('qr')}>
+          <Button
+            small
+            kind={tab === 'qr' ? 'primary' : 'tonal'}
+            glyph="qr-code"
+            style={{ flex: 1 }}
+            onPress={() => setTab('qr')}
+          >
             QR
           </Button>
           <Button
             small
-            kind={tab === 'tap' ? 'tonal' : 'secondary'}
+            kind={tab === 'tap' ? 'primary' : 'tonal'}
             glyph="contactless-payment"
             style={{ flex: 1 }}
             onPress={() => {
@@ -99,7 +109,7 @@ export function ShareRequest({ url, label, expiresAt }: { url: string; label: st
         <QR url={url} label={label} />
       ) : (
         <View style={{ alignItems: 'center', gap: 12, paddingVertical: 10 }}>
-          <Icon name="contactless-payment" size={46} color={status === 'ready' ? p.ember : p.fg} />
+          <Icon name="contactless-payment" size={56} color={status === 'ready' ? p.ember : p.fg} />
           <T role="title">{status === 'ready' ? 'Ready to tap' : status === 'starting' ? 'Tap' : 'Tap unavailable'}</T>
           <T role="bodySm" tone="fg2" style={{ textAlign: 'center' }} accessibilityLiveRegion="polite">
             {prompts[status]}
@@ -107,7 +117,9 @@ export function ShareRequest({ url, label, expiresAt }: { url: string; label: st
           {status === 'off' && (
             <Button
               kind="secondary"
-              onPress={() => void Linking.sendIntent('android.settings.NFC_SETTINGS').catch(() => setStatus('unavailable'))}
+              onPress={() =>
+                void Linking.sendIntent('android.settings.NFC_SETTINGS').catch(() => setStatus('unavailable'))
+              }
             >
               NFC settings
             </Button>
@@ -170,7 +182,9 @@ function useTap() {
     <Button
       kind="secondary"
       onPress={() =>
-        void Linking.sendIntent('android.settings.NFC_SETTINGS').catch(() => setMessage('Open NFC settings on your phone and turn on NFC.'))
+        void Linking.sendIntent('android.settings.NFC_SETTINGS').catch(() =>
+          setMessage('Open NFC settings on your phone and turn on NFC.'),
+        )
       }
     >
       NFC settings
@@ -178,11 +192,57 @@ function useTap() {
   ) : null
   return { busy, message, setMessage, cancel, start, settings }
 }
+export function ScanAction({
+  glyph,
+  disabled,
+  onPress,
+  children,
+}: {
+  glyph: IconName
+  disabled: boolean
+  onPress: () => void
+  children: string
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flex: 1,
+        alignItems: 'center',
+        gap: 8,
+        opacity: disabled ? 0.55 : pressed ? 0.75 : 1,
+      })}
+    >
+      <View
+        style={{
+          width: 52,
+          height: 52,
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: 26,
+          backgroundColor: '#21211fd9',
+        }}
+      >
+        <Icon name={glyph} size={24} color="white" />
+      </View>
+      <T role="action" numberOfLines={1} style={{ color: 'white', textShadowColor: '#111110', textShadowRadius: 4 }}>
+        {children}
+      </T>
+    </Pressable>
+  )
+}
+
 export function ReadTag({
+  paste,
+  photo,
   onRead,
   onBusy,
   disabled,
 }: {
+  paste: ReactNode
+  photo: ReactNode
   onRead: (link: string) => void
   onBusy: (busy: boolean) => void
   disabled: boolean
@@ -195,29 +255,30 @@ export function ReadTag({
         <T
           role="bodySm"
           accessibilityLiveRegion="polite"
-          style={{ color: 'white', backgroundColor: '#171613', textAlign: 'center', padding: 10, borderRadius: 12 }}
+          style={{ color: 'white', backgroundColor: '#131311', textAlign: 'center', padding: 12, borderRadius: 18 }}
         >
           {r.busy ? 'Hold near a sticker or the other phone.' : r.message}
         </T>
       ) : null}
       {r.settings}
-      <Button
-        kind="tonal"
-        small
-        style={{ alignSelf: 'stretch' }}
-        glyph="contactless-payment"
-        disabled={!r.busy && disabled}
-        onPress={() => {
-          if (r.busy) {
-            r.cancel()
-            return
-          }
-          onBusy(true)
-          void r.start(readTap, onRead).finally(() => onBusy(false))
-        }}
-      >
-        {r.busy ? 'Cancel tap' : 'Read by tap'}
-      </Button>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {paste}
+        <ScanAction
+          glyph="contactless-payment"
+          disabled={!r.busy && disabled}
+          onPress={() => {
+            if (r.busy) {
+              r.cancel()
+              return
+            }
+            onBusy(true)
+            void r.start(readTap, onRead).finally(() => onBusy(false))
+          }}
+        >
+          {r.busy ? 'Cancel tap' : 'Read by tap'}
+        </ScanAction>
+        {photo}
+      </View>
     </>
   )
 }
@@ -230,7 +291,8 @@ export function WriteSticker({ url, name }: { url: string; name: string }) {
   function lock(sticker: VerifiedSticker) {
     Alert.alert(
       'Permanently lock this sticker?',
-      name + ' will stay on this sticker. You won’t be able to change the link or reuse it. You can still pause the counter.',
+      name +
+        ' will stay on this sticker. You won’t be able to change the link or reuse it. You can still pause the counter.',
       [
         { text: 'Keep writable', style: 'cancel' },
         {
@@ -281,7 +343,9 @@ export function WriteSticker({ url, name }: { url: string; name: string }) {
                   setVerified(sticker)
                   r.setMessage(
                     'Counter link verified on the sticker.' +
-                      (sticker.lockable ? ' You can leave it writable or lock it permanently.' : ' This sticker can’t be locked.'),
+                      (sticker.lockable
+                        ? ' You can leave it writable or lock it permanently.'
+                        : ' This sticker can’t be locked.'),
                   )
                 },
               )

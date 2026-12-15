@@ -1,15 +1,16 @@
 import { basketActions, useBasketOrder, type OrderProps } from '@kanjo/api-client'
 import { CLUSTERS, shortAddress } from '@kanjo/domain'
 import { useState } from 'react'
-import { View, Linking, TextInput, Pressable } from 'react-native'
+import { View, Linking, TextInput, useWindowDimensions, Pressable } from 'react-native'
 import { api } from '@/lib/api'
 import { useTransferWallet } from '@/lib/transfer-wallet'
 import { useView, useNow } from '@/lib/view'
 import { useEmber } from '@/lib/theme'
-import { PriceCredit, SkeletonRows, Button, TextButton } from './parts'
+import { PriceCredit, amountSize, SkeletonRows, Button, TextButton } from './parts'
 import { T, FACE } from './text'
 
 export function BasketOrder(props: OrderProps) {
+  const width = useWindowDimensions().width
   const w = useTransferWallet('mainnet', props.wallet),
     v = useView(),
     p = useEmber()
@@ -30,21 +31,21 @@ export function BasketOrder(props: OrderProps) {
         minHeight: 48,
         justifyContent: 'center',
         alignItems: 'center',
-        paddingHorizontal: 8,
+        paddingHorizontal: 7,
         borderRadius: 24,
-        backgroundColor: on ? p.fg : p.surface,
+        backgroundColor: on ? p.fg : p.raised,
       }}
     >
-      <T role="bodySm" style={{ color: on ? p.surface : p.fg }}>
+      <T role="label" style={{ color: on ? p.surface : p.fg }}>
         {name}
       </T>
     </Pressable>
   )
   const row = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 5, alignItems: 'center' as const }
   return (
-    <View style={{ padding: 16, borderRadius: 20, backgroundColor: p.inset, gap: 12 }}>
+    <View style={{ padding: 14, borderRadius: 18, backgroundColor: p.inset, gap: 12 }}>
       <View style={{ ...row, justifyContent: 'space-between' }}>
-        <T role="rowTitle">{q?.title ?? 'Trade basket'}</T>
+        <T role="title">{q?.title ?? 'Trade basket'}</T>
         <T role="rowSub">{shortAddress(props.wallet)} · Mainnet</T>
       </View>
       {q && o ? (
@@ -53,7 +54,7 @@ export function BasketOrder(props: OrderProps) {
           <T role="bodySm">{q.note}</T>
           <T role="bodySm">{q.progress}</T>
           {q.groups.map((g) => (
-            <View style={{ gap: 12, backgroundColor: p.surface, padding: 14, borderRadius: 16 }} key={g.key}>
+            <View style={{ gap: 12, backgroundColor: p.raised, padding: 14, borderRadius: 18 }} key={g.key}>
               {q.groups.length > 1 ? <T role="rowTitle">{g.title}</T> : null}
               {g.legs.map((l) => (
                 <View style={{ gap: 5 }} key={l.mint}>
@@ -108,7 +109,9 @@ export function BasketOrder(props: OrderProps) {
               <T role="bodySm" tnum>
                 {v.hidden ? 'Balances hidden' : t.available}
               </T>
-              <TextButton onPress={() => expand(!details)}>{details ? 'Hide weights' : 'Current weights and targets'}</TextButton>
+              <TextButton onPress={() => expand(!details)}>
+                {details ? 'Hide weights' : 'Current weights and targets'}
+              </TextButton>
               {details ? (
                 <>
                   {t.rows.map((item) => (
@@ -125,11 +128,13 @@ export function BasketOrder(props: OrderProps) {
               ) : null}
             </>
           ) : null}
-          <View style={row}>{basketActions.map(([value, name]) => tab(name, t.action === value, () => t.mode(value)))}</View>
+          <View style={row}>
+            {basketActions.map(([value, name]) => tab(name, t.action === value, () => t.mode(value)))}
+          </View>
           {t.action === 'rebalance' ? (
             <T role="bodySm">
-              Sell overweight stocks first and use the proceeds for underweight stocks. Each change needs a gap of at least 2 percentage
-              points and US$1.
+              Sell overweight stocks first and use the proceeds for underweight stocks. Each change needs a gap of at
+              least 2 percentage points and US$1.
             </T>
           ) : (
             <>
@@ -144,21 +149,26 @@ export function BasketOrder(props: OrderProps) {
                 placeholderTextColor={p.fg2}
                 style={{
                   minHeight: 56,
-                  fontSize: 20,
-                  fontFamily: FACE[400],
+                  fontSize: Math.min(width < 360 ? 26 : 30, amountSize(t.amount.length, width, 56)),
+                  fontVariant: ['tabular-nums'],
+                  fontFamily: FACE[500],
                   paddingHorizontal: 12,
-                  borderRadius: 16,
-                  backgroundColor: p.surface,
+                  borderRadius: 18,
+                  backgroundColor: p.raised,
                   color: p.fg,
                 }}
               />
               {t.action === 'sell' ? (
-                <View style={row}>{['25', '50', '75', '100'].map((n) => tab(n + '%', n === t.amount, () => t.edit(n)))}</View>
+                <View style={row}>
+                  {['25', '50', '75', '100'].map((n) => tab(n + '%', n === t.amount, () => t.edit(n)))}
+                </View>
               ) : null}
             </>
           )}
           {t.action !== 'buy' ? (
-            <T role="bodySm">Applies to all available units of these stocks in this wallet, including purchases outside Kanjo.</T>
+            <T role="bodySm">
+              Applies to all available units of these stocks in this wallet, including purchases outside Kanjo.
+            </T>
           ) : null}
           {t.problem && !(t.action === 'buy' && !t.amount) ? <T role="bodySm">{t.problem}</T> : null}
           <Button disabled={t.disabled || !!t.problem} busy={t.busy} onPress={() => void t.review()}>
@@ -169,7 +179,12 @@ export function BasketOrder(props: OrderProps) {
               <TextButton onPress={() => show(!past)}>{past ? 'Hide orders' : 'Order history'}</TextButton>
               {past
                 ? t.past.map((item) => (
-                    <Pressable key={item.id} accessibilityRole="button" onPress={item.show} style={{ minHeight: 52, gap: 4 }}>
+                    <Pressable
+                      key={item.id}
+                      accessibilityRole="button"
+                      onPress={item.show}
+                      style={{ minHeight: 52, gap: 4 }}
+                    >
                       <T role="rowTitle">{item.label}</T>
                       <T role="rowSub">{item.time}</T>
                     </Pressable>

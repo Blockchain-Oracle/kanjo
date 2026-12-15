@@ -26,6 +26,8 @@ import {
   lockedFiat,
   CURRENCY_FLAG,
   currencyName,
+  amountParts,
+  rateProblem,
   formatUnits,
   isFiatCurrency,
   money,
@@ -39,8 +41,7 @@ import {
 import type { FlagCode } from '@kanjo/tokens'
 import { router, type Href } from 'expo-router'
 import { useState, type ReactNode } from 'react'
-import { View, Linking, Pressable, TextInput, Share, Alert } from 'react-native'
-import Svg, { Defs, RadialGradient, Stop, Rect } from 'react-native-svg'
+import { View, Linking, Pressable, TextInput, Share, Alert, useWindowDimensions } from 'react-native'
 import { api, queries, API_URL } from '@/lib/api'
 import { APP_ORIGIN } from '@/lib/config'
 import { billStore } from '@/lib/bills'
@@ -48,8 +49,22 @@ import { useActiveWallet, LOCALE, usePrefs, setPrefs } from '@/lib/prefs'
 import { useSession, isSignedIn } from '@/lib/session'
 import { useNow, useOnline } from '@/lib/view'
 import { useEmber } from '@/lib/theme'
-import { Flag, Icon } from './marks'
-import { Button, Logo, ClusterChip, PriceCredit, TextButton, CopyButton } from './parts'
+import { Flag, Icon, KanjoMark } from './marks'
+import {
+  Button,
+  Logo,
+  Card,
+  Chip,
+  MoneyDisplay,
+  Amount,
+  Keypad,
+  PayeeTabs,
+  amountSize,
+  ClusterChip,
+  PriceCredit,
+  TextButton,
+  CopyButton,
+} from './parts'
 import { Screen } from './screen'
 import { Sheet, SheetRadioRow } from './sheet'
 import { T, FACE } from './text'
@@ -74,20 +89,27 @@ function useEntry(kind: BillKind) {
   return { ...b, cluster, address }
 }
 function Panel({ children }: { children: ReactNode }) {
-  const p = useEmber()
-  return (
-    <View style={{ padding: 16, gap: 12, backgroundColor: p.raised, borderWidth: 1, borderColor: p.line, borderRadius: 22 }}>
-      {children}
-    </View>
-  )
+  return <Card style={{ gap: 10 }}>{children}</Card>
 }
 function Line({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, justifyContent: 'space-between' }}>
+    <View
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 6,
+        minHeight: 34,
+        paddingVertical: 4,
+        justifyContent: 'space-between',
+      }}
+    >
       <T role="rowSub" tone="fg2">
         {label}
       </T>
-      <View style={{ flexDirection: 'row', gap: 5, marginLeft: 'auto', maxWidth: '100%', alignItems: 'center' }}>{children}</View>
+      <View style={{ flexDirection: 'row', gap: 5, marginLeft: 'auto', maxWidth: '100%', alignItems: 'center' }}>
+        {children}
+      </View>
     </View>
   )
 }
@@ -99,7 +121,9 @@ export function ReceivingSummary({ kind }: { kind: BillKind }) {
         <Line label={kind === 'request' ? 'Request' : 'Charge'}>
           <Flag code={CURRENCY_FLAG[b.draft.currency] as FlagCode} size={18} />
           <T role="button" style={{ flexShrink: 1 }}>
-            {money(Number(b.draft.amount.replace(',', '.')), b.draft.currency, LOCALE, { currencyDisplay: 'narrowSymbol' })}{' '}
+            {money(Number(b.draft.amount.replace(',', '.')), b.draft.currency, LOCALE, {
+              currencyDisplay: 'narrowSymbol',
+            })}{' '}
             {b.draft.currency}
           </T>
         </Line>
@@ -118,7 +142,7 @@ export function ReceivingSummary({ kind }: { kind: BillKind }) {
     </>
   )
 }
-export function BillEntry({ kind }: { kind: BillKind }) {
+export function BillEntry({ kind, onShop }: { kind: BillKind; onShop?: () => void }) {
   const p = useEmber()
   const b = useEntry(kind)
   const [show, setShow] = useState(false)
@@ -127,43 +151,28 @@ export function BillEntry({ kind }: { kind: BillKind }) {
   const open = (id: string) => router.push(('/r/' + id) as Href)
   const setup = () => router.push({ pathname: '/connect', params: { then: route } })
   const { amount, currency, label } = b.draft
+  const symbol = amountParts(0, { currency, locale: LOCALE }).symbol
+  const size = amountSize(symbol.length + Math.max(4, amount.length), useWindowDimensions().width)
   return (
     <Screen
-      kind="pushed"
-      title={b.ready ? 'Receiving wallet' : charge ? 'Charge' : 'Request'}
+      kind={onShop ? 'root' : 'pushed'}
+      withNav={!!onShop}
+      title=""
       actions={<ClusterChip cluster={b.cluster} short />}
       dock={
         <Button busy={b.busy} disabled={b.disabled} onPress={() => void b.submit(setup, open)}>
-          {b.action}
+          {b.ready && !charge ? 'Create bill' : b.action}
         </Button>
       }
     >
       <View style={{ gap: 10 }}>
-        <View style={{ flexDirection: 'row', borderRadius: 28, backgroundColor: p.inset, padding: 4 }}>
-          {(['request', 'charge'] as const).map((k) => (
-            <Pressable
-              key={k}
-              accessibilityRole="button"
-              accessibilityState={{ selected: k === kind }}
-              onPress={() => {
-                if (!b.busy && k !== kind) router.replace(k === 'request' ? '/request' : '/charge')
-              }}
-              style={{
-                flex: 1,
-                backgroundColor: k === kind ? p.raised : 'transparent',
-                minHeight: 48,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: 24,
-              }}
-            >
-              <T role="buttonSm" tone={k === kind ? 'fg' : 'fg2'}>
-                {k === 'request' ? 'Request' : 'Charge'}
-              </T>
-            </Pressable>
-          ))}
-        </View>
-        <Line label={charge ? 'Customer pays' : 'You ask for'}>
+        {!charge && (
+          <PayeeTabs shop={false} disabled={b.busy} onChange={onShop ?? (() => router.replace('/counters'))} />
+        )}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, justifyContent: 'space-between' }}>
+          <T role={onShop ? 'titleLg' : 'page'} numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>
+            {b.ready ? 'Receiving wallet' : charge ? 'One-off sale' : 'Get paid'}
+          </T>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={'Request currency, ' + currency}
@@ -179,28 +188,38 @@ export function BillEntry({ kind }: { kind: BillKind }) {
             }}
           >
             <Flag code={CURRENCY_FLAG[currency] as FlagCode} />
-            <T role="button">{currency} ⌄</T>
+            <T role="rowTitle">{currency}</T>
+            <Icon name="caret-down" size={14} />
           </Pressable>
-        </Line>
-        <TextInput
-          accessibilityLabel={charge ? 'Customer pays' : 'You ask for'}
-          keyboardType="decimal-pad"
-          showSoftInputOnFocus={false}
-          editable={!b.busy}
-          placeholder="0"
-          placeholderTextColor={p.fg2}
-          value={amount}
-          onChangeText={(amount) => b.edit({ amount })}
-          style={{
-            color: p.fg,
-            fontFamily: FACE[500],
-            fontSize: amount.length > 10 ? 28 : amount.length > 7 ? 38 : 54,
-            letterSpacing: -1,
-            minHeight: 52,
-            padding: 0,
-          }}
-        />
-        <View accessibilityLiveRegion="polite" style={{ gap: 3 }}>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+          <T role="titleLg" style={{ fontSize: size, lineHeight: Math.ceil(size * 1.2), letterSpacing: -0.05 * size }}>
+            {symbol}
+          </T>
+          <TextInput
+            accessibilityLabel={charge ? 'Customer pays' : 'You ask for'}
+            keyboardType="decimal-pad"
+            showSoftInputOnFocus={false}
+            editable={!b.busy}
+            placeholder="0.00"
+            placeholderTextColor={p.fg2}
+            value={amount}
+            onChangeText={(amount) => b.edit({ amount })}
+            style={{
+              color: p.fg,
+              fontFamily: FACE[500],
+              fontSize: size,
+              flexShrink: 1,
+              minWidth: size * 0.55,
+              textAlign: 'center',
+              fontVariant: ['tabular-nums'],
+              letterSpacing: -0.05 * size,
+              minHeight: 52,
+              padding: 0,
+            }}
+          />
+        </View>
+        <View accessibilityLiveRegion="polite" style={{ gap: 3, alignItems: 'center' }}>
           {b.message ? (
             <>
               <T role="bodySm">{b.message}</T>
@@ -208,7 +227,9 @@ export function BillEntry({ kind }: { kind: BillKind }) {
             </>
           ) : b.quote ? (
             <>
-              <T role="button">≈ {b.quote} USDC</T>
+              <T role="rowTitle" tnum>
+                You get about {b.quote} USDC
+              </T>
               <T role="rowSub" tone="fg2">
                 Fixed for 15 minutes once created
               </T>
@@ -220,7 +241,7 @@ export function BillEntry({ kind }: { kind: BillKind }) {
         </View>
         <TextInput
           accessibilityLabel={charge ? 'Order or table' : 'Add a note'}
-          placeholder={charge ? 'Order or table (optional)' : 'Add a note (optional)'}
+          placeholder={charge ? 'Order or table (optional)' : 'Public note (optional)'}
           returnKeyType="done"
           maxLength={100}
           value={label}
@@ -228,12 +249,12 @@ export function BillEntry({ kind }: { kind: BillKind }) {
           onChangeText={(label) => b.edit({ label })}
           placeholderTextColor={p.fg2}
           style={{
-            borderRadius: 16,
+            borderRadius: 18,
             minHeight: 48,
             paddingHorizontal: 16,
             backgroundColor: p.inset,
             color: p.fg,
-            fontSize: 16,
+            fontSize: 15,
             fontFamily: FACE[400],
           }}
         />
@@ -255,27 +276,7 @@ export function BillEntry({ kind }: { kind: BillKind }) {
             <T role="bodySm" tone="fg2">
               {b.address ? 'Pays into ' + b.destination : b.destination}
             </T>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-              {Array.from('123456789.0⌫').map((n) => (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={n === '⌫' ? 'Delete last digit' : n}
-                  key={n}
-                  disabled={b.busy}
-                  onPress={() => b.digit(n)}
-                  style={({ pressed }) => ({
-                    minHeight: 50,
-                    width: '33.33%',
-                    borderRadius: 15,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: pressed ? p.inset : 'transparent',
-                  })}
-                >
-                  <T style={{ fontFamily: FACE[500], fontSize: 27, lineHeight: 34 }}>{n}</T>
-                </Pressable>
-              ))}
-            </View>
+            <Keypad disabled={b.busy} press={b.digit} />
           </>
         )}
         {b.problem ? (
@@ -285,7 +286,7 @@ export function BillEntry({ kind }: { kind: BillKind }) {
         ) : null}
         {b.verified ? (
           <Button kind="secondary" disabled={b.busy} onPress={() => b.setShowRecent(true)}>
-            Recent {kind}s
+            Recent {charge ? 'charges' : 'bills'}
           </Button>
         ) : null}
         {charge && (
@@ -310,7 +311,11 @@ export function BillEntry({ kind }: { kind: BillKind }) {
           />
         ))}
       </Sheet>
-      <Sheet open={b.showRecent} onClose={() => b.setShowRecent(false)} title={charge ? 'Recent charges' : 'Recent requests'}>
+      <Sheet
+        open={b.showRecent}
+        onClose={() => b.setShowRecent(false)}
+        title={charge ? 'Recent charges' : 'Recent bills'}
+      >
         <View style={{ gap: 12 }}>
           <T role="bodySm">Reuse the amount and note at a fresh rate. You’ll confirm the receiving wallet again.</T>
           {b.recent.isError ? (
@@ -358,7 +363,7 @@ export function LiveBill({ id }: { id: string }) {
   const { bill, query } = live
   const [external, setExternal] = useState(false)
   const payLink = solanaPayLink(API_URL, id)
-  const { cluster } = usePrefs()
+  const { cluster, currency } = usePrefs()
   const url = (process.env.EXPO_PUBLIC_SHARE_ORIGIN ?? APP_ORIGIN) + '/r/' + id
   const local = API_URL.startsWith('http://localhost') && !process.env.EXPO_PUBLIC_SHARE_ORIGIN
   if (!bill)
@@ -385,7 +390,11 @@ export function LiveBill({ id }: { id: string }) {
     const sending = bill.status === 'checking' || bill.submitted
     const review = live.open || (bill.status === 'paying' && !bill.submitted)
     return (
-      <Screen kind="pushed" title={review ? 'Review send' : 'Transfer'} actions={<ClusterChip cluster={bill.cluster} short />}>
+      <Screen
+        kind="pushed"
+        title={review ? 'Review send' : 'Transfer'}
+        actions={<ClusterChip cluster={bill.cluster} short />}
+      >
         <View style={{ gap: 16 }}>
           <T role="rowTitle">
             {sending
@@ -421,7 +430,9 @@ export function LiveBill({ id }: { id: string }) {
             </>
           ) : review ? (
             cluster !== bill.cluster ? (
-              <Button onPress={() => setPrefs({ cluster: bill.cluster })}>Switch to {CLUSTERS[bill.cluster].label}</Button>
+              <Button onPress={() => setPrefs({ cluster: bill.cluster })}>
+                Switch to {CLUSTERS[bill.cluster].label}
+              </Button>
             ) : checkingOwner ? (
               <T>Checking wallet…</T>
             ) : !owner || !address || !signed || device?.cluster !== cluster ? (
@@ -456,22 +467,50 @@ export function LiveBill({ id }: { id: string }) {
       </Screen>
     )
   }
+  const rate = rates.data?.value.usdc[currency]
+  const sourceAt = rates.data?.value.usdcUpdatedAt
+  const displayEstimate =
+    !owner &&
+    live.open &&
+    bill.fiatCurrency !== currency &&
+    !rates.data?.stale &&
+    !rateProblem({ value: rate, sourceAt })
+      ? money(Number(formatUnits(BigInt(bill.usdcBase), 6)) * Number(rate), currency, LOCALE)
+      : null
   const renew = () => {
     if (!isFiatCurrency(bill.fiatCurrency)) return
-    store.set({ ...blankDraft(bill.fiatCurrency), amount: formatUnits(BigInt(bill.fiatMinor), 2), label: bill.label ?? '', last })
+    store.set({
+      ...blankDraft(bill.fiatCurrency),
+      amount: formatUnits(BigInt(bill.fiatMinor), 2),
+      label: bill.label ?? '',
+      last,
+    })
     setPrefs({ cluster: bill.cluster })
     router.replace(kind === 'charge' ? '/charge' : '/request')
   }
   return (
     <Screen
       kind="pushed"
-      title={bill.status === 'paid' ? 'Receipt' : kind === 'charge' ? 'Charge' : 'Request'}
+      paper={owner || bill.status === 'paid'}
+      title={
+        bill.status === 'paid'
+          ? 'Receipt'
+          : owner
+            ? kind === 'charge'
+              ? 'Ticket'
+              : 'Your bill'
+            : kind === 'charge'
+              ? 'Checkout'
+              : 'Pay'
+      }
       actions={<ClusterChip cluster={bill.cluster} short />}
       dock={
         owner && live.open && !local ? (
           <Button
             onPress={() =>
-              void Share.share({ message: url }).catch(() => Alert.alert('Could not share the link', 'Copy the link instead.'))
+              void Share.share({ message: url }).catch(() =>
+                Alert.alert('Could not share the link', 'Copy the link instead.'),
+              )
             }
           >
             Share link
@@ -481,35 +520,104 @@ export function LiveBill({ id }: { id: string }) {
     >
       <View style={{ gap: 16 }}>
         {bill.status === 'paid' ? (
-          <Receipt bill={bill} url={url} logo={logo} address={signed && device?.cluster === bill.cluster ? address : undefined} />
+          <Receipt
+            bill={bill}
+            url={url}
+            logo={logo}
+            address={signed && device?.cluster === bill.cluster ? address : undefined}
+          />
         ) : (
           <>
-            <T role="title">
-              {bill.status === 'paying' && bill.submitted
-                ? 'Payment submitted'
-                : live.open && !owner && !checkingOwner
-                  ? 'Review payment'
-                  : live.open || bill.status !== 'open'
-                    ? bill.status === 'underpaid'
-                      ? 'Partial payment · Amount requested'
-                      : statusText[bill.status]
-                    : 'Checking status…'}
-            </T>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Logo src={logo} symbol="USDC" size={36} />
-              <T role="titleLg" style={{ flexShrink: 1 }}>
+            <Card
+              style={
+                !owner && live.open
+                  ? { padding: 0, boxShadow: undefined, backgroundColor: 'transparent', gap: 8 }
+                  : undefined
+              }
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {owner ? <KanjoMark size={24} /> : <Logo src={logo} symbol="USDC" size={34} />}
+                <View style={{ flex: 1, gap: 3 }}>
+                  <T role="title">
+                    {owner
+                      ? bill.label || (kind === 'charge' ? 'Shop ticket' : 'Payment request')
+                      : 'Pay ' + bill.recipient}
+                  </T>
+                  {owner ? (
+                    <T role="monoSm">To {bill.recipient}</T>
+                  ) : bill.label ? (
+                    <T role="bodySm">{bill.label}</T>
+                  ) : null}
+                </View>
+                {isFiatCurrency(bill.fiatCurrency) && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Flag code={CURRENCY_FLAG[bill.fiatCurrency] as FlagCode} />
+                    <T role="label">{bill.fiatCurrency}</T>
+                  </View>
+                )}
+              </View>
+              <T role="label">
+                {bill.status === 'paying' && bill.submitted
+                  ? 'Payment submitted'
+                  : live.open && !owner && !checkingOwner
+                    ? 'Review payment'
+                    : live.open || bill.status !== 'open'
+                      ? bill.status === 'underpaid'
+                        ? 'Partial payment · Amount requested'
+                        : statusText[bill.status]
+                      : 'Checking status…'}
+              </T>
+              {isFiatCurrency(bill.fiatCurrency) && bill.fiatMinor.length <= 14 ? (
+                <Amount value={Number(bill.fiatMinor) / 100} currency={bill.fiatCurrency} locale={LOCALE} />
+              ) : (
+                <MoneyDisplay text={lockedFiat(bill.fiatMinor, bill.fiatCurrency, LOCALE)} />
+              )}
+              {displayEstimate && (
+                <>
+                  <T role="bodySm" tnum>
+                    About {displayEstimate} in your currency
+                  </T>
+                  <PriceCredit at={sourceAt} locale={LOCALE} />
+                </>
+              )}
+              <T role="rowTitle" tnum>
+                {owner ? 'You get ' : 'Recipient gets '}
                 {usdcAmount(bill.usdcBase)}
               </T>
-            </View>
-            <Line label={lockedFiat(bill.fiatMinor, bill.fiatCurrency, LOCALE)}>
-              <T role="bodySm">To {bill.recipient}</T>
-            </Line>
-            {bill.label ? <T role="body">{bill.label}</T> : null}
+              {live.open &&
+                owner &&
+                (local ? (
+                  <T role="bodySm">Local request. Set a reachable web preview address to share.</T>
+                ) : (
+                  <ShareRequest key={bill.id} url={url} label={qrLabel} expiresAt={bill.expiresAt} />
+                ))}
+              {live.open && (
+                <>
+                  <Line label={'Fixed until ' + timeOnly(bill.expiresAt, LOCALE)}>
+                    <T role="rowTitle" tnum>
+                      {live.countdown}
+                    </T>
+                    {owner && !local && <CopyButton text={url} label="Copy link" />}
+                  </Line>
+                  <View style={{ backgroundColor: p.inset, height: 4, borderRadius: 3 }}>
+                    <View
+                      style={{
+                        backgroundColor: p.fg,
+                        width: (live.progress * 100 + '%') as `${number}%`,
+                        height: 4,
+                        borderRadius: 3,
+                      }}
+                    />
+                  </View>
+                </>
+              )}
+            </Card>
           </>
         )}
         {settling ? (
           <Panel>
-            <T role="rowTitle">Verifying the transfer</T>
+            <Icon name="spinner-gap" spin size={34} />
+            <T role="title">Checking with Solana</T>
             <T role="bodySm">You can leave this screen. Open Activity to check the payment or view the receipt.</T>
             <Button kind="secondary" href="/activity">
               View activity
@@ -518,32 +626,10 @@ export function LiveBill({ id }: { id: string }) {
         ) : null}
 
         {query.isError ? <T role="bodySm">Couldn’t refresh this request. Showing the last update.</T> : null}
-        {live.open ? (
-          <>
-            {owner ? (
-              local ? (
-                <T role="bodySm">Local request. Set a reachable web preview address to share.</T>
-              ) : (
-                <>
-                  <ShareRequest key={bill.id} url={url} label={qrLabel} expiresAt={bill.expiresAt} />
-                  <CopyButton text={url} label="Copy link" />
-                </>
-              )
-            ) : null}
-            <Panel>
-              <Line label={'Fixed until ' + timeOnly(bill.expiresAt, LOCALE)}>
-                <T role="mono">{live.countdown}</T>
-              </Line>
-              <View style={{ backgroundColor: p.inset, height: 5, borderRadius: 3 }}>
-                <View
-                  style={{ backgroundColor: p.ember, width: (live.progress * 100 + '%') as `${number}%`, height: 5, borderRadius: 3 }}
-                />
-              </View>
-            </Panel>
-          </>
-        ) : null}
         <PriceCredit at={bill.rateSourceAt} locale={LOCALE} />
-        {live.owner && signed && live.open && bill.kind !== 'send' && cluster === bill.cluster ? <TrackRequest bill={bill} /> : null}
+        {live.owner && signed && live.open && bill.kind !== 'send' && cluster === bill.cluster ? (
+          <TrackRequest bill={bill} />
+        ) : null}
         {bill.kind !== 'send' && owner && signed && live.open ? (
           <Button
             kind="secondary"
@@ -558,7 +644,9 @@ export function LiveBill({ id }: { id: string }) {
             Cancel {kind}
           </Button>
         ) : null}
-        {owner && ['expired', 'cancelled'].includes(bill.status) ? <Button onPress={renew}>New {kind} at today’s rate</Button> : null}
+        {owner && ['expired', 'cancelled'].includes(bill.status) ? (
+          <Button onPress={renew}>New {kind} at today’s rate</Button>
+        ) : null}
         {!owner &&
         !checkingOwner &&
         (live.open || (bill.status === 'paying' && !bill.submitted && !!address && signed && !query.isError)) ? (
@@ -619,7 +707,8 @@ export function LiveBill({ id }: { id: string }) {
 function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
   const { id, cluster } = bill
   const { hidden } = usePrefs()
-  const label = bill.status === 'paying' ? 'Resume approval' : (bill.kind === 'send' ? 'Send ' : 'Pay ') + usdcAmount(bill.usdcBase)
+  const label =
+    bill.status === 'paying' ? 'Resume approval' : (bill.kind === 'send' ? 'Send ' : 'Pay ') + usdcAmount(bill.usdcBase)
   const { checkWallet, signTransfer } = useTransferWallet(cluster, payer)
   const { costs, approve, busy, message, submitted, options, short, needsSol, cover, refresh } = usePayment(
     api,
@@ -657,6 +746,12 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
         ) : null}
       </Panel>
     )
+  // A swap's cost only exists after selection. Keep the actual direct debit visible.
+  const rank = (option: (typeof options)[number]) => (!option.enabled ? 2 : option.method === 'direct' && short ? 1 : 0)
+  const ranked = [...options].sort((a, b) => rank(a) - rank(b))
+  // Keep the selected USDC route in view even when several funded swaps rank above it.
+  const direct = ranked.findIndex((option) => option.method === 'direct')
+  const visible = expanded ? ranked : direct > 2 ? [...ranked.slice(0, 2), ranked[direct]!] : ranked.slice(0, 3)
   const input = quote.activeRoute === 'swap' ? quote.activeMint : quote.activeRoute ? null : swap
   if (input)
     return (
@@ -666,16 +761,24 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
         bill={bill}
         payer={payer}
         recipient={quote.recipient}
+        balance={options.find((o) => o.mint === input && o.enabled)?.balance}
         back={quote.activeRoute ? null : () => setSwap(null)}
       />
     )
   return (
-    <Panel>
+    <View style={{ gap: 12 }}>
       {bill.kind !== 'send' && !quote.activeRoute && (
         <>
-          <T role="rowTitle">Pay with</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <T role="title">Pay with</T>
+            {options.length > 3 && (
+              <TextButton onPress={() => setExpanded(!expanded)}>
+                {expanded ? 'Show fewer assets' : 'All assets (' + options.length + ')'}
+              </TextButton>
+            )}
+          </View>
           <View accessibilityRole="radiogroup" accessibilityLabel="Payment asset" style={{ gap: 6 }}>
-            {options.slice(0, expanded ? undefined : 2).map((o) => {
+            {visible.map((o) => {
               const selected = o.method === 'direct'
               const disabled = busy || !o.enabled
               return (
@@ -688,24 +791,31 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
                   style={({ pressed }) => ({
                     flexDirection: 'row',
                     alignItems: 'center',
-                    padding: 10,
-                    gap: 10,
+                    paddingVertical: 8,
+                    paddingHorizontal: 6,
+                    gap: 7,
                     borderWidth: 1,
-                    borderRadius: 16,
-                    borderColor: selected ? palette.ember : palette.line,
+                    borderRadius: 18,
+                    borderColor: selected ? palette.ember : 'transparent',
+                    backgroundColor: selected ? palette.inset : 'transparent',
                     opacity: pressed ? 0.75 : 1,
-                    minHeight: 64,
+                    minHeight: 62,
                   })}
                 >
                   <Logo src={o.symbolImage} symbol={o.symbol} size={32} />
                   <View style={{ flex: 1, gap: 3 }}>
-                    <View
-                      style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, flexWrap: 'wrap', justifyContent: 'space-between' }}
-                    >
-                      <T role="buttonSm">{o.symbol}</T>
-                      <T role="bodySm">{o.balance}</T>
-                    </View>
-                    <T role="rowSub" tone="fg2">
+                    <T role="rowTitle">{o.symbol}</T>
+                    <T role="rowSub" tnum>
+                      Balance {o.balance}
+                    </T>
+                  </View>
+                  <View style={{ maxWidth: '43%', alignItems: 'flex-end' }}>
+                    {selected && (
+                      <T role="rowTitle" tnum numberOfLines={1} style={{ textAlign: 'right' }}>
+                        {usdcAmount(quote.due)}
+                      </T>
+                    )}
+                    <T role="rowSub" style={{ textAlign: 'right' }}>
                       {o.label}
                     </T>
                   </View>
@@ -714,11 +824,6 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
               )
             })}
           </View>
-          {options.length > 2 && (
-            <Button kind="secondary" onPress={() => setExpanded(!expanded)}>
-              {expanded ? 'Show fewer assets' : 'All assets (' + options.length + ')'}
-            </Button>
-          )}
           <Button kind="secondary" disabled={busy} href={{ pathname: '/card', params: { request: id } }}>
             Add money by card
           </Button>
@@ -762,7 +867,9 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
       {short ? (
         <>
           <T role="bodySm">{short}</T>
-          {short && cluster === 'devnet' ? <Button href={{ pathname: '/test-funds', params: { then } }}>Get test funds</Button> : null}
+          {short && cluster === 'devnet' ? (
+            <Button href={{ pathname: '/test-funds', params: { then } }}>Get test funds</Button>
+          ) : null}
           {needsSol && (
             <Button kind="secondary" href="/receive">
               Receive SOL
@@ -784,7 +891,7 @@ function ReviewCosts({ bill, payer }: { bill: Bill; payer: string }) {
           {label}
         </Button>
       )}
-    </Panel>
+    </View>
   )
 }
 
@@ -793,9 +900,11 @@ function SwapReview({
   payer,
   recipient,
   mint,
+  balance,
   back,
 }: {
   mint: string
+  balance?: string
   bill: Bill
   payer: string
   recipient: string
@@ -820,8 +929,13 @@ function SwapReview({
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Logo src={swap.details.image} symbol={swap.details.symbol} size={32} />
                 <View style={{ flex: 1 }}>
-                  <T role="buttonSm">{swap.details.symbol}</T>
-                  <T role="rowSub" selectable>
+                  <T role="rowTitle">{swap.details.symbol}</T>
+                  {!!balance && (
+                    <T role="rowSub" tnum>
+                      Balance {balance}
+                    </T>
+                  )}
+                  <T role="monoSm" selectable>
                     {swap.details.input}
                   </T>
                 </View>
@@ -835,7 +949,9 @@ function SwapReview({
                   <View style={{ flex: 1 }}>
                     <T role="rowSub">
                       {pool.name}
-                      {pool.liquidity != null ? ' · $' + Math.round(pool.liquidity).toLocaleString(LOCALE) + ' liquidity' : ''}
+                      {pool.liquidity != null
+                        ? ' · $' + Math.round(pool.liquidity).toLocaleString(LOCALE) + ' liquidity'
+                        : ''}
                     </T>
                   </View>
                 </View>
@@ -897,6 +1013,11 @@ function Receipt({ logo, address, bill, url }: { logo?: string | null; address?:
       logo={logo}
       label={bill.label}
       kind={r.kind === 'send' ? 'send' : r.kind === 'charge' ? 'charge' : 'request'}
+      fiat={
+        r.kind !== 'send' && !r.acceptedByRecipient && isFiatCurrency(r.fiatCurrency) && r.fiatMinor.length <= 14 ? (
+          <Amount value={Number(r.fiatMinor) / 100} currency={r.fiatCurrency} locale={LOCALE} />
+        ) : undefined
+      }
       proof={receiptDetails(r, address, LOCALE)}
       url={API_URL.startsWith('http://localhost') && !process.env.EXPO_PUBLIC_SHARE_ORIGIN ? '' : url}
     />
@@ -908,61 +1029,43 @@ function ReceiptCard({
   label,
   kind,
   proof,
+  fiat,
   url,
 }: {
   logo?: string | null
   label?: string | null
   kind: BillKind | 'refund' | 'send'
+  fiat?: ReactNode
   proof: ReturnType<typeof receiptDetails>
   url: string
 }) {
   const p = useEmber()
   return (
     <>
-      <View style={{ alignItems: 'center', gap: 8, paddingVertical: 8 }}>
-        <View pointerEvents="none" style={{ position: 'absolute', top: -67, height: 186, width: '100%' }}>
-          <Svg width="100%" height="100%">
-            <Defs>
-              <RadialGradient id="settled" cx="50%" cy="50%" rx="50%" ry="50%">
-                <Stop offset="0" stopColor={p.volt} stopOpacity={p.name === 'light' ? 0.68 : 0.38} />
-                <Stop offset="1" stopColor={p.volt} stopOpacity={0} />
-              </RadialGradient>
-            </Defs>
-            <Rect width="100%" height="100%" fill="url(#settled)" />
-          </Svg>
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <KanjoMark size={24} />
+          <T role="rowTitle" style={{ flex: 1 }}>
+            {kind === 'refund' ? 'Refund' : 'Kanjo'}
+          </T>
+          <Chip tone="paid" glyph="check">
+            {kind === 'refund' ? 'Returned' : kind === 'send' ? 'Sent' : 'Paid'}
+          </Chip>
         </View>
-        <Logo src={logo} symbol="USDC" size={56} />
-        <T role="rowTitle">{proof.primary}</T>
-        <T role="titleLg" style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }}>
-          {proof.amount}
-        </T>
-        <T role="bodySm" tone="fg2">
-          {proof.fiat}
-        </T>
-        <View style={{ flexDirection: 'row', gap: 7, alignItems: 'center' }}>
-          <T role="bodySm">{proof.party}</T>
-          <T role="mono">{shortAddress(proof.other)}</T>
-          <CopyButton label="Copy counterparty address" text={proof.other} />
-        </View>
-        <View
-          style={{
-            backgroundColor: p.volt,
-            paddingHorizontal: 14,
-            paddingVertical: 8,
-            gap: 6,
-            flexDirection: 'row',
-            alignItems: 'center',
-            borderRadius: 24,
-            marginTop: 6,
-          }}
-        >
-          <Icon name="seal-check" color={p.voltInk} size={18} />
-          <T role="action" tone="voltInk" style={{ flexShrink: 1 }}>
-            Finalized on Solana {proof.network}
+        <T role="bodySm">{proof.primary}</T>
+        {fiat ?? <MoneyDisplay text={proof.amount} />}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Logo src={logo} symbol="USDC" size={24} />
+          <T role="bodySm" tnum style={{ flex: 1 }}>
+            {fiat ? proof.amount : proof.fiat}
           </T>
         </View>
-      </View>
-      <Panel>
+        <Line label={proof.party}>
+          <T role="mono">{shortAddress(proof.other)}</T>
+          <CopyButton label="Copy counterparty address" text={proof.other} />
+        </Line>
+        <T role="rowSub">Finalized on Solana {proof.network}</T>
+        <View style={{ borderTopWidth: 1, borderColor: p.line }} />
         {label ? <T role="rowTitle">{label}</T> : null}
         {proof.rows.map((row) => (
           <Line key={row.label} label={row.label}>
@@ -988,12 +1091,17 @@ function ReceiptCard({
             <CopyProof key={row.label} {...row} />
           ))}
         </View>
-      </Panel>
-      <Button kind="secondary" onPress={() => void Linking.openURL(proof.explorer).catch(() => Alert.alert('Could not open Explorer'))}>
+      </Card>
+      <Button
+        kind="secondary"
+        onPress={() => void Linking.openURL(proof.explorer).catch(() => Alert.alert('Could not open Explorer'))}
+      >
         View on Solana Explorer
       </Button>
       {!!url && (
-        <Button onPress={() => void Share.share({ message: url }).catch(() => Alert.alert('Could not share the receipt'))}>
+        <Button
+          onPress={() => void Share.share({ message: url }).catch(() => Alert.alert('Could not share the receipt'))}
+        >
           Share receipt
         </Button>
       )}
@@ -1020,7 +1128,9 @@ function CopyProof({ label, value, copy }: { label: string; value: string; copy:
       }
     >
       <Line label={label}>
-        <T role="mono">{copied ? 'Copied' : value}</T>
+        <T role="mono" style={{ flexShrink: 1 }}>
+          {copied ? 'Copied' : value}
+        </T>
         <Icon name={copied ? 'check' : 'copy'} size={16} color={p.fg2} />
       </Line>
     </Pressable>
@@ -1036,7 +1146,7 @@ function PaymentReview({ bill, address }: { bill: Bill; address: string }) {
   return (
     <View style={{ gap: 12 }}>
       {review.held > 0 ? (
-        <T role="title">Needs a look</T>
+        <T role="title">Needs you</T>
       ) : (
         <Button kind="secondary" small onPress={() => setShow(!show)}>
           {show
@@ -1094,7 +1204,13 @@ function PaymentReview({ bill, address }: { bill: Bill; address: string }) {
               {row.status !== 'kept' &&
                 !row.selected &&
                 row.parts.map((part, i) => (
-                  <RefundAction key={part.id} part={part} bill={bill} address={address} index={row.parts.length > 1 ? i + 1 : null} />
+                  <RefundAction
+                    key={part.id}
+                    part={part}
+                    bill={bill}
+                    address={address}
+                    index={row.parts.length > 1 ? i + 1 : null}
+                  />
                 ))}
               {row.status === 'held' ? (
                 <>
@@ -1120,7 +1236,17 @@ function PaymentReview({ bill, address }: { bill: Bill; address: string }) {
   )
 }
 
-function RefundAction({ bill, address, part, index }: { bill: Bill; address: string; part: RefundPart; index: number | null }) {
+function RefundAction({
+  bill,
+  address,
+  part,
+  index,
+}: {
+  bill: Bill
+  address: string
+  part: RefundPart
+  index: number | null
+}) {
   const { cluster } = bill
   const refund = useRefund(api, bill, address, part)
   const { hidden } = usePrefs()
@@ -1142,10 +1268,15 @@ function RefundAction({ bill, address, part, index }: { bill: Bill; address: str
           {refund.network} · Fee {part.refundFee}
         </T>
         {part.note ? <T role="bodySm">Private note · {part.note}</T> : null}
-        <Button kind="secondary" onPress={() => void Linking.openURL(url).catch(() => Alert.alert('Could not open Explorer'))}>
+        <Button
+          kind="secondary"
+          onPress={() => void Linking.openURL(url).catch(() => Alert.alert('Could not open Explorer'))}
+        >
           View refund in Explorer ↗
         </Button>
-        <Button href={{ pathname: '/r/[id]/refund/[refundId]', params: { id: bill.id, refundId: part.refundId } } as Href}>
+        <Button
+          href={{ pathname: '/r/[id]/refund/[refundId]', params: { id: bill.id, refundId: part.refundId } } as Href}
+        >
           View refund receipt
         </Button>
       </View>
@@ -1164,7 +1295,7 @@ function RefundAction({ bill, address, part, index }: { bill: Bill; address: str
       </Button>
       <Sheet open={refund.open} locked={refund.busy} onClose={refund.close} title="Review refund">
         <View style={{ gap: 14 }}>
-          <T role="title">{part.amount}</T>
+          <MoneyDisplay text={part.amount} />
           <T role="bodySm">{refund.network} · Return this transfer to the original sender. This can’t be undone.</T>
           <Panel>
             <T role="rowSub">To · Original sender</T>
@@ -1194,12 +1325,12 @@ function RefundAction({ bill, address, part, index }: { bill: Bill; address: str
             onChangeText={refund.setNote}
             placeholderTextColor={p.fg2}
             style={{
-              borderRadius: 16,
+              borderRadius: 18,
               minHeight: 48,
               paddingHorizontal: 16,
               backgroundColor: p.inset,
               color: p.fg,
-              fontSize: 16,
+              fontSize: 15,
               fontFamily: FACE[400],
             }}
           />
@@ -1213,7 +1344,11 @@ function RefundAction({ bill, address, part, index }: { bill: Bill; address: str
               </Button>
             </>
           ) : null}
-          <Button busy={refund.busy} disabled={refund.blocked} onPress={() => void refund.approve(signTransfer, checkWallet)}>
+          <Button
+            busy={refund.busy}
+            disabled={refund.blocked}
+            onPress={() => void refund.approve(signTransfer, checkWallet)}
+          >
             {refund.label}
           </Button>
         </View>
@@ -1236,14 +1371,16 @@ export function RefundReceipt({ id, refundId }: { id: string; refundId: string }
       ? ''
       : (process.env.EXPO_PUBLIC_SHARE_ORIGIN ?? APP_ORIGIN) + route
   return (
-    <Screen kind="pushed" title="Refund receipt" actions={r ? <ClusterChip cluster={r.cluster} short /> : null}>
+    <Screen paper kind="pushed" title="Refund receipt" actions={r ? <ClusterChip cluster={r.cluster} short /> : null}>
       {r ? (
         <View style={{ gap: 14 }}>
           <ReceiptCard logo={logo} kind="refund" proof={refundDetails(r, address, LOCALE)} url={url} />
           <Button
             kind="secondary"
             onPress={() =>
-              void Linking.openURL(CLUSTERS[r.cluster].explorerTx(r.originalSignature)).catch(() => Alert.alert('Could not open Explorer'))
+              void Linking.openURL(CLUSTERS[r.cluster].explorerTx(r.originalSignature)).catch(() =>
+                Alert.alert('Could not open Explorer'),
+              )
             }
           >
             View original transfer ↗

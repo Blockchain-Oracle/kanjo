@@ -1,7 +1,8 @@
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { TokenCheck } from './token-check'
 import { useDiscovery } from '@kanjo/api-client'
-import { CATEGORIES, searchCaption } from '@kanjo/domain'
+import { CATEGORIES, price, searchCaption } from '@kanjo/domain'
 import { Pressable, TextInput, View } from 'react-native'
 
 import { queries } from '@/lib/api'
@@ -9,7 +10,7 @@ import { useEmber } from '@/lib/theme'
 import { useView } from '@/lib/view'
 
 import { Icon } from './marks'
-import { go, Logo, PriceCredit, SkeletonRows, TextButton, IconButton } from './parts'
+import { go, Logo, Inset, PriceCredit, SkeletonRows, TextButton, IconButton } from './parts'
 import { MarketRow } from './rows'
 import { T, FACE } from './text'
 
@@ -18,6 +19,19 @@ export function Discover({ children }: { children?: React.ReactNode }) {
   const view = useView()
   const d = useDiscovery(queries)
   const [checking, check] = useState(false)
+  // useDiscovery owns these requests. Read the cached watchlist to label its rows.
+  const watch = useQuery({ ...queries.watch([]), enabled: false })
+  const stocks = useQuery({ ...queries.stocks(), enabled: false })
+  const crypto = !d.query && d.category === 'Crypto'
+  const tiles = crypto ? d.stockRows.filter((row) => row.assetType === 'stock').slice(0, 3) : []
+  const watched = new Set(crypto ? watch.data?.value.map((c) => c.id) : [])
+  const seeker = crypto ? d.assets.find((c) => c.id === 'seeker') : undefined
+  const coins = d.assets.filter((c) => c !== seeker)
+  const watchlist = coins.filter((c) => watched.has(c.id))
+  const markets = coins.filter((c) => !watched.has(c.id))
+  const marketRow = (coin: (typeof d.assets)[number]) => (
+    <MarketRow key={coin.id} coin={coin} fxRate={view.fxRate} currency={view.currency} locale={view.locale} />
+  )
   const label = 'Search tokens, stocks or funds'
   return (
     <View style={{ gap: 16 }}>
@@ -29,7 +43,7 @@ export function Discover({ children }: { children?: React.ReactNode }) {
           paddingLeft: 14,
           borderRadius: 18,
           backgroundColor: p.inset,
-          minHeight: 52,
+          minHeight: 50,
         }}
       >
         <Icon name="magnifying-glass" color={p.fg2} />
@@ -39,7 +53,7 @@ export function Discover({ children }: { children?: React.ReactNode }) {
           autoCorrect={false}
           autoCapitalize="none"
           accessibilityLabel={label}
-          placeholder={label}
+          placeholder="Tokens, stocks or funds"
           placeholderTextColor={p.fg2}
           value={d.input}
           onChangeText={d.setInput}
@@ -67,52 +81,68 @@ export function Discover({ children }: { children?: React.ReactNode }) {
                     flex: 1,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    minHeight: 48,
-                    backgroundColor: category === d.category ? p.fg : 'transparent',
+                    minHeight: 44,
+                    backgroundColor: category === d.category ? p.raised : 'transparent',
                     borderRadius: 24,
                   }}
                 >
-                  <T role="buttonSm" style={{ color: category === d.category ? p.surface : p.fg }}>
+                  <T role="buttonSm" style={{ color: category === d.category ? p.fg : p.fg3 }}>
                     {category}
                   </T>
                 </Pressable>
               ))}
             </View>
           )}
-          {!d.query && d.category === 'Stocks' ? (
-            <View style={{ gap: 4 }}>
-              {(['basket', 'loan'] as const).map((kind) => (
-                <Pressable
-                  key={kind}
-                  accessibilityRole="button"
-                  onPress={() => go(kind === 'basket' ? '/basket' : '/loan')}
-                  style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 68 }}
-                >
-                  <View style={{ flexDirection: 'row', paddingLeft: 8, width: 60, justifyContent: 'center' }}>
-                    {kind === 'basket' && d.assets.length ? (
-                      d.assets.slice(0, 3).map((asset) => (
-                        <View key={asset.id} style={{ marginLeft: -9, borderRadius: 15, borderColor: p.surface, borderWidth: 1 }}>
-                          <Logo src={asset.image} symbol={asset.symbol} size={24} />
-                        </View>
-                      ))
-                    ) : (
-                      <View style={{ padding: 10, backgroundColor: p.inset, borderRadius: 22 }}>
-                        <Icon name={kind === 'loan' ? 'wallet' : 'basket'} />
-                      </View>
-                    )}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <T role="rowTitle">{kind === 'basket' ? 'Build a basket' : 'Borrow USDC'}</T>
-                    <T role="rowSub">{kind === 'basket' ? 'Choose stocks and weights' : 'Use stock tokens as collateral'}</T>
-                  </View>
-                  <Icon name="caret-right" size={16} color={p.fg2} />
-                </Pressable>
-              ))}
+          {tiles.length > 0 && (
+            <View style={{ gap: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <T role="title">Stocks</T>
+                <TextButton onPress={() => d.setCategory('Stocks')}>See all</TextButton>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {tiles.map((stock) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    key={stock.id}
+                    onPress={() => go({ pathname: '/token/[ref]', params: { ref: 'rwa-' + stock.id } })}
+                    style={{ flex: 1, minWidth: 0, padding: 10, borderRadius: 18, gap: 6, backgroundColor: p.inset }}
+                  >
+                    <Logo src={stock.image} symbol={stock.symbol ?? stock.name} size={30} />
+                    <T role="rowTitle" numberOfLines={1}>
+                      {stock.symbol ?? stock.name}
+                    </T>
+                    <T role="rowSub" numberOfLines={1} tnum>
+                      {price(
+                        stock.market?.price == null || view.fxRate == null ? null : stock.market.price * view.fxRate,
+                        view.currency,
+                        view.locale,
+                      )}
+                    </T>
+                  </Pressable>
+                ))}
+              </View>
+              <PriceCredit
+                at={stocks.data?.sourceAt ?? stocks.data?.fetchedAt}
+                stale={stocks.data?.stale}
+                locale={view.locale}
+              />
             </View>
-          ) : null}
+          )}
+          {seeker && (
+            <View>
+              <T role="title">Seeker</T>
+              {marketRow(seeker)}
+            </View>
+          )}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
             <T role="title" style={{ flex: 1 }}>
-              {d.query ? 'Markets' : d.category === 'Crypto' ? 'Crypto' : d.category === 'Stocks' ? 'Tokenized stocks' : 'Tokenized funds'}
+              {d.query
+                ? 'Markets'
+                : d.category === 'Crypto'
+                  ? 'Crypto'
+                  : d.category === 'Stocks'
+                    ? 'Tokenized stocks'
+                    : 'Tokenized funds'}
             </T>
             {!d.query && d.category === 'Crypto' ? (
               <TextButton onPress={() => check(true)}>Token check</TextButton>
@@ -124,15 +154,63 @@ export function Discover({ children }: { children?: React.ReactNode }) {
           {!d.query && d.category !== 'Crypto' ? <T role="credit">Average token prices</T> : null}
           <PriceCredit at={d.at} stale={d.stale} locale={view.locale} />
           {d.busy && !d.assets.length ? <SkeletonRows count={3} /> : null}
-          {d.assets.map((coin) => (
-            <MarketRow key={coin.id} coin={coin} fxRate={view.fxRate} currency={view.currency} locale={view.locale} />
-          ))}
+          <View>{markets.map(marketRow)}</View>
+          {watchlist.length > 0 && (
+            <View>
+              <T role="title">Watchlist</T>
+              {watchlist.map(marketRow)}
+              <PriceCredit
+                at={watch.data?.sourceAt ?? watch.data?.fetchedAt}
+                stale={watch.data?.stale}
+                locale={view.locale}
+              />
+            </View>
+          )}
+          {!d.query && d.category === 'Stocks' ? (
+            <Inset style={{ gap: 4, paddingVertical: 4 }}>
+              {(['basket', 'loan'] as const).map((kind) => (
+                <Pressable
+                  key={kind}
+                  accessibilityRole="button"
+                  onPress={() => go(kind === 'basket' ? '/basket' : '/loan')}
+                  style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 62 }}
+                >
+                  <View style={{ flexDirection: 'row', paddingLeft: 8, width: 60, justifyContent: 'center' }}>
+                    {kind === 'basket' && d.assets.length ? (
+                      d.assets.slice(0, 3).map((asset) => (
+                        <View
+                          key={asset.id}
+                          style={{ marginLeft: -9, borderRadius: 15, borderColor: p.surface, borderWidth: 1 }}
+                        >
+                          <Logo src={asset.image} symbol={asset.symbol} size={24} />
+                        </View>
+                      ))
+                    ) : (
+                      <View style={{ padding: 10, backgroundColor: p.inset, borderRadius: 22 }}>
+                        <Icon name={kind === 'loan' ? 'wallet' : 'basket'} />
+                      </View>
+                    )}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <T role="rowTitle">{kind === 'basket' ? 'Build a basket' : 'Borrow USDC'}</T>
+                    <T role="rowSub">
+                      {kind === 'basket' ? 'Choose stocks and weights' : 'Use stock tokens as collateral'}
+                    </T>
+                  </View>
+                  <Icon name="caret-right" size={16} color={p.fg2} />
+                </Pressable>
+              ))}
+            </Inset>
+          ) : null}
+          {!!d.hits.length && <T role="title">More results</T>}
           {d.hits.map((hit) => (
             <Pressable
               accessibilityRole="button"
               key={hit.pool ?? hit.ref}
-              onPress={() => go({ pathname: '/token/[ref]', params: { ref: hit.ref, ...(hit.pool ? { pool: hit.pool } : {}) } })}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 }}
+              onPress={() =>
+                go({ pathname: '/token/[ref]', params: { ref: hit.ref, ...(hit.pool ? { pool: hit.pool } : {}) } })
+              }
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 62 }}
             >
               <Logo src={hit.image} symbol={hit.symbol} />
               <View style={{ flex: 1 }}>
@@ -144,7 +222,9 @@ export function Discover({ children }: { children?: React.ReactNode }) {
           ))}
           {d.empty && !d.partial ? (
             <T role="bodySm" accessibilityLiveRegion="polite">
-              {d.query.length === 1 ? 'Type another character to search more markets.' : 'No results. Try a ticker, company name or mint.'}
+              {d.query.length === 1
+                ? 'Type another character to search more markets.'
+                : 'No results. Try a ticker, company name or mint.'}
             </T>
           ) : null}
           {d.partial ? (

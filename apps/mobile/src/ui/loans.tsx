@@ -11,31 +11,34 @@ import {
 import { CLUSTERS, shortAddress, percent } from '@kanjo/domain'
 import { router } from 'expo-router'
 import { Icon } from './marks'
-import { Linking, Pressable, TextInput, View } from 'react-native'
+import { Linking, Pressable, TextInput, useWindowDimensions, View } from 'react-native'
 import { api } from '@/lib/api'
 import { useView } from '@/lib/view'
 import { useLoan } from '@/lib/loan'
 import { useTrader } from '@/lib/trade'
 import { setPrefs, useActiveWallet } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
-import { Logo, TextButton, Button, SkeletonRows, ClusterChip } from './parts'
+import { Logo, TextButton, Button, amountSize, SkeletonRows, ClusterChip } from './parts'
 import { T, FACE } from './text'
 import { Screen } from './screen'
 
-const gap = { gap: 14 },
+const gap = { gap: 12 },
   row = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12 }
 const borrow = (id: number) => ({ pathname: '/borrow' as const, params: { vault: String(id) } })
-const loan = (vault: number, id: number) => ({ pathname: '/loan' as const, params: { vault: String(vault), id: String(id) } })
+const loan = (vault: number, id: number) => ({
+  pathname: '/loan' as const,
+  params: { vault: String(vault), id: String(id) },
+})
 function Facts({ rows }: { rows: [string, string][] }) {
   const p = useEmber()
   return (
     <View>
       {rows.map(([k, v]) => (
-        <View key={k} style={{ ...row, borderBottomWidth: 1, borderColor: p.line, paddingVertical: 11 }}>
-          <T role="bodySm" style={{ flex: 1, color: p.fg2 }}>
+        <View key={k} style={{ ...row, borderBottomWidth: 1, borderColor: p.line, paddingVertical: 7, minHeight: 37 }}>
+          <T role="rowSub" style={{ flex: 1, color: p.fg3 }}>
             {k}
           </T>
-          <T tnum role="bodySm" style={{ flex: 1.3, textAlign: 'right' }}>
+          <T tnum role="rowTitle" style={{ flex: 1.3, textAlign: 'right' }}>
             {v}
           </T>
         </View>
@@ -47,7 +50,7 @@ function Terms({ v }: { v: StockVault }) {
   const t = loanTerms(v, useView())
   return (
     <View style={gap}>
-      <T role="rowTitle">Vault terms</T>
+      <T role="title">Vault terms</T>
       <Facts rows={t.terms} />
       <T role="rowSub">{t.source}</T>
     </View>
@@ -56,7 +59,11 @@ function Terms({ v }: { v: StockVault }) {
 function VaultLink({ v, detail = false }: { v: StockVault; detail?: boolean }) {
   const view = useView()
   return (
-    <Pressable accessibilityRole="button" style={{ ...row, minHeight: 70, paddingVertical: 10 }} onPress={() => router.push(borrow(v.id))}>
+    <Pressable
+      accessibilityRole="button"
+      style={{ ...row, minHeight: 62, paddingVertical: 7 }}
+      onPress={() => router.push(borrow(v.id))}
+    >
       <Logo src={v.image} symbol={v.symbol} size={40} />
       <View style={{ flex: 1, gap: 3 }}>
         <T role="rowTitle">
@@ -85,7 +92,7 @@ export function LoanStrip({ home = false }: { home?: boolean }) {
   if (home && !list.length && !q.data?.incomplete) return null
   return (
     <View style={gap}>
-      <T role="rowTitle">{list.length ? 'Your loans' : 'No loans'}</T>
+      <T role="title">{list.length ? 'Your loans' : 'No loans'}</T>
       {q.data?.incomplete ? <T role="bodySm">Some vaults are unavailable. Check again for other positions.</T> : null}
       {list.map((l) => (
         <View key={l.vaultId + '-' + l.id} style={gap}>
@@ -110,14 +117,23 @@ export function LoanStrip({ home = false }: { home?: boolean }) {
     </View>
   )
 }
-export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vaultId?: number; positionId?: number; existing?: boolean }) {
+export function Loans({
+  vaultId = 0,
+  positionId = 0,
+  existing = false,
+}: {
+  vaultId?: number
+  positionId?: number
+  existing?: boolean
+}) {
   const device = useActiveWallet()
   const list = useLoanVaults(api),
     wallet = useTrader(),
     v = list.data?.items.find((t) => t.id === vaultId)
   const view = useView(),
     devnet = view.cluster !== 'mainnet'
-  const then = (existing ? '/loan' : '/borrow') + (vaultId ? '?vault=' + vaultId + (positionId ? '&id=' + positionId : '') : '')
+  const then =
+    (existing ? '/loan' : '/borrow') + (vaultId ? '?vault=' + vaultId + (positionId ? '&id=' + positionId : '') : '')
   return (
     <Screen
       kind="pushed"
@@ -125,7 +141,7 @@ export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vault
       back="/explore"
       actions={<ClusterChip cluster={view.cluster} short />}
     >
-      <View style={{ gap: 22 }}>
+      <View style={{ gap: 16 }}>
         {list.isError ? (
           <Button onPress={() => void list.refetch()}>Retry vaults</Button>
         ) : list.isLoading ? (
@@ -135,7 +151,9 @@ export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vault
             <LoanStrip />
             {wallet ? <Recent wallet={wallet} /> : null}
             <T role="title">Choose collateral</T>
-            <T role="bodySm">Borrow USDC on Mainnet. Interest varies and your collateral can be sold if its value falls.</T>
+            <T role="bodySm">
+              Borrow USDC on Mainnet. Interest varies and your collateral can be sold if its value falls.
+            </T>
             {list.data?.incomplete ? <T role="bodySm">Some vaults are unavailable.</T> : null}
             {list.data?.items.map((v) => (
               <VaultLink key={v.id} v={v} />
@@ -159,7 +177,12 @@ export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vault
               </View>
             </View>
             {wallet && !devnet ? (
-              <Ticket key={wallet + ':' + vaultId + ':' + positionId} wallet={wallet} vaultId={vaultId} positionId={positionId} />
+              <Ticket
+                key={wallet + ':' + vaultId + ':' + positionId}
+                wallet={wallet}
+                vaultId={vaultId}
+                positionId={positionId}
+              />
             ) : (
               <>
                 <Terms v={v} />
@@ -167,7 +190,8 @@ export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vault
                   <View style={gap}>
                     <T role="title">Stock loans use Mainnet</T>
                     <T role="bodySm">
-                      You can read the terms here. Borrowing locks stock tokens as collateral. Devnet test funds stay on Devnet.
+                      You can read the terms here. Borrowing locks stock tokens as collateral. Devnet test funds stay on
+                      Devnet.
                     </T>
                     <Button onPress={() => setPrefs({ cluster: 'mainnet' })}>Switch to Mainnet</Button>
                   </View>
@@ -175,7 +199,9 @@ export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vault
                   <View style={gap}>
                     <T role="title">Check your stock collateral</T>
                     <T role="bodySm">Verify a Mainnet wallet to see loans and eligible balances.</T>
-                    <Button href={{ pathname: '/connect', params: { then } }}>{device ? 'Verify wallet' : 'Set up wallet'}</Button>
+                    <Button href={{ pathname: '/connect', params: { then } }}>
+                      {device ? 'Verify wallet' : 'Set up wallet'}
+                    </Button>
                   </View>
                 ) : null}
               </>
@@ -187,6 +213,7 @@ export function Loans({ vaultId = 0, positionId = 0, existing = false }: { vault
   )
 }
 function Ticket(props: LoanProps) {
+  const width = useWindowDimensions().width
   const p = useEmber(),
     t = useLoan(props),
     o = t.order,
@@ -197,10 +224,11 @@ function Ticket(props: LoanProps) {
   if (t.loading) return <SkeletonRows count={3} />
   if (!positionId && !o && v && t.a?.balances.free === '0' && !t.error)
     return (
-      <View style={{ gap: 18 }}>
+      <View style={{ gap: 16 }}>
         <T role="title">No {v.symbol} available to lock</T>
         <T role="bodySm">
-          A loan locks your available {v.symbol} as collateral and sends USDC to this wallet. Stock already locked in a loan stays separate.
+          A loan locks your available {v.symbol} as collateral and sends USDC to this wallet. Stock already locked in a
+          loan stays separate.
         </T>
         <Button href={{ pathname: '/trade', params: { mint: v.mint, side: 'buy' } }}>Buy {v.symbol}</Button>
         <TextButton onPress={t.retry}>Refresh holdings</TextButton>
@@ -210,12 +238,15 @@ function Ticket(props: LoanProps) {
   const health = t.health
   const actions = loanModes.filter(
     (m) =>
-      m === 'add' || (m === 'repay' && t.a?.balances.debt !== '0') || ((m === 'more' || m === 'withdraw') && t.a?.balances.supply !== '0'),
+      m === 'add' ||
+      (m === 'repay' && t.a?.balances.debt !== '0') ||
+      ((m === 'more' || m === 'withdraw') && t.a?.balances.supply !== '0'),
   )
   return (
-    <View style={{ gap: 18 }}>
+    <View style={{ gap: 16 }}>
       {v ? (
         <>
+          {positionId && !o && <Facts rows={t.detail} />}
           {positionId && !o ? (
             <View style={{ ...row, flexWrap: 'wrap' }}>
               {actions.map((m) => (
@@ -233,14 +264,14 @@ function Ticket(props: LoanProps) {
                     backgroundColor: t.mode === m ? p.fg : p.inset,
                   }}
                 >
-                  <T role="bodySm" style={{ color: t.mode === m ? p.surface : p.fg }}>
+                  <T role="label" style={{ color: t.mode === m ? p.surface : p.fg }}>
                     {loanLabels[m]}
                   </T>
                 </Pressable>
               ))}
             </View>
           ) : null}
-          <View style={{ ...gap, borderRadius: 22, backgroundColor: p.inset, padding: 16 }}>
+          <View style={{ ...gap, borderRadius: 18, backgroundColor: p.inset, padding: 16 }}>
             <T role="rowTitle">{o ? loanLabels[o.status] : loanLabels[t.mode]}</T>
             {o ? (
               <T role="bodySm">
@@ -249,7 +280,10 @@ function Ticket(props: LoanProps) {
             ) : (
               <>
                 {!positionId ? (
-                  <T role="bodySm">This locks all available {v.symbol} in the selected wallet. A drop in price can liquidate collateral.</T>
+                  <T role="bodySm">
+                    This locks all available {v.symbol} in the selected wallet. A drop in price can liquidate
+                    collateral.
+                  </T>
                 ) : null}
                 {!t.all ? (
                   <TextInput
@@ -261,7 +295,13 @@ function Ticket(props: LoanProps) {
                     returnKeyType="done"
                     onChangeText={t.edit}
                     placeholderTextColor={p.fg2}
-                    style={{ fontFamily: FACE[500], fontSize: 30, color: p.fg, minHeight: 56 }}
+                    style={{
+                      fontFamily: FACE[500],
+                      fontVariant: ['tabular-nums'],
+                      fontSize: Math.min(width < 360 ? 26 : 30, amountSize(t.amount.length, width, 40)),
+                      color: p.fg,
+                      minHeight: 56,
+                    }}
                   />
                 ) : null}
                 {t.isClose ? <TextButton onPress={t.toggle}>{t.all ? 'Enter an amount' : t.target}</TextButton> : null}
@@ -269,11 +309,11 @@ function Ticket(props: LoanProps) {
             )}
             {(q?.all ?? t.all) && t.action === 'repay' ? (
               <T role="bodySm">
-                Jupiter Lend takes the full debt at settlement. Keep another 15 minutes of interest available. Withdraw your collateral
-                separately.
+                Jupiter Lend takes the full debt at settlement. Keep another 15 minutes of interest available. Withdraw
+                your collateral separately.
               </T>
             ) : null}
-            <Facts rows={t.detail} />
+            {(!positionId || o) && <Facts rows={t.detail} />}
           </View>
           {t.problem && !o ? <T role="bodySm">{t.problem}</T> : null}
           {t.after ? (
@@ -286,7 +326,8 @@ function Ticket(props: LoanProps) {
                 <View
                   style={{
                     height: 10,
-                    width: (Math.min(100, ((t.ratio ?? 10000) / (v.terms.liquidation * 10)) * 100) + '%') as `${number}%`,
+                    width: (Math.min(100, ((t.ratio ?? 10000) / (v.terms.liquidation * 10)) * 100) +
+                      '%') as `${number}%`,
                     backgroundColor: p.ember,
                   }}
                 />
@@ -297,6 +338,8 @@ function Ticket(props: LoanProps) {
                     width: 3,
                     left: ((v.terms.limit / v.terms.liquidation) * 100 + '%') as `${number}%`,
                     backgroundColor: p.fg,
+                    borderColor: p.surface,
+                    borderWidth: 1,
                   }}
                 />
               </View>
@@ -307,7 +350,10 @@ function Ticket(props: LoanProps) {
             </View>
           ) : null}
           {positionId && !o && t.a && t.a.balances.debt !== '0' ? (
-            <Button kind="secondary" href={{ pathname: '/alerts', params: { asset: v.mint, vault: String(v.id), id: String(positionId) } }}>
+            <Button
+              kind="secondary"
+              href={{ pathname: '/alerts', params: { asset: v.mint, vault: String(v.id), id: String(positionId) } }}
+            >
               Set loan alert
             </Button>
           ) : null}
@@ -327,7 +373,9 @@ function Ticket(props: LoanProps) {
             </>
           ) : null}
           {t.waiting ? (
-            <T role="bodySm">Kanjo is checking the transaction. You can leave and return here without approving again.</T>
+            <T role="bodySm">
+              Kanjo is checking the transaction. You can leave and return here without approving again.
+            </T>
           ) : null}
           {t.receipt ? (
             <>
@@ -348,7 +396,7 @@ function Ticket(props: LoanProps) {
       {t.error || !o ? <TextButton onPress={t.retry}>Refresh loan</TextButton> : null}
       {!o && t.history.length ? (
         <>
-          <T role="rowTitle">Loan history</T>
+          <T role="title">Loan history</T>
           {t.history.map((h) => (
             <Pressable key={h.id} accessibilityRole="button" style={{ minHeight: 52 }} onPress={h.open}>
               <T role="bodySm">{h.title}</T>
@@ -367,7 +415,7 @@ function Recent({ wallet }: { wallet: string }) {
   if (!h.items.length) return null
   return (
     <View style={gap}>
-      <T role="rowTitle">Recent loan actions</T>
+      <T role="title">Recent loan actions</T>
       {h.items.map((i) => (
         <View style={{ gap: 6 }} key={i.id}>
           <T role="rowTitle">{i.title}</T>

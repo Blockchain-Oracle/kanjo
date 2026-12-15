@@ -7,7 +7,7 @@ import { api } from '@/lib/api'
 import { prefs, useActiveWallet, usePrefs } from '@/lib/prefs'
 import { isSignedIn, useSession } from '@/lib/session'
 import { Screen } from '@/ui/screen'
-import { Button } from '@/ui/parts'
+import { Button, ClusterChip } from '@/ui/parts'
 import { T } from '@/ui/text'
 import { Icon } from '@/ui/marks'
 import { useEmber } from '@/lib/theme'
@@ -34,7 +34,11 @@ export default function Export() {
       if (Platform.OS === 'android') {
         const access = await StorageAccessFramework.requestDirectoryPermissionsAsync()
         if (!access.granted) return
-        const uri = await StorageAccessFramework.createFileAsync(access.directoryUri, file.name.replace(/\.csv$/, ''), 'text/csv')
+        const uri = await StorageAccessFramework.createFileAsync(
+          access.directoryUri,
+          file.name.replace(/\.csv$/, ''),
+          'text/csv',
+        )
         await StorageAccessFramework.writeAsStringAsync(uri, file.text)
         setMessage('CSV saved to your folder.')
       } else {
@@ -54,34 +58,44 @@ export default function Export() {
     }
   }
   return (
-    <Screen title="Export activity" kind="pushed">
+    <Screen title="Export activity" kind="pushed" actions={<ClusterChip cluster={cluster} short />}>
       {address && signed ? (
         <View style={{ gap: 16 }}>
-          <T role="title">
+          <T role="bodySm">
             {CLUSTERS[cluster].label} · {shortAddress(address)}
           </T>
           <T role="bodySm">
-            This CSV includes full amounts, addresses, available network fees and signatures for completed Kanjo payments.
+            This CSV includes full amounts, addresses, available network fees and signatures for completed Kanjo
+            payments.
             {cluster === 'mainnet'
               ? ' It also lists each swap fill. Fees appear once per transaction. Historical values in ' +
                 currency +
                 ' are estimates. Missing prices stay blank.'
               : ''}
           </T>
+          <T role="title">Date range</T>
           <View accessibilityRole="radiogroup">
             {EXPORT_RANGES.map((item) => (
               <Pressable
                 key={item}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: item === range }}
-                style={{ minHeight: 56, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
+                style={{
+                  minHeight: 62,
+                  paddingHorizontal: 14,
+                  borderRadius: 18,
+                  backgroundColor: item === range ? p.inset : 'transparent',
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
                 disabled={busy}
                 onPress={() => {
                   setRange(item)
                   setMessage('')
                 }}
               >
-                <T role="body">{item}</T>
+                <T role="rowTitle">{item}</T>
                 {item === range ? <Icon name="check" color={p.fg} /> : null}
               </Pressable>
             ))}

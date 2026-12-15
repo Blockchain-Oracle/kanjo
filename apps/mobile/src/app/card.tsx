@@ -2,7 +2,7 @@ import { useFunding } from '@kanjo/api-client'
 import { cardMethods, PublicIdSchema, CLUSTERS, lockedFiat } from '@kanjo/domain'
 import { router, useLocalSearchParams } from 'expo-router'
 import * as Browser from 'expo-web-browser'
-import { Platform, TextInput, View } from 'react-native'
+import { Platform, TextInput, View, useWindowDimensions } from 'react-native'
 import { api } from '@/lib/api'
 import { useCardStore } from '@/lib/funding'
 import { usePrefs, useActiveWallet } from '@/lib/prefs'
@@ -12,11 +12,12 @@ import { useNow } from '@/lib/view'
 import { MoneyCurrency } from '@/ui/preferences'
 import { Sheet } from '@/ui/sheet'
 import { Screen } from '@/ui/screen'
-import { Button, ClusterChip, Option, Row, TextButton } from '@/ui/parts'
+import { Button, amountSize, ClusterChip, Option, Row, TextButton } from '@/ui/parts'
 import { T, FACE } from '@/ui/text'
 
 export default function Card() {
   const { request, resume, order } = useLocalSearchParams<{ request?: string; resume?: string; order?: string }>()
+  const width = useWindowDimensions().width
   const { cluster, currency } = usePrefs()
   const active = useActiveWallet(),
     session = useSession(),
@@ -48,9 +49,29 @@ export default function Card() {
   })
   const d = f.draft,
     terms = f.terms.data
-  const spread = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 } as const
-  const panel = { backgroundColor: p.inset, padding: 18, borderRadius: 22, gap: 12, borderWidth: 1, borderColor: p.line }
-  const input = { fontSize: 16, fontFamily: FACE[400], color: p.fg, minHeight: 50, padding: 10, backgroundColor: p.inset, borderRadius: 14 }
+  const spread = {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  } as const
+  const panel = {
+    backgroundColor: p.raised,
+    padding: width < 360 ? 16 : 22,
+    borderRadius: width < 360 ? 22 : 28,
+    gap: 12,
+    boxShadow: p.name === 'light' ? p.cardShadow : undefined,
+  }
+  const input = {
+    fontSize: 15,
+    fontFamily: FACE[400],
+    color: p.fg,
+    minHeight: 50,
+    padding: 10,
+    backgroundColor: p.inset,
+    borderRadius: 18,
+  }
   const picker = f.picker,
     list = f.countries
   return (
@@ -80,7 +101,7 @@ export default function Card() {
                 {f.label}
               </T>
               {f.delivery && (
-                <T role="titleLg" tnum>
+                <T role="titleLg" tnum numberOfLines={1}>
                   {f.delivery}
                 </T>
               )}
@@ -105,7 +126,9 @@ export default function Card() {
             </View>
             {f.row?.requestId && (
               <>
-                <T role="bodySm">Funding and paying are separate. Review the current amount and approve payment in your wallet.</T>
+                <T role="bodySm">
+                  Your wallet top-up doesn’t pay the bill. Review the current amount and approve payment in your wallet.
+                </T>
                 <Button href={{ pathname: '/r/[id]', params: { id: f.row.requestId } }}>Return to request</Button>
               </>
             )}
@@ -139,7 +162,16 @@ export default function Card() {
                 placeholder="0.00"
                 placeholderTextColor={p.fg2}
                 maxLength={12}
-                style={{ color: p.fg, fontFamily: FACE[400], fontSize: d.amount.length > 8 ? 30 : 46, padding: 0, minHeight: 54 }}
+                style={{
+                  color: p.fg,
+                  fontFamily: FACE[500],
+                  fontSize: amountSize(d.amount.length, width, 44),
+                  fontVariant: ['tabular-nums'],
+                  letterSpacing: -1,
+                  textAlign: 'center',
+                  padding: 0,
+                  minHeight: 54,
+                }}
                 onChangeText={(amount) => f.edit({ amount })}
               />
               {terms?.min && (
@@ -166,7 +198,9 @@ export default function Card() {
                 glyph="credit-card"
                 title={f.methodName}
                 sub="Pay with"
-                marks={d.method === 'card' ? ['visa', 'mastercard'] : d.method === 'apple' ? ['apple_pay'] : ['google_pay']}
+                marks={
+                  d.method === 'card' ? ['visa', 'mastercard'] : d.method === 'apple' ? ['apple_pay'] : ['google_pay']
+                }
                 chevron
                 onSelect={() => f.setPicker('method')}
               />
@@ -186,7 +220,9 @@ export default function Card() {
                 </T>
               </>
             )}
-            {f.requestId && <T role="bodySm">Adding money won’t pay this request. Return for a fresh quote and approve separately.</T>}
+            {f.requestId && (
+              <T role="bodySm">Adding money won’t pay this request. Return for a fresh quote and approve separately.</T>
+            )}
           </>
         )}
         {!!f.message && (
@@ -201,7 +237,7 @@ export default function Card() {
         )}
         {!d.order && !!f.records.length && (
           <View>
-            <T role="rowTitle">Recent top-ups</T>
+            <T role="title">Recent top-ups</T>
             {f.records.map((record) => (
               <Row
                 key={record.id}

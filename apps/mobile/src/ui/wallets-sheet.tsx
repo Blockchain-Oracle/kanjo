@@ -20,7 +20,7 @@ import { T } from './text'
 export function WalletsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { wallets, active } = usePrefs()
   const view = useView()
-  const narrow = useWindowDimensions().width <= 374
+  const narrow = useWindowDimensions().width < 360
   const results = useQueries({
     queries: wallets.map((wallet) => ({ ...queries.holdings(view.cluster, wallet.address), enabled: open })),
   })
@@ -59,11 +59,17 @@ export function WalletsSheet({ open, onClose }: { open: boolean; onClose: () => 
               <SheetRadioRow
                 key={wallet.address}
                 checked={wallet.address === active}
-                lead={<Avatar address={wallet.address} size={narrow ? 32 : 44} />}
+                lead={<Avatar address={wallet.address} size={narrow ? 34 : 40} />}
                 title={shortAddress(wallet.address)}
                 mono
-                sub={sub}
-                end={value ? <T role="valueSm" tnum>{value}</T> : null}
+                sub={narrow && value ? value + '\n' + sub : sub}
+                end={
+                  !narrow && value ? (
+                    <T role="rowTitle" style={{ maxWidth: '39%', textAlign: 'right' }} tnum>
+                      {value}
+                    </T>
+                  ) : null
+                }
                 onPress={() => {
                   setPrefs({ active: wallet.address })
                   onClose()
@@ -76,7 +82,6 @@ export function WalletsSheet({ open, onClose }: { open: boolean; onClose: () => 
           Balances on {clusterName(view.cluster)}. Requests, receipts and alerts stay with the wallet that made them.
         </T>
         <Button
-          kind="secondary"
           glyph="plus"
           onPress={() => {
             onClose()

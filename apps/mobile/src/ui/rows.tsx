@@ -38,9 +38,9 @@ function RowPress({ href, children }: { href: Href; children: ReactNode }) {
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
-        gap: width <= 374 ? 10 : 12,
-        minHeight: 64,
-        padding: width <= 374 ? 10 : 12,
+        gap: width < 360 ? 7 : 12,
+        minHeight: 62,
+        paddingVertical: 7,
         borderRadius: 18,
         backgroundColor: pressed ? mix(p.inset, 70) : 'transparent',
       })}
@@ -71,19 +71,21 @@ export function HoldingRow({
   const amount = line.shown == null ? 'Amount unavailable' : `${tokenAmount(line.shown, locale)} ${line.symbol}`
   return (
     <RowPress href={`/token/${encodeURIComponent(line.coinId ?? line.mint)}`}>
-      <Logo src={line.image} symbol={line.symbol} size={width <= 374 ? 32 : 40} />
+      <Logo src={line.image} symbol={line.symbol} size={width < 360 ? 34 : 40} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <T role="rowTitle" numberOfLines={1}>
           {line.name}
         </T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <T role="rowSub" tnum numberOfLines={1} style={{ flexShrink: 1 }}>
+          <T role="rowSub" tnum style={{ flexShrink: 1 }}>
             {hidden ? `•••• ${line.symbol}` : amount}
           </T>
-          {line.rpcDisagrees && !hidden ? <Icon name="warning-circle" size={14} color={p.fg2} label="Differs from Solana RPC" /> : null}
+          {line.rpcDisagrees && !hidden ? (
+            <Icon name="warning-circle" size={14} color={p.fg2} label="Differs from Solana RPC" />
+          ) : null}
         </View>
       </View>
-      <View style={{ alignItems: 'flex-end' }}>
+      <View style={{ alignItems: 'flex-end', maxWidth: '53%' }}>
         {hidden ? (
           <>
             <T role="rowTitle">••••</T>
@@ -98,7 +100,7 @@ export function HoldingRow({
           </>
         ) : (
           <>
-            <T role="rowTitle" tnum>
+            <T role="rowTitle" tnum style={{ textAlign: 'right' }}>
               {holdingMoney(line.value, currency, locale)}
             </T>
             {end ?? <Change value={change24h} locale={locale} />}
@@ -134,16 +136,16 @@ export function MarketRow({
   const shown = coin.price == null || fxRate == null ? null : coin.price * fxRate
   return (
     <RowPress href={`/token/${encodeURIComponent(coin.id)}`}>
-      <Logo src={coin.image} symbol={coin.symbol} size={width <= 374 ? 32 : 40} />
+      <Logo src={coin.image} symbol={coin.symbol} size={width < 360 ? 34 : 40} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <T role="rowTitle" numberOfLines={2}>
           {coin.name}
         </T>
         <T role="rowSub">{isBase58Address(coin.id) ? coin.symbol : coin.symbol.toUpperCase()}</T>
       </View>
-      <View style={{ width: 56, alignItems: 'center' }}>{coin.sparkline?.length ? <Spark values={coin.sparkline} /> : null}</View>
-      <View style={{ alignItems: 'flex-end', minWidth: 72 }}>
-        <T role="rowTitle" tnum numberOfLines={1}>
+      {width >= 360 && coin.sparkline?.length ? <Spark values={coin.sparkline} /> : null}
+      <View style={{ alignItems: 'flex-end', minWidth: 72, maxWidth: width < 360 ? '53%' : '40%' }}>
+        <T role="rowTitle" tnum style={{ textAlign: 'right' }}>
           {price(shown, currency, locale)}
         </T>
         <Change value={coin.change24h} locale={locale} />
@@ -165,11 +167,20 @@ export function Spark({ values }: { values: number[] }) {
   }
   const x = (index: number) => (index / Math.max(values.length - 1, 1)) * width
   const y = (value: number) => 2 + (1 - (value - min) / (max - min)) * (height - 4)
-  const path = values.map((value, index) => `${index ? 'L' : 'M'}${x(index).toFixed(2)},${y(value).toFixed(2)}`).join('')
+  const path = values
+    .map((value, index) => `${index ? 'L' : 'M'}${x(index).toFixed(2)},${y(value).toFixed(2)}`)
+    .join('')
   const up = values.at(-1)! >= values[0]!
   return (
     <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
-      <Path d={path} stroke={up ? p.up : p.down} strokeWidth={1.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+      <Path
+        d={path}
+        stroke={up ? p.up : p.down}
+        strokeWidth={1.5}
+        fill="none"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
     </Svg>
   )
 }
@@ -200,7 +211,8 @@ export function PnlStrip({ pnl, failed, view }: { pnl: Pnl | undefined; failed: 
   if (state.kind === 'no-cost') {
     return (
       <T role="bodySm">
-        Profit and loss: none of the {state.traded} tokens CoinGecko sees you trade has a buy on record, so their cost is unknown.
+        Profit and loss: none of the {state.traded} tokens CoinGecko sees you trade has a buy on record, so their cost
+        is unknown.
       </T>
     )
   }
@@ -213,11 +225,11 @@ export function PnlStrip({ pnl, failed, view }: { pnl: Pnl | undefined; failed: 
         style={{ flexDirection: 'row', gap: 12, paddingTop: 14, borderTopWidth: 1, borderTopColor: p.line }}
       >
         <View style={{ flex: 1, gap: 6 }}>
-          <T role="label">/ Unrealised</T>
+          <T role="label">Unrealised</T>
           <Figure usd={partial ? state.unrealizedKnownUsd : state.unrealizedUsd} view={view} />
         </View>
         <View style={{ flex: 1, gap: 6 }}>
-          <T role="label">/ Realised</T>
+          <T role="label">Realised</T>
           <Figure usd={partial ? state.realizedKnownUsd : state.realizedUsd} view={view} />
         </View>
       </View>
@@ -237,9 +249,17 @@ export function Watchlist({ view, credit = true }: { view: ViewState; credit?: b
   const watch = useQuery(queries.watch([]))
   return (
     <View>
-      <SectionHead title="Watchlist" action={<SeeAll href="/explore" text="Explore" />} />
+      <SectionHead title="Watchlist" action={<SeeAll href="/explore" text="Markets" />} />
       {watch.data ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingVertical: 8,
+          }}
+        >
           {credit ? <PriceCredit at={null} locale={view.locale} /> : null}
           <T role="credit">{view.currency} · 24h</T>
         </View>
@@ -260,7 +280,8 @@ export function Watchlist({ view, credit = true }: { view: ViewState; credit?: b
       {watch.data && credit ? (
         <Credits>
           <T role="credit">
-            {watch.data.stale ? 'Prices saved' : 'Prices updated'} {ago(watch.data.sourceAt ?? watch.data.fetchedAt, view.locale)}
+            {watch.data.stale ? 'Prices saved' : 'Prices updated'}{' '}
+            {ago(watch.data.sourceAt ?? watch.data.fetchedAt, view.locale)}
           </T>
         </Credits>
       ) : null}

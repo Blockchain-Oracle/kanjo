@@ -14,7 +14,7 @@ export type FrostTarget = RefObject<ComponentRef<typeof View> | null>
 export function Frosted({
   target,
   fill,
-  radius = 16,
+  radius = 12,
   style,
   children,
 }: {

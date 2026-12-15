@@ -1,13 +1,13 @@
 import { useAlerts, alertLink } from '@kanjo/api-client'
 import { alertLabels, shortAddress } from '@kanjo/domain'
 import { router } from 'expo-router'
-import { View, TextInput, Pressable } from 'react-native'
+import { View, TextInput, useWindowDimensions, Pressable } from 'react-native'
 import { api, queries } from '@/lib/api'
 import { useAlertWallet } from '@/lib/alerts'
 import { useView } from '@/lib/view'
 import { useEmber } from '@/lib/theme'
 import { Sheet } from './sheet'
-import { Button, Logo, PriceCredit, TerminalCredit } from './parts'
+import { Button, amountSize, Logo, PriceCredit, TerminalCredit } from './parts'
 import { T, FACE } from './text'
 
 function Choices({ items }: { items: [string, boolean, () => void][] }) {
@@ -21,7 +21,7 @@ function Choices({ items }: { items: [string, boolean, () => void][] }) {
           accessibilityRole="button"
           accessibilityState={{ selected: on }}
           style={{
-            minHeight: 48,
+            minHeight: 44,
             paddingHorizontal: 10,
             alignItems: 'center',
             justifyContent: 'center',
@@ -30,7 +30,7 @@ function Choices({ items }: { items: [string, boolean, () => void][] }) {
             flexGrow: 1,
           }}
         >
-          <T role="buttonSm" style={{ color: on ? p.surface : p.fg }}>
+          <T role="label" style={{ color: on ? p.surface : p.fg }}>
             {label}
           </T>
         </Pressable>
@@ -47,13 +47,14 @@ function RuleEditor({ asset, symbol, image, close, wallet }: Props & { wallet: s
   const view = useView(),
     p = useEmber()
   const { seed, then } = alertLink({ asset })
+  const width = useWindowDimensions().width
   const a = useAlerts(api, queries, wallet, view, seed)
   const { rule, latest } = a
   return (
     <Sheet open onClose={close} locked={a.busy} title={a.saved ? 'Alert saved' : 'Alert for ' + symbol}>
       <View style={{ gap: 12 }}>
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-          <Logo symbol={symbol} src={image} size={36} />
+          <Logo symbol={symbol} src={image} size={40} />
           <View style={{ flex: 1 }}>
             <T role="rowTitle">{symbol}</T>
             <T role="rowSub">Mainnet · {asset.length > 24 ? shortAddress(asset) : asset}</T>
@@ -93,14 +94,16 @@ function RuleEditor({ asset, symbol, image, close, wallet }: Props & { wallet: s
           </>
         ) : rule ? (
           <>
-            {a.options.length > 1 ? <Choices items={a.options.map((k) => [alertLabels[k], rule.kind === k, () => a.measure(k)])} /> : null}
+            {a.options.length > 1 ? (
+              <Choices items={a.options.map((k) => [alertLabels[k], rule.kind === k, () => a.measure(k)])} />
+            ) : null}
             <Choices
               items={[
                 ['Rises above', rule.comparator === 'above', () => a.patch({ comparator: 'above' })],
                 ['Falls below', rule.comparator === 'below', () => a.patch({ comparator: 'below' })],
               ]}
             />
-            <View style={{ backgroundColor: p.inset, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 20 }}>
+            <View style={{ backgroundColor: p.inset, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 18 }}>
               <T role="rowSub">Threshold · {a.unit}</T>
               <TextInput
                 accessibilityLabel={'Threshold in ' + a.unit}
@@ -110,12 +113,24 @@ function RuleEditor({ asset, symbol, image, close, wallet }: Props & { wallet: s
                 placeholderTextColor={p.fg2}
                 editable={!a.busy}
                 maxLength={37}
-                style={{ fontFamily: FACE[500], fontSize: 30, color: p.fg, minHeight: 50 }}
+                multiline
+                submitBehavior="blurAndSubmit"
+                style={{
+                  fontFamily: FACE[500],
+                  fontVariant: ['tabular-nums'],
+                  fontSize: Math.min(width < 360 ? 26 : 30, amountSize(rule.threshold.length, width, 38)),
+                  color: p.fg,
+                  minHeight: 50,
+                }}
                 value={rule.threshold}
                 onChangeText={(v) => a.patch({ threshold: v.replace(',', '.') })}
               />
             </View>
-            {latest ? <Choices items={[-10, -5, 5, 10].map((n) => [(n > 0 ? '+' : '') + n + '%', false, () => a.relative(n)])} /> : null}
+            {latest ? (
+              <Choices
+                items={[-10, -5, 5, 10].map((n) => [(n > 0 ? '+' : '') + n + '%', false, () => a.relative(n)])}
+              />
+            ) : null}
             <Choices
               items={[
                 ['Once', rule.frequency === 'once', () => a.patch({ frequency: 'once' })],

@@ -1,19 +1,9 @@
-/**
- * The board's screen chrome on native (preview/app platform.css): the ember glow under the status
- * bar, the app bar per platform, the scrolling column and the dock.
- *
- * - Android: root screens show the wallet chip (Home) or a 22 px title in a 64 dp bar; pushed
- *   screens a back arrow and the title.
- * - iOS: root screens show a large title in the content (or the wallet chip on Home); pushed screens
- *   a centred 17 pt title with ‹ and the parent's name ("Back" when it would crowd).
- */
-import { glow as glowShape } from '@kanjo/tokens'
+import Animated, { Easing, FadeInDown } from 'react-native-reanimated'
 import { BlurTargetView } from 'expo-blur'
 import { router, type Href } from 'expo-router'
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import {
   Platform,
-  Pressable,
   RefreshControl,
   ScrollView,
   View,
@@ -24,57 +14,23 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { usePrefs } from '@/lib/prefs'
 import { queryClient } from '@/lib/api'
-import { mix, useEmber } from '@/lib/theme'
+import { EASE, mix, useEmber } from '@/lib/theme'
 
 import { Frosted } from './frosted'
-import { Icon } from './marks'
+import { KanjoMark } from './marks'
 import { useNavHeight } from './nav'
-import { IconButton } from './parts'
+import { ClusterChip, IconButton } from './parts'
 import { T } from './text'
 
+const reveal = FadeInDown.duration(1000)
+  .delay(100)
+  .easing(Easing.bezier(...EASE))
+  .withInitialValues({ transform: [{ translateY: 12 }] })
 const ios = Platform.OS === 'ios'
 
-export type Glow = 'none' | 'soft' | 'full'
-
-/** The ember glow from the top right (DESIGN.md `glow.shapePhone`), at the theme's opacity. */
-/**
- * The board's glow centre sits above the screen (`at 96% -6%`), but Android's gradient drops a
- * negative position (React Native's LengthPercentage refuses negatives) and draws it mid-screen. So
- * the layer grows upward by that much instead and the centre moves to its top edge: the same
- * ellipse in the same place, on both platforms.
- */
-const PHONE_GLOW = (() => {
-  const m = /^([\d.]+)% ([\d.]+)% at ([\d.-]+)% ([\d.-]+)%$/.exec(glowShape.shapePhone)
-  if (!m || Number(m[4]) >= 0) return { shape: glowShape.shapePhone, top: 0 as const }
-  const [rx, ry, x, y] = m.slice(1).map(Number) as [number, number, number, number]
-  const scale = 100 / (100 - y)
-  return { shape: `${rx}% ${+(ry * scale).toFixed(3)}% at ${x}% 0%`, top: `${y}%` as const }
-})()
-
-export function GlowLayer({ glow }: { glow: Glow }) {
-  const p = useEmber()
-  if (glow === 'none' || p.glowOpacity === 0) return null
-  const opacity = p.glowOpacity * (glow === 'soft' ? 0.55 : 1)
-  return (
-    <View
-      pointerEvents="none"
-      style={
-        {
-          position: 'absolute',
-          top: PHONE_GLOW.top,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          opacity,
-          experimental_backgroundImage: `radial-gradient(${PHONE_GLOW.shape}, ${p.glowEmber})`,
-        } as ViewStyle
-      }
-    />
-  )
-}
-
-export const useGutter = () => (useWindowDimensions().width <= 374 ? 16 : 20)
+export const useGutter = () => (useWindowDimensions().width < 360 ? 14 : 20)
 
 function back(fallback: Href | (() => void)) {
   if (typeof fallback === 'function') return fallback()
@@ -82,10 +38,9 @@ function back(fallback: Href | (() => void)) {
   else router.replace(fallback)
 }
 
-/** iOS shows the parent's title as the back label, and "Back" when it would crowd the centred title. */
-const backLabel = (parent: string | undefined, title: string) => {
-  const label = parent ?? 'Back'
-  return label.length + title.length > 17 ? 'Back' : label
+function CurrentNetwork() {
+  const { cluster } = usePrefs()
+  return <ClusterChip cluster={cluster} short />
 }
 
 export function Screen({
@@ -94,9 +49,8 @@ export function Screen({
   lead,
   actions,
   back: fallback = '/',
-  parent,
   close = false,
-  glow = 'none',
+  paper = false,
   dock,
   withNav = false,
   children,
@@ -105,15 +59,13 @@ export function Screen({
 }: {
   kind: 'root' | 'pushed'
   title: string
-  /** Replaces the root title in the bar (Home's wallet chip). */
+  /** Custom leading content for the app bar. */
   lead?: ReactNode
   actions?: ReactNode
   back?: Href | (() => void)
-  /** The parent's title, for the iOS back label. */
-  parent?: string
   /** A close (×) instead of back. */
   close?: boolean
-  glow?: Glow
+  paper?: boolean
   dock?: ReactNode
   /** The dock sits above the tab bar (root screens). */
   withNav?: boolean
@@ -135,93 +87,35 @@ export function Screen({
     void queryClient.refetchQueries({ type: 'active' }).finally(() => setRefreshing(false))
   }
   const [dockHeight, setDockHeight] = useState(0)
-  const barHeight = ios ? 52 : 64
-  const navHeight = useNavHeight()
-  const nav = withNav ? navHeight : 0
-
-  const bar =
-    kind === 'root' ? (
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 4,
-          minHeight: barHeight,
-          paddingHorizontal: gutter - 12,
-        }}
-      >
-        {lead ? (
-          <View style={{ paddingLeft: 12 }}>{lead}</View>
-        ) : ios ? null : (
-          <T role="title" accessibilityRole="header" numberOfLines={1} style={{ flex: 1, paddingHorizontal: 16 }}>
-            {title}
-          </T>
-        )}
-        <View style={{ flex: 1 }} />
-        {actions}
-      </View>
-    ) : ios ? (
-      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: barHeight, paddingHorizontal: gutter - 12 }}>
-        {close ? (
-          <IconButton glyph="x" label="Close" onPress={() => back(fallback)} />
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            onPress={() => back(fallback)}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 2,
-              minHeight: 44,
-              paddingLeft: 4,
-              paddingRight: 8,
-              zIndex: 1,
-            }}
-          >
-            <Icon name="caret-left" size={24} />
-            <T style={{ fontSize: 17, lineHeight: 22 }}>{backLabel(parent, title)}</T>
-          </Pressable>
-        )}
-        <T
-          role="iosTitle"
-          accessibilityRole="header"
-          numberOfLines={1}
-          style={{ position: 'absolute', left: 64, right: 64, textAlign: 'center' }}
-        >
-          {title}
-        </T>
-        <View style={{ flex: 1 }} />
-        {actions}
-      </View>
-    ) : (
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 4,
-          minHeight: barHeight,
-          paddingHorizontal: gutter - 12,
-        }}
-      >
-        <IconButton glyph={close ? 'x' : 'arrow-left'} label={close ? 'Close' : 'Back'} onPress={() => back(fallback)} />
-        <T role="title" accessibilityRole="header" numberOfLines={1} style={{ flex: 1, paddingHorizontal: 4 }}>
-          {title}
-        </T>
-        {actions}
-      </View>
-    )
-
-  const top = insets.top + barHeight
+  const background = paper ? (p.name === 'light' ? '#edece8' : '#1c1c1a') : p.surface
+  const nav = useNavHeight() * Number(withNav)
+  const top = insets.top + 52
+  const bar = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', height: 52, paddingHorizontal: gutter, gap: 6 }}>
+      {kind === 'pushed' ? (
+        <IconButton
+          glyph={close ? 'x' : ios ? 'caret-left' : 'arrow-left'}
+          label={close ? 'Close' : 'Back'}
+          onPress={() => back(fallback)}
+          style={{ marginLeft: -10 }}
+        />
+      ) : lead ? null : (
+        <KanjoMark size={24} />
+      )}
+      {lead}
+      <View style={{ flex: 1 }} />
+      {actions === undefined ? <CurrentNetwork /> : actions}
+    </View>
+  )
   const body = (
-    <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center' }}>
-      {kind === 'root' && ios && !lead ? (
-        <T role="titleLg" accessibilityRole="header" style={{ paddingTop: 4, paddingBottom: 12 }}>
+    <Animated.View entering={reveal} style={{ width: '100%', maxWidth: 560, alignSelf: 'center' }}>
+      {!lead && title ? (
+        <T role={kind === 'root' ? 'titleLg' : 'page'} accessibilityRole="header" style={{ marginBottom: 16 }}>
           {title}
         </T>
       ) : null}
       {children}
-    </View>
+    </Animated.View>
   )
   const padding = {
     paddingTop: top + 8,
@@ -230,9 +124,8 @@ export function Screen({
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: p.surface }}>
-      <BlurTargetView ref={content} style={{ flex: 1, backgroundColor: p.surface }}>
-        <GlowLayer glow={glow} />
+    <View style={{ flex: 1, backgroundColor: background }}>
+      <BlurTargetView ref={content} style={{ flex: 1, backgroundColor: background }}>
         {scroll ? (
           <ScrollView
             contentContainerStyle={padding}
@@ -254,7 +147,7 @@ export function Screen({
               ) : undefined
             }
             automaticallyAdjustKeyboardInsets={ios}
-            keyboardDismissMode={ios ? "interactive" : "on-drag"}
+            keyboardDismissMode={ios ? 'interactive' : 'on-drag'}
             keyboardShouldPersistTaps="handled"
           >
             {body}
@@ -267,7 +160,7 @@ export function Screen({
       {scrolled ? (
         <Frosted
           target={content}
-          fill={mix(p.surface, 88)}
+          fill={mix(background, 94)}
           radius={16}
           style={{
             position: 'absolute',
@@ -293,10 +186,10 @@ export function Screen({
               left: 0,
               right: 0,
               bottom: nav,
-              paddingTop: 28,
+              paddingTop: 16,
               paddingHorizontal: gutter,
-              paddingBottom: withNav ? 12 : 14 + insets.bottom,
-              experimental_backgroundImage: `linear-gradient(to top, ${p.surface} 70%, ${mix(p.surface, 0)})`,
+              paddingBottom: withNav ? (ios ? 10 : 20) : 14 + insets.bottom,
+              experimental_backgroundImage: `linear-gradient(to top, ${background} 76%, ${mix(background, 0)})`,
             } as ViewStyle
           }
         >
@@ -304,17 +197,5 @@ export function Screen({
         </View>
       ) : null}
     </View>
-  )
-}
-
-/**
- * A screen a later stage fills: its title and one line saying so (S02 check 17), as on web. Nothing
- * on it is invented; S10's judged build has none of these.
- */
-export function Later({ title, kind = 'pushed', line }: { title: string; kind?: 'root' | 'pushed'; line: string }) {
-  return (
-    <Screen kind={kind} title={title} withNav={kind === 'root'}>
-      <T role="bodySm">{line}</T>
-    </Screen>
   )
 }

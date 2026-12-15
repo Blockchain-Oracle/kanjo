@@ -10,7 +10,7 @@ import { useTradeTicket, useTrader } from '@/lib/trade'
 import { setPrefs, usePrefs, LOCALE } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
 import { Screen } from '@/ui/screen'
-import { Button, CopyButton, TextButton, Logo, ClusterChip } from '@/ui/parts'
+import { Button, MoneyDisplay, CopyButton, TextButton, Logo, ClusterChip } from '@/ui/parts'
 import { T } from '@/ui/text'
 import { Icon } from '@/ui/marks'
 import { useView } from '@/lib/view'
@@ -64,7 +64,7 @@ export default function Trade() {
         back="/explore"
         actions={<ClusterChip cluster="devnet" short />}
       >
-        <View style={{ gap: 20 }}>
+        <View style={{ gap: 16 }}>
           <PairHeading mint={mint} counter={counter} side={side === 'sell' ? 'sell' : 'buy'} />
           <T role="bodySm">This pair trades on Mainnet with real money. Switching networks won’t move your funds.</T>
           <Button onPress={() => setPrefs({ cluster: 'mainnet' })}>Switch to Mainnet</Button>
@@ -153,13 +153,12 @@ function Ticket({
   return (
     <Screen
       kind="pushed"
-      title={counter && !order ? 'Swap' : 'Trade'}
-      parent="Market"
+      title={order ? 'Trade' : counter ? 'Swap' : d.side === 'buy' ? 'Buy ' + t.symbol : 'Sell ' + t.symbol}
       back="/explore"
       actions={<ClusterChip cluster="mainnet" short />}
       dock={cta}
     >
-      <View style={{ gap: 18 }}>
+      <View style={{ gap: 16 }}>
         {t.origin ? <T role="bodySm">{t.origin}</T> : null}
         {order ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -180,9 +179,7 @@ function Ticket({
         {order && summary ? (
           <View style={{ gap: 12 }}>
             <T role="title">{summary.title}</T>
-            <T role="titleLg" tnum>
-              {order.receipt?.received ?? order.review.receive} {summary.receive}
-            </T>
+            <MoneyDisplay text={(order.receipt?.received ?? order.review.receive) + ' ' + summary.receive} />
             <T role="bodySm">{summary.note}</T>
             {order.status === 'quoted' ? (
               <T role="rowTitle">{t.seconds ? 'Quote expires in ' + t.seconds + 's' : 'Quote expired'}</T>
@@ -266,6 +263,7 @@ function Ticket({
                   <Icon name="caret-down" size={17} />
                 </View>
               </Pressable>
+              {!expanded && q && <Figures rows={t.estimateRows.filter(([label]) => label === 'Minimum received')} />}
               {expanded ? (
                 <View style={{ gap: 8 }}>
                   {q ? <Figures rows={t.estimateRows} /> : null}
@@ -293,7 +291,7 @@ function Ticket({
                 onPress={() => void Linking.openURL(COINGECKO_CREDIT_URL)}
                 style={{ minHeight: 48, flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 5 }}
               >
-                <T role="rowSub">Price data provided by</T>
+                <T role="rowSub">Prices by</T>
                 <Image
                   source={require('@kanjo/tokens/coingecko.png')}
                   style={{ width: 18, height: 18 }}
@@ -338,7 +336,8 @@ function Figures({ rows }: { rows: [string, string][] }) {
           style={{
             flexDirection: 'row',
             gap: 12,
-            paddingVertical: 12,
+            minHeight: 37,
+            paddingVertical: 7,
             borderBottomWidth: 1,
             borderColor: p.line,
             alignItems: 'center',

@@ -1,6 +1,6 @@
 import { ReceivingSummary } from '@/ui/bill'
 /**
- * Connect a wallet (S02 checks 21, 22, 26), as the board draws it per platform: on Android a wallet
+ * Connect wallet (S02 checks 21, 22, 26), as the board draws it per platform: on Android a wallet
  * on this phone (MWA), Seed Vault (Seeker Connect) or a new wallet from Google; on iOS a wallet app
  * by deeplink, or a new wallet from Apple or Google. Connecting signs in with SIWS in the same
  * approval where the wallet can. Returns to the screen that asked (`then`, an internal path only).
@@ -17,7 +17,11 @@ import {
   type SignInProvider,
 } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
-import { AppleAuthenticationButton, AppleAuthenticationButtonStyle, AppleAuthenticationButtonType } from 'expo-apple-authentication'
+import {
+  AppleAuthenticationButton,
+  AppleAuthenticationButtonStyle,
+  AppleAuthenticationButtonType,
+} from 'expo-apple-authentication'
 import { router, useLocalSearchParams, type Href } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { Animated, AppState, Easing, Linking, View } from 'react-native'
@@ -58,7 +62,8 @@ export default function Connect() {
   // Which sign-ins Privy has on: one that is off is shown with why, never offered (plan §11.1).
   const signIns = useQuery(queries.signInMethods())
   const theme = useEmber()
-  const availability = (id: SignInProvider) => providerOption(id, signIns.isError ? null : signIns.data?.[id], signIns.isFetching)
+  const availability = (id: SignInProvider) =>
+    providerOption(id, signIns.isError ? null : signIns.data?.[id], signIns.isFetching)
   // The ways this phone has (Seed Vault only on a Seeker); the list draws once known, so no row pops in.
   const [methods, setMethods] = useState<readonly Method[] | null>(null)
   useEffect(() => {
@@ -95,7 +100,8 @@ export default function Connect() {
 
   const choose = (method: Method) => {
     if (method.id === 'google' || method.id === 'apple') {
-      if (!availability(method.id).disabled) setPhase({ kind: 'create', provider: method.id, before: prefs.get().wallets })
+      if (!availability(method.id).disabled)
+        setPhase({ kind: 'create', provider: method.id, before: prefs.get().wallets })
     } else if (method.id === 'wallet-app') setPhase({ kind: 'apps' })
     else void run(method)
   }
@@ -127,8 +133,6 @@ export default function Connect() {
       <Screen
         kind="pushed"
         title="Connected"
-        parent="Back"
-        glow="soft"
         dock={
           toTestFunds ? (
             // Home's own words for the next step, and Home within reach.
@@ -148,7 +152,7 @@ export default function Connect() {
             {words.body}
           </StatusBlock>
           <Card>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 0 }}>
               <Avatar address={phase.address} />
               <View>
                 <T role="rowTitle">Connected wallet</T>
@@ -166,7 +170,7 @@ export default function Connect() {
 
   const apps = platformWallets.methods.find((method) => method.id === 'wallet-app')
   return (
-    <Screen kind="pushed" title={billKind ? 'Receiving wallet' : 'Connect a wallet'} parent="Back">
+    <Screen kind="pushed" title={billKind ? 'Receiving wallet' : 'Connect wallet'}>
       <View style={{ gap: 12 }}>
         {phase.kind === 'rejected' ? (
           <Problem>
@@ -177,7 +181,7 @@ export default function Connect() {
         {billKind ? (
           <ReceivingSummary kind={billKind} />
         ) : (
-          <T role="bodySm">Use a Solana wallet you already have, or sign in to create or recover a Kanjo wallet.</T>
+          <T role="bodySm">Use a Solana wallet or create one. Use the same sign-in to get your wallet back.</T>
         )}
         <View style={{ gap: 12 }}>
           {(methods ?? []).map((method) => {
@@ -187,9 +191,11 @@ export default function Connect() {
                 <AppleAuthenticationButton
                   key={method.id}
                   buttonType={AppleAuthenticationButtonType.CONTINUE}
-                  buttonStyle={theme.name === 'dark' ? AppleAuthenticationButtonStyle.WHITE : AppleAuthenticationButtonStyle.BLACK}
-                  cornerRadius={22}
-                  style={{ width: '100%', height: 56 }}
+                  buttonStyle={
+                    theme.name === 'dark' ? AppleAuthenticationButtonStyle.WHITE : AppleAuthenticationButtonStyle.BLACK
+                  }
+                  cornerRadius={25}
+                  style={{ width: '100%', height: 50 }}
                   onPress={() => choose(method)}
                 />
               )
@@ -208,7 +214,9 @@ export default function Connect() {
             )
           })}
           {!signIns.isFetching &&
-          methods?.some(({ id }) => (id === 'google' || id === 'apple') && (signIns.isError || signIns.data?.[id] == null)) ? (
+          methods?.some(
+            ({ id }) => (id === 'google' || id === 'apple') && (signIns.isError || signIns.data?.[id] == null),
+          ) ? (
             <TextButton onPress={() => void signIns.refetch()}>Retry sign-in options</TextButton>
           ) : null}
         </View>
@@ -216,6 +224,11 @@ export default function Connect() {
           <T role="bodySm">Network</T>
           <ClusterChip cluster={cluster} />
         </View>
+        {!then && (
+          <Button kind="secondary" onPress={() => finish('/')}>
+            Look around first
+          </Button>
+        )}
         {billKind ? (
           <Button kind="secondary" onPress={() => finish()}>
             Back to my draft
@@ -254,7 +267,8 @@ function problemText(error: unknown, google: boolean) {
     return google
       ? 'No wallet app on this phone answered. Install a Solana wallet app such as Phantom or Solflare, or create a wallet with Google.'
       : 'No wallet app on this phone answered. Install a Solana wallet app such as Phantom or Solflare from Google\u00a0Play, then try again.'
-  if (causeOf(error, Unreachable)) return "Couldn't reach Kanjo, so nothing was connected. Check your connection, then try again."
+  if (causeOf(error, Unreachable))
+    return "Couldn't reach Kanjo, so nothing was connected. Check your connection, then try again."
   return `${sayProblem(error, "Your wallet didn't finish connecting.")} Nothing was connected. Try again or pick another way.`
 }
 
@@ -288,7 +302,17 @@ function WalletApps({ cluster, onPick }: { cluster: ClusterId; onPick: (app: Wal
  * deeplink wallet hands back to Kanjo without an answer, it most likely isn't installed (its link
  * opened the website): say so and offer its App Store page (check 20).
  */
-function Connecting({ active, cluster, app, onCancel }: { active: boolean; cluster: ClusterId; app?: WalletAppId; onCancel: () => void }) {
+function Connecting({
+  active,
+  cluster,
+  app,
+  onCancel,
+}: {
+  active: boolean
+  cluster: ClusterId
+  app?: WalletAppId
+  onCancel: () => void
+}) {
   const p = useEmber()
   const [shimmer] = useState(() => new Animated.Value(0))
   const [unanswered, setUnanswered] = useState<WalletAppId | null>(null)
@@ -323,7 +347,7 @@ function Connecting({ active, cluster, app, onCancel }: { active: boolean; clust
   const wallet = unanswered ? WALLET_APPS[unanswered] : null
   const disc = {
     width: 56,
-    height: 56,
+    height: 50,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
@@ -417,7 +441,6 @@ function CreateWallet({
       <Screen
         kind="pushed"
         title="Switch accounts"
-        parent="Back"
         dock={
           <>
             <Button onPress={() => void switchAccount()}>Sign out and choose again</Button>
@@ -435,10 +458,15 @@ function CreateWallet({
   }
   if (state.step !== 'confirm') {
     return (
-      <Screen kind="pushed" title="Connect a wallet" parent="Back">
+      <Screen kind="pushed" title="Connect wallet">
         <View accessibilityState={{ busy: true }}>
-          <StatusBlock glyph="spinner-gap" title={state.step === 'creating' ? 'Getting your wallet' : `Opening ${name}`}>
-            {state.step === 'creating' ? 'This takes a few seconds.' : `Sign in with ${name} to create or recover your Kanjo wallet.`}
+          <StatusBlock
+            glyph="spinner-gap"
+            title={state.step === 'creating' ? 'Getting your wallet' : `Opening ${name}`}
+          >
+            {state.step === 'creating'
+              ? 'This takes a few seconds.'
+              : `Sign in with ${name} to create or recover your Kanjo wallet.`}
           </StatusBlock>
         </View>
       </Screen>
@@ -461,7 +489,6 @@ function CreateWallet({
     <Screen
       kind="pushed"
       title="Your wallet"
-      parent="Back"
       dock={
         <>
           <Button busy={signing} onPress={() => void submit()}>
@@ -487,8 +514,12 @@ function CreateWallet({
             {state.address}
           </T>
         </Card>
-        <T role="bodySm">Use the same {name} account to return to this wallet. You’ll approve each payment separately.</T>
-        {!signing ? <TextButton onPress={() => void switchAccount()}>Sign out and choose another account</TextButton> : null}
+        <T role="bodySm">
+          Use the same {name} account to return to this wallet. You’ll approve each payment separately.
+        </T>
+        {!signing ? (
+          <TextButton onPress={() => void switchAccount()}>Sign out and choose another account</TextButton>
+        ) : null}
       </View>
     </Screen>
   )

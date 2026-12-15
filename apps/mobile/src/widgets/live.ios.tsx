@@ -73,23 +73,33 @@ export function TrackRequest({ bill }: { bill: Bill }) {
     setBusy(true)
     try {
       if (current) await finish(current)
-      if (matches || wallet !== prefs.get().active || bill.cluster !== prefs.get().cluster || Date.parse(bill.expiresAt) <= Date.now())
+      if (
+        matches ||
+        wallet !== prefs.get().active ||
+        bill.cluster !== prefs.get().cluster ||
+        Date.parse(bill.expiresAt) <= Date.now()
+      )
         return
-      const instance = Waiting.start(content(bill, Date.now()), 'kanjo:///r/' + encodeURIComponent(bill.id), until(bill, Date.now()))
+      const instance = Waiting.start(
+        content(bill, Date.now()),
+        'kanjo:///r/' + encodeURIComponent(bill.id),
+        until(bill, Date.now()),
+      )
       settings.set((v) => ({ ...v, live: true }))
       tracking.set({ id: bill.id, wallet, cluster: bill.cluster, instance: instance.getId() })
     } catch {
-      Alert.alert('Live Activity unavailable', 'Check Live Activities in iOS Settings. You can always reopen this request in Kanjo.', [
-        { text: 'Close' },
-        { text: 'Settings', onPress: () => void Linking.openSettings() },
-      ])
+      Alert.alert(
+        'Live Activity unavailable',
+        'Check Live Activities in iOS Settings. You can always reopen this request in Kanjo.',
+        [{ text: 'Close' }, { text: 'Settings', onPress: () => void Linking.openSettings() }],
+      )
     } finally {
       setBusy(false)
     }
   }
   return (
     <>
-      <Button kind="secondary" busy={busy} onPress={() => void start()}>
+      <Button kind="tonal" glyph="clock" busy={busy} onPress={() => void start()}>
         {matches ? 'Stop tracking' : current ? 'Track this request instead' : 'Track on Lock Screen'}
       </Button>
       {matches && current && remote !== current.instance ? (
@@ -170,14 +180,21 @@ export function LiveMonitor() {
       if (hidden || !lockValue)
         void a
           .update(
-            { network: CLUSTERS[cluster].label, amount: '', status: 'Open to check payment', detail: 'Kanjo', settled: false },
+            {
+              network: CLUSTERS[cluster].label,
+              amount: '',
+              status: 'Open to check payment',
+              detail: 'Kanjo',
+              settled: false,
+            },
             new Date(),
           )
           .catch(() => undefined)
       return
     }
     const state = content(b, q.dataUpdatedAt)
-    if (state.settled || b.status === 'cancelled' || b.status === 'expired') void finish(t, state).catch(() => undefined)
+    if (state.settled || b.status === 'cancelled' || b.status === 'expired')
+      void finish(t, state).catch(() => undefined)
     else void a.update(state, until(b, q.dataUpdatedAt)).catch(() => undefined)
   }, [t, enabled, hidden, lockValue, id, cluster, q.data, q.dataUpdatedAt, q.isError])
   return null

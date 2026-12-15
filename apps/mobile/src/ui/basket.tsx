@@ -11,7 +11,7 @@ import { setPrefs } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
 import { useTrader } from '@/lib/trade'
 import { useView } from '@/lib/view'
-import { Button, TextButton, Logo, PriceCredit, CopyButton, SkeletonRows } from './parts'
+import { Button, ClusterChip, TextButton, Logo, PriceCredit, CopyButton, SkeletonRows } from './parts'
 import { Screen } from './screen'
 import { T, FACE } from './text'
 type Props = { sharedId?: string; resume?: string }
@@ -24,18 +24,19 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
     p = useEmber()
   const b = useBaskets(api, stored, wallet, v.locale, sharedId, resume)
   const url = b.opened?.share ? (process.env.EXPO_PUBLIC_SHARE_ORIGIN ?? APP_ORIGIN) + '/b/' + b.opened.share : ''
-  const box = { backgroundColor: p.inset, borderRadius: 20, padding: 16, gap: 10 }
+  const box = { backgroundColor: p.inset, borderRadius: 18, padding: 16, gap: 10 }
   const field = {
     minHeight: 52,
     color: p.fg,
     backgroundColor: p.inset,
     fontFamily: FACE[400],
-    fontSize: 16,
+    fontSize: 15,
     paddingHorizontal: 14,
-    borderRadius: 16,
+    borderRadius: 18,
   }
-  const row = { flexDirection: 'row' as const, gap: 12, alignItems: 'center' as const, minHeight: 58 }
-  const title = b.mode === 'pick' ? 'Stock baskets' : b.mode === 'edit' ? 'Set weights' : sharedId ? 'Shared basket' : 'Basket'
+  const row = { flexDirection: 'row' as const, gap: 12, alignItems: 'center' as const, minHeight: 62 }
+  const title =
+    b.mode === 'pick' ? 'Stock baskets' : b.mode === 'edit' ? 'Set weights' : sharedId ? 'Shared basket' : 'Basket'
   const cta =
     b.mode === 'pick' ? (
       <Button disabled={!b.rows.length} onPress={() => b.show('edit')}>
@@ -76,7 +77,13 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
     else router.replace('/explore')
   }
   return (
-    <Screen kind="pushed" title={title} parent="Explore" back={goBack} dock={blocked ? undefined : cta}>
+    <Screen
+      kind="pushed"
+      title={title}
+      actions={<ClusterChip cluster={v.cluster} short />}
+      back={goBack}
+      dock={blocked ? undefined : cta}
+    >
       {b.loading ? (
         <SkeletonRows count={4} />
       ) : b.unavailable ? (
@@ -127,7 +134,14 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
                       disabled={disabled}
                       key={c.mint}
                       onPress={() => b.toggle(c)}
-                      style={{ ...row, borderBottomWidth: 1, borderColor: p.line, paddingVertical: 10, opacity: disabled ? 0.65 : 1 }}
+                      style={{
+                        ...row,
+                        backgroundColor: selected ? p.inset : 'transparent',
+                        borderRadius: 18,
+                        paddingHorizontal: 6,
+                        paddingVertical: 7,
+                        opacity: disabled ? 0.65 : 1,
+                      }}
                     >
                       <Logo symbol={c.symbol} src={c.image} size={38} />
                       <View style={{ flex: 1 }}>
@@ -178,15 +192,22 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
                   {sharedId ? <T role="bodySm">This link only shares the stocks and their weights.</T> : null}
                 </>
               )}
-              {b.opened && wallet && !sharedId ? <BasketOrder key={b.opened.id} wallet={wallet} basket={b.opened} /> : null}
-              <View style={{ height: 10, borderRadius: 8, overflow: 'hidden', flexDirection: 'row', backgroundColor: p.inset }}>
+              <View
+                style={{
+                  height: 10,
+                  borderRadius: 8,
+                  overflow: 'hidden',
+                  flexDirection: 'row',
+                  backgroundColor: p.inset,
+                }}
+              >
                 {b.rows.map((l, i) => (
                   <View
                     key={l.mint}
                     style={{
                       width: ((l.weight / Math.max(100, b.total)) * 100 + '%') as `${number}%`,
-                      backgroundColor: i % 2 ? p.fg : p.ember,
-                      opacity: 1 - Math.floor(i / 2) * 0.22,
+                      backgroundColor: p.fg,
+                      opacity: 1 - i * 0.16,
                       borderRightWidth: 2,
                       borderColor: p.surface,
                     }}
@@ -207,7 +228,13 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
                   {b.mode === 'edit' ? (
                     <>
                       <TextInput
-                        style={{ ...field, width: 68, textAlign: 'right' }}
+                        style={{
+                          ...field,
+                          fontFamily: FACE[500],
+                          fontVariant: ['tabular-nums'],
+                          width: 68,
+                          textAlign: 'right',
+                        }}
                         keyboardType="number-pad"
                         accessibilityLabel={(l.stock?.symbol ?? 'Stock') + ' weight'}
                         value={l.weight ? String(l.weight) : ''}
@@ -224,6 +251,9 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
                   )}
                 </View>
               ))}
+              {b.opened && wallet && !sharedId ? (
+                <BasketOrder key={b.opened.id} wallet={wallet} basket={b.opened} />
+              ) : null}
               {b.problem ? <T role="bodySm">{b.problem}</T> : null}
               {b.mode === 'edit' ? (
                 <TextButton onPress={() => b.show('pick')}>Change stocks</TextButton>
@@ -231,17 +261,24 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
                 <>
                   {!b.problem ? (
                     <View style={box}>
-                      <T role="rowTitle">Hypothetical return</T>
+                      <T role="title">Hypothetical return</T>
                       {b.change ? (
                         <>
                           <T role="title" tnum>
                             {b.change}
                           </T>
                           <Svg width="100%" height={110} viewBox="0 0 300 110" preserveAspectRatio="none">
-                            <Path d={chartShape(b.points, 300, 110).path} fill="none" stroke={p.ember} strokeWidth={2} />
+                            <Path
+                              d={chartShape(b.points, 300, 110).path}
+                              fill="none"
+                              stroke={p.ember}
+                              strokeWidth={2}
+                            />
                           </Svg>
                           <T role="rowSub">{b.span}</T>
-                          <T role="bodySm">US$100 held at the starting weights. Excludes fees, slippage and dividends.</T>
+                          <T role="bodySm">
+                            US$100 held at the starting weights. Excludes fees, slippage and dividends.
+                          </T>
                           <PriceCredit locale={v.locale} at={b.history.data?.fetchedAt} stale={b.history.data?.stale} />
                         </>
                       ) : b.history.isLoading ? (
@@ -251,7 +288,12 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
                       )}
                       <View style={row}>
                         {(['30', '365'] as const).map((n) => (
-                          <Button key={n} style={{ flex: 1 }} kind={b.days === n ? 'primary' : 'secondary'} onPress={() => b.range(n)}>
+                          <Button
+                            key={n}
+                            style={{ flex: 1 }}
+                            kind={b.days === n ? 'primary' : 'secondary'}
+                            onPress={() => b.range(n)}
+                          >
                             {n === '30' ? '1 month' : '1 year'}
                           </Button>
                         ))}
@@ -265,8 +307,10 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
                   ) : null}
                   {b.opened ? (
                     <View style={box}>
-                      <T role="rowTitle">Share basket</T>
-                      <T role="bodySm">Anyone with the link can see the name, stocks and weights. Your balances stay private.</T>
+                      <T role="title">Share basket</T>
+                      <T role="bodySm">
+                        Anyone with the link can see the name, stocks and weights. Your balances stay private.
+                      </T>
                       {url ? (
                         <>
                           <View style={row}>

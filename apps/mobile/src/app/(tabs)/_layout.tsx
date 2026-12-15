@@ -1,8 +1,5 @@
-/**
- * The four tabs (Home, Explore, Activity, You) under the board's own bars (ui/nav.tsx): Android's
- * navigation bar with the raised Scan disc, iOS's floating pill with Scan beside it.
- */
 import { BlurTargetView } from 'expo-blur'
+import { usePathname, type Href } from 'expo-router'
 import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui'
 import { useRef, type ComponentRef } from 'react'
 import { View } from 'react-native'
@@ -11,6 +8,7 @@ import { useEmber } from '@/lib/theme'
 import { NavBar, TABS } from '@/ui/nav'
 
 export default function TabsLayout() {
+  const path = usePathname()
   const p = useEmber()
   // What the frosted bar blurs on Android: the tab's screen beneath it.
   const content = useRef<ComponentRef<typeof View> | null>(null)
@@ -20,12 +18,14 @@ export default function TabsLayout() {
         <BlurTargetView ref={content} style={{ flex: 1, backgroundColor: p.surface }}>
           <TabSlot />
         </BlurTargetView>
-        <NavBar target={content} />
+        {path !== '/you' && <NavBar target={content} />}
       </View>
       <TabList style={{ display: 'none' }}>
+        {/* You remains a deep-linkable destination behind the Home avatar. */}
         {TABS.map((tab) => (
-          <TabTrigger key={tab.name} name={tab.name} href={tab.href} />
+          <TabTrigger key={tab.name} name={tab.name} href={tab.href as Href} />
         ))}
+        <TabTrigger name="you" href="/you" />
       </TabList>
     </Tabs>
   )

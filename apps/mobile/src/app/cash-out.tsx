@@ -2,7 +2,7 @@ import { useCashOut } from '@kanjo/api-client'
 import { quotedFiat } from '@kanjo/domain'
 import { router, useLocalSearchParams } from 'expo-router'
 import * as Browser from 'expo-web-browser'
-import { TextInput, View } from 'react-native'
+import { TextInput, View, useWindowDimensions } from 'react-native'
 import { api } from '@/lib/api'
 import { useCashStore } from '@/lib/cash-out'
 import { usePrefs, useActiveWallet } from '@/lib/prefs'
@@ -12,10 +12,11 @@ import { useNow } from '@/lib/view'
 import { MoneyCurrency } from '@/ui/preferences'
 import { Sheet } from '@/ui/sheet'
 import { Screen } from '@/ui/screen'
-import { Button, ClusterChip, Option, Row, TextButton } from '@/ui/parts'
+import { Button, amountSize, ClusterChip, Option, Row, TextButton } from '@/ui/parts'
 import { T, FACE } from '@/ui/text'
 export default function CashOut() {
   const { resume, order } = useLocalSearchParams<{ resume?: string; order?: string }>()
+  const width = useWindowDimensions().width
   const { cluster, currency } = usePrefs()
   const active = useActiveWallet(),
     session = useSession(),
@@ -40,9 +41,29 @@ export default function CashOut() {
   })
   const { d, quote: q, picker, row } = f,
     terms = f.terms.data
-  const spread = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 } as const
-  const panel = { backgroundColor: p.inset, padding: 18, borderRadius: 22, gap: 12, borderWidth: 1, borderColor: p.line }
-  const input = { fontSize: 16, fontFamily: FACE[400], color: p.fg, minHeight: 50, padding: 10, backgroundColor: p.inset, borderRadius: 14 }
+  const spread = {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  } as const
+  const panel = {
+    backgroundColor: p.raised,
+    padding: width < 360 ? 16 : 22,
+    borderRadius: width < 360 ? 22 : 28,
+    gap: 12,
+    boxShadow: p.name === 'light' ? p.cardShadow : undefined,
+  }
+  const input = {
+    fontSize: 15,
+    fontFamily: FACE[400],
+    color: p.fg,
+    minHeight: 50,
+    padding: 10,
+    backgroundColor: p.inset,
+    borderRadius: 18,
+  }
   return (
     <Screen
       kind="pushed"
@@ -126,7 +147,16 @@ export default function CashOut() {
                 maxLength={18}
                 placeholder="0.00"
                 placeholderTextColor={p.fg2}
-                style={{ color: p.fg, fontFamily: FACE[400], fontSize: d.amount.length > 8 ? 26 : 46, padding: 0, minHeight: 54 }}
+                style={{
+                  color: p.fg,
+                  fontFamily: FACE[500],
+                  fontSize: amountSize(d.amount.length, width, 44),
+                  fontVariant: ['tabular-nums'],
+                  letterSpacing: -1,
+                  textAlign: 'center',
+                  padding: 0,
+                  minHeight: 54,
+                }}
                 onChangeText={(amount) => f.edit({ amount })}
               />
               <View style={spread}>
@@ -168,7 +198,15 @@ export default function CashOut() {
               <T role="rowTitle">{terms?.countryName ?? 'Country'}</T>
               <TextButton onPress={() => f.setPicker('country')}>Change country</TextButton>
             </View>
-            {f.choice && <Option title={f.choice.name} sub="Payout method" glyph="wallet" onSelect={() => f.setPicker('method')} chevron />}
+            {f.choice && (
+              <Option
+                title={f.choice.name}
+                sub="Payout method"
+                glyph="wallet"
+                onSelect={() => f.setPicker('method')}
+                chevron
+              />
+            )}
             {f.terms.isFetching && <T role="bodySm">Checking {f.provider}…</T>}
           </>
         )}
@@ -189,7 +227,7 @@ export default function CashOut() {
             </Button>
             {!!f.records.length && (
               <View>
-                <T role="rowTitle">Recent cash-outs</T>
+                <T role="title">Recent cash-outs</T>
                 {f.records.map((r) => (
                   <Row
                     key={r.id}
@@ -237,7 +275,12 @@ export default function CashOut() {
             </>
           ) : picker === 'method' ? (
             terms?.methods.map((m) => (
-              <Option key={m.id} title={m.name} checked={f.choice?.id === m.id} onSelect={() => f.edit({ method: m.id })} />
+              <Option
+                key={m.id}
+                title={m.name}
+                checked={f.choice?.id === m.id}
+                onSelect={() => f.edit({ method: m.id })}
+              />
             ))
           ) : null}
         </View>

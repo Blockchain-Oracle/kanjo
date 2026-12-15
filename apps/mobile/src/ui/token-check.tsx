@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Linking, Pressable, TextInput, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import { router } from 'expo-router'
-import { chartShape } from '@kanjo/domain'
+import { chartShape, count, percent } from '@kanjo/domain'
 import { useCheckPicker, useTokenCheck, marketPanels, type ResearchSection } from '@kanjo/api-client'
 import { queries } from '@/lib/api'
 import { useView } from '@/lib/view'
@@ -40,7 +40,7 @@ export function TokenCheck({ close }: { close: () => void }) {
               backgroundColor: p.inset,
               color: p.fg,
               fontFamily: FACE[400],
-              fontSize: 16,
+              fontSize: 15,
             }}
           />
           {d.rows.map((item) => (
@@ -53,7 +53,11 @@ export function TokenCheck({ close }: { close: () => void }) {
               onPress={() => d.choose(item)}
             />
           ))}
-          {d.busy ? <SkeletonRows count={2} /> : !d.rows.length ? <T role="bodySm">No matching crypto assets.</T> : null}
+          {d.busy ? (
+            <SkeletonRows count={2} />
+          ) : !d.rows.length ? (
+            <T role="bodySm">No matching crypto assets.</T>
+          ) : null}
           {d.more ? <TextButton onPress={d.more}>Show more</TextButton> : null}
           {d.partial ? <TextButton onPress={d.retry}>Retry missing markets</TextButton> : null}
           <PriceCredit at={d.at} locale={view.locale} stale={d.stale} />
@@ -87,9 +91,45 @@ function CheckDetails({ asset, pool }: { asset: string; pool?: string }) {
   )
 }
 
+/** Use the current asset’s mint response without starting the Markets analytics queries. */
+export function MintChecks({
+  mint,
+  facts,
+  locale,
+}: {
+  mint: string
+  facts: NonNullable<ReturnType<typeof useTokenCheck>['facts']>
+  locale: string
+}) {
+  const authority = (address?: string | null) =>
+    !facts.authoritiesChecked ? 'Unavailable' : address ? 'Active' : 'Revoked'
+  const flag = String(facts.honeypot)
+  return (
+    <View style={{ gap: 16 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <T role="monoSm" selectable style={{ flex: 1 }}>
+          {mint}
+        </T>
+        <CopyButton text={mint} label="Copy Solana mint" />
+      </View>
+      <Figures
+        items={[
+          ['Holders', facts.holders == null ? 'Unavailable' : count(facts.holders, locale)],
+          ['Top 10 share', facts.top10 == null ? 'Unavailable' : percent(facts.top10, locale)],
+          ['Mint authority', authority(facts.mintAuthority)],
+          ['Freeze authority', authority(facts.freezeAuthority)],
+          ['Honeypot check', flag === 'true' ? 'Flagged' : flag === 'false' ? 'Not flagged' : 'Unavailable'],
+        ]}
+      />
+      <T role="bodySm">Token checks can’t guarantee safety.</T>
+      <TerminalCredit at={undefined} locale={locale} />
+    </View>
+  )
+}
+
 function Figures({ items }: { items: [string, string][] }) {
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 }}>
       {items.map(([label, value]) => (
         <View style={{ width: '50%', paddingRight: 6 }} key={label}>
           <T role="rowSub">{label}</T>
@@ -123,11 +163,17 @@ function Research({
   if (!selected) return null
   const meter = (value: number, split = false) => (
     <View style={{ height: 6, backgroundColor: split ? p.fg2 : p.inset, borderRadius: 4, overflow: 'hidden' }}>
-      <View style={{ height: 6, width: (Math.max(0, Math.min(100, value)) + '%') as `${number}%`, backgroundColor: p.ember }} />
+      <View
+        style={{
+          height: 6,
+          width: (Math.max(0, Math.min(100, value)) + '%') as `${number}%`,
+          backgroundColor: p.ember,
+        }}
+      />
     </View>
   )
   return (
-    <View style={{ gap: 22 }}>
+    <View style={{ gap: 16 }}>
       {sections.length > 1 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
           {sections.map((t) => (
@@ -137,16 +183,16 @@ function Research({
               accessibilityState={{ selected: t === selected }}
               onPress={() => select(t.name)}
               style={{
-                minHeight: 48,
+                minHeight: 44,
                 flexGrow: 1,
-                paddingHorizontal: 7,
+                paddingHorizontal: 10,
                 alignItems: 'center',
                 justifyContent: 'center',
-                borderBottomWidth: 2,
-                borderColor: t === selected ? p.ember : p.line,
+                borderRadius: 999,
+                backgroundColor: t === selected ? p.fg : p.inset,
               }}
             >
-              <T role="buttonSm" style={{ color: t === selected ? p.fg : p.fg2 }}>
+              <T role="label" style={{ color: t === selected ? p.emberInk : p.fg2 }}>
                 {t.name}
               </T>
             </Pressable>
@@ -172,7 +218,11 @@ function Research({
           ) : null}
           {item.note ? <T role="rowSub">{item.note}</T> : null}
           {item.rows && item.rows.length > 3 ? (
-            <TextButton onPress={() => expand((v) => (v.includes(item.title) ? v.filter((k) => k !== item.title) : [...v, item.title]))}>
+            <TextButton
+              onPress={() =>
+                expand((v) => (v.includes(item.title) ? v.filter((k) => k !== item.title) : [...v, item.title]))
+              }
+            >
               {more.includes(item.title)
                 ? 'Show less'
                 : item.title === 'Token check'
@@ -180,12 +230,19 @@ function Research({
                   : 'Show all ' + item.rows.length}
             </TextButton>
           ) : null}
-          {item.rows?.slice(0, more.includes(item.title) ? undefined : item.title === 'Token check' ? 0 : 3).map((r, j) => {
+          {item.rows?.slice(0, more.includes(item.title) ? undefined : 3).map((r, j) => {
             const active = !!r.address && expanded === r.address
             const action = r.mint || r.href || r.address
             const details = (
               <View
-                style={{ gap: 7, paddingVertical: 10, minHeight: 48, justifyContent: 'center', borderTopWidth: 1, borderColor: p.line }}
+                style={{
+                  gap: 7,
+                  paddingVertical: 10,
+                  minHeight: 48,
+                  justifyContent: 'center',
+                  borderTopWidth: 1,
+                  borderColor: p.line,
+                }}
               >
                 <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
                   {r.logo ? <Logo src={r.logo} symbol={r.label} size={32} /> : null}

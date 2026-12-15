@@ -4,17 +4,26 @@ import * as Clipboard from 'expo-clipboard'
 import * as Picker from 'expo-image-picker'
 import { router, useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
-import { AppState, Linking, Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native'
+import {
+  AppState,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { api, API_URL } from '@/lib/api'
 import { APP_ORIGIN } from '@/lib/config'
 import { LOCALE, setPrefs, usePrefs } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
 import { Icon } from '@/ui/marks'
-import { Button, PriceCredit, Stack, Spread } from '@/ui/parts'
-import { ReadTag } from '@/ui/tap'
+import { Button, PriceCredit, Chip, MoneyDisplay, Stack, Spread } from '@/ui/parts'
+import { ReadTag, ScanAction } from '@/ui/tap'
 import { Sheet } from '@/ui/sheet'
-import { T } from '@/ui/text'
+import { FACE, T } from '@/ui/text'
 
 const origins = [APP_ORIGIN, API_URL, process.env.EXPO_PUBLIC_SHARE_ORIGIN ?? APP_ORIGIN]
 const corners = ['tl', 'tr', 'bl', 'br'] as const
@@ -54,7 +63,11 @@ export default function Scanner() {
   const blocked = permission && !permission.granted && !permission.canAskAgain
   const camera = permission?.granted && !unavailable
   const scanning = focused && active && camera && !s.code && !tapping && !reading && !paste
-  const size = Math.min(width * 0.76, Math.max(104, (height - insets.top - insets.bottom - (camera ? 370 : 425)) * 0.94), 370)
+  const size = Math.min(
+    width * 0.76,
+    Math.max(104, (height - insets.top - insets.bottom - (camera ? 370 : 425)) * 0.94),
+    370,
+  )
   const close = () => {
     s.close()
     setCopied(false)
@@ -78,7 +91,12 @@ export default function Scanner() {
       const codes = uri ? await scanFromURLAsync(uri, ['qr']) : []
       const results = [...new Set(codes.map((c) => c.data).filter(Boolean))]
       if (results.length === 1 && results[0]) inspect(results[0])
-      else s.setMessage(results.length > 1 ? 'Crop your photo to one QR code.' : 'No QR found. Choose a clearer photo or paste the link.')
+      else
+        s.setMessage(
+          results.length > 1
+            ? 'Crop your photo to one QR code.'
+            : 'No QR found. Choose a clearer photo or paste the link.',
+        )
     } catch {
       s.setMessage('Couldn’t read this photo. Choose another image or paste the link.')
     } finally {
@@ -105,7 +123,7 @@ export default function Scanner() {
   }
   const { bill, token } = s
   return (
-    <View style={{ flex: 1, backgroundColor: '#101112' }}>
+    <View style={{ flex: 1, backgroundColor: '#111110' }}>
       {scanning && (
         <CameraView
           style={StyleSheet.absoluteFill}
@@ -119,12 +137,13 @@ export default function Scanner() {
           }}
         />
       )}
-      <View
-        style={{
-          flex: 1,
+      <ScrollView
+        contentContainerStyle={{
+          flexGrow: 1,
+          gap: 16,
           paddingTop: insets.top + 8,
           paddingBottom: Math.max(18, insets.bottom),
-          paddingHorizontal: 18,
+          paddingHorizontal: width < 360 ? 14 : 20,
           backgroundColor: '#00000040',
           justifyContent: 'space-between',
         }}
@@ -138,9 +157,13 @@ export default function Scanner() {
           >
             <Icon name="x" size={23} color="white" />
           </Pressable>
-          <T role="mono" style={[styles.white, scanning && styles.overVideo]}>
-            {s.network}
-          </T>
+          {cluster === 'devnet' ? (
+            <Chip tone="test">Test money</Chip>
+          ) : (
+            <T role="label" style={[styles.white, scanning && styles.overVideo]}>
+              {s.network}
+            </T>
+          )}
           {camera ? (
             <Pressable
               accessibilityRole="switch"
@@ -158,29 +181,28 @@ export default function Scanner() {
           )}
         </Spread>
         <Stack gap={18} style={{ alignItems: 'center' }}>
-          <T role="title" style={[styles.white, scanning && styles.overVideo, { maxWidth: 315 }]}>
-            {s.code
-              ? 'Found it'
-              : blocked
-                ? 'Camera access is off'
-                : unavailable
-                  ? 'Camera unavailable'
-                  : 'Point at a payment QR, wallet address or token'}
+          <T role="sheet" style={[styles.white, scanning && styles.overVideo, { maxWidth: 315 }]}>
+            {s.code ? 'Found it' : blocked ? 'Camera access is off' : unavailable ? 'Camera unavailable' : 'Pay'}
           </T>
           <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', padding: 20 }}>
             {corners.map((c) => (
-              <View key={c} style={[styles.corner, styles[c], { borderColor: s.code ? p.ember : '#fff' }]} />
+              <View key={c} style={[styles.corner, styles[c], { borderColor: '#fff' }]} />
             ))}
-            {!camera && !s.code && (
-              <Stack gap={12} style={{ alignItems: 'center' }}>
-                <Icon name="scan" size={Math.min(size / 4, 56)} color="white" />
-                <T role="small" style={styles.white}>
-                  {unavailable ? 'Use a photo or paste a link.' : 'Allow camera access to scan a QR code.'}
-                </T>
-              </Stack>
-            )}
+            {!camera && !s.code && <Icon name="scan" size={Math.min(size / 4, 56)} color="white" />}
           </View>
-          {!camera && !unavailable && <Button onPress={() => void cameraAccess()}>{blocked ? 'Allow in Settings' : 'Use camera'}</Button>}
+          {camera && !s.code && (
+            <T role="small" style={[styles.white, styles.overVideo]}>
+              Scan a bill, wallet or token
+            </T>
+          )}
+          {!camera && !s.code && (
+            <T role="small" style={styles.white}>
+              {unavailable ? 'Use a photo or paste a link.' : 'Allow camera access to scan a QR code.'}
+            </T>
+          )}
+          {!camera && !unavailable && (
+            <Button onPress={() => void cameraAccess()}>{blocked ? 'Allow in Settings' : 'Use camera'}</Button>
+          )}
         </Stack>
         <Stack gap={10}>
           {!!s.message && !paste && (
@@ -188,35 +210,31 @@ export default function Scanner() {
               {s.message}
             </T>
           )}
-          <ReadTag disabled={reading || !!s.code || paste} onRead={inspect} onBusy={setTapping} />
-          <Spread>
-            <Pressable
-              accessibilityRole="button"
-              disabled={reading || tapping}
-              onPress={() => {
-                setTorch(false)
-                s.setMessage('')
-                setPaste(true)
-              }}
-              style={[styles.chip, { flex: 1 }]}
-            >
-              <T role="button" style={styles.white}>
-                {blocked ? 'Paste instead' : 'Paste'}
-              </T>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              disabled={reading || tapping}
-              onPress={() => void choosePhoto()}
-              style={[styles.chip, { flex: 1 }]}
-            >
-              <T role="button" style={styles.white}>
+          <ReadTag
+            disabled={reading || !!s.code || paste}
+            onRead={inspect}
+            onBusy={setTapping}
+            paste={
+              <ScanAction
+                glyph="clipboard-text"
+                disabled={reading || tapping}
+                onPress={() => {
+                  setTorch(false)
+                  s.setMessage('')
+                  setPaste(true)
+                }}
+              >
+                Paste link
+              </ScanAction>
+            }
+            photo={
+              <ScanAction glyph="image" disabled={reading || tapping} onPress={() => void choosePhoto()}>
                 {reading ? 'Reading…' : 'Photo'}
-              </T>
-            </Pressable>
-          </Spread>
+              </ScanAction>
+            }
+          />
         </Stack>
-      </View>
+      </ScrollView>
       <Sheet
         open={paste || !!s.code}
         title={paste ? 'Paste a link or address' : s.title}
@@ -237,7 +255,15 @@ export default function Scanner() {
               placeholderTextColor={p.fg2}
               accessibilityLabel="Payment link or Solana address"
               onSubmitEditing={() => inspect(s.input)}
-              style={{ paddingHorizontal: 16, borderRadius: 20, backgroundColor: p.inset, minHeight: 56, fontSize: 16, color: p.fg }}
+              style={{
+                paddingHorizontal: 16,
+                borderRadius: 18,
+                backgroundColor: p.inset,
+                minHeight: 50,
+                fontFamily: FACE[400],
+                fontSize: 15,
+                color: p.fg,
+              }}
             />
             {!!s.message && (
               <T role="small" tone="fail">
@@ -261,7 +287,7 @@ export default function Scanner() {
               </>
             ) : (
               <>
-                {!!s.amount && <T role="titleLg">{s.amount}</T>}
+                {!!s.amount && <MoneyDisplay text={s.amount} />}
                 {!!s.detail && <T role="rowTitle">{s.detail}</T>}
                 {!!s.address && (
                   <T selectable role="mono">
@@ -287,10 +313,14 @@ export default function Scanner() {
                   </Button>
                 )}
                 {s.sendTo && (
-                  <Button onPress={() => router.replace({ pathname: '/send', params: { to: s.sendTo! } })}>Send to this address</Button>
+                  <Button onPress={() => router.replace({ pathname: '/send', params: { to: s.sendTo! } })}>
+                    Send to this address
+                  </Button>
                 )}
                 {s.counter && (
-                  <Button onPress={() => router.replace({ pathname: '/c/[id]', params: { id: s.counter! } })}>Open counter</Button>
+                  <Button onPress={() => router.replace({ pathname: '/c/[id]', params: { id: s.counter! } })}>
+                    Open counter
+                  </Button>
                 )}
                 {bill && (
                   <Button
@@ -303,7 +333,9 @@ export default function Scanner() {
                   </Button>
                 )}
                 {token && (
-                  <Button onPress={() => router.replace({ pathname: '/token/[ref]', params: { ref: token } })}>Open token check</Button>
+                  <Button onPress={() => router.replace({ pathname: '/token/[ref]', params: { ref: token } })}>
+                    Open token check
+                  </Button>
                 )}
                 {!!s.address && !s.switchTo && (
                   <Button
@@ -340,14 +372,20 @@ export default function Scanner() {
   )
 }
 const styles = StyleSheet.create({
-  overVideo: { backgroundColor: '#121314da', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 15, overflow: 'hidden' },
+  overVideo: {
+    backgroundColor: '#131311da',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 15,
+    overflow: 'hidden',
+  },
   white: { color: 'white', textAlign: 'center', textShadowColor: '#0008', textShadowRadius: 5 },
   chip: {
-    backgroundColor: '#242528ed',
+    backgroundColor: '#30302eed',
     minWidth: 48,
     minHeight: 50,
     paddingHorizontal: 14,
-    borderRadius: 28,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },

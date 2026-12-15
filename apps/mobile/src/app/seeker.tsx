@@ -33,7 +33,6 @@ function Check({ address }: { address: string }) {
       <Screen
         kind="pushed"
         title="Seeker"
-        parent="You"
         dock={
           <Button glyph="arrows-clockwise" busy={result.isFetching} onPress={() => void result.refetch()}>
             Try again
@@ -49,7 +48,7 @@ function Check({ address }: { address: string }) {
 
   if (!result.data) {
     return (
-      <Screen kind="pushed" title="Seeker" parent="You">
+      <Screen kind="pushed" title="Seeker">
         <View style={{ gap: 12, paddingTop: 28 }} accessibilityState={{ busy: true }}>
           <Bone width={48} height={48} radius={999} />
           <Bone width="60%" height={20} />
@@ -62,9 +61,19 @@ function Check({ address }: { address: string }) {
   const found = result.data.value.tokens.map((token) => token.mint)
   const checked = result.data.value.owner ?? address
   const rows: [string, React.ReactNode][] = [
-    ['Wallet', <T key="w" role="mono" style={{ fontSize: 14 }}>{shortAddress(checked)}</T>],
+    [
+      'Wallet',
+      <T key="w" role="mono" style={{ fontSize: 14 }}>
+        {shortAddress(checked)}
+      </T>,
+    ],
     found.length
-      ? ['Token', <T key="t" role="mono" style={{ fontSize: 14, textAlign: 'right' }}>{found.map((mint) => shortAddress(mint)).join('\n')}</T>]
+      ? [
+          'Token',
+          <T key="t" role="mono" style={{ fontSize: 14, textAlign: 'right' }}>
+            {found.map((mint) => shortAddress(mint)).join('\n')}
+          </T>,
+        ]
       : ['Found', 'None'],
     ['Checked', `Solana\u00a0Mainnet · ${ago(result.data.fetchedAt, view.locale)}`],
     ...(found.length
@@ -78,8 +87,6 @@ function Check({ address }: { address: string }) {
     <Screen
       kind="pushed"
       title="Seeker"
-      parent="You"
-      glow={found.length ? 'soft' : 'none'}
       dock={
         found.length ? (
           <Button onPress={() => router.back()}>Done</Button>
@@ -96,9 +103,13 @@ function Check({ address }: { address: string }) {
       }
     >
       <View style={{ gap: 16 }}>
-        <StatusBlock glyph={found.length ? 'seal-check' : 'device-mobile'} tone={found.length ? 'ember' : ''} title={found.length ? 'Fees on us' : 'No Seeker Genesis Token here'}>
+        <StatusBlock
+          glyph={found.length ? 'seal-check' : 'device-mobile'}
+          tone={found.length ? 'ember' : ''}
+          title={found.length ? 'Fees on us' : 'No Seeker Genesis Token here'}
+        >
           {found.length
-            ? "This wallet holds a Seeker Genesis Token, so Kanjo pays the Solana network fee when you pay on Mainnet, and the cost of opening their USDC account if it's new. It's already on."
+            ? 'This wallet holds a Seeker Genesis Token. Kanjo can cover the network fee and account setup on eligible direct USDC payments. Check the costs before approval.'
             : 'Every Seeker phone comes with one token, in the wallet set up on it. Use that wallet and fees are on us.'}
         </StatusBlock>
         <ReceiptRows rows={rows} />
@@ -110,16 +121,20 @@ function Check({ address }: { address: string }) {
   )
 }
 
-/** The board's receipt rows: "/ Name" labels against right-aligned values on an inset block. */
+/** The board's receipt rows: "Name" labels against right-aligned values on an inset block. */
 function ReceiptRows({ rows }: { rows: [string, React.ReactNode][] }) {
   const p = useEmber()
   return (
-    <View style={{ gap: 12, padding: 16, borderRadius: 18, backgroundColor: p.inset }}>
+    <View style={{ gap: 8, padding: 14, borderRadius: 18, backgroundColor: p.inset }}>
       {rows.map(([name, value]) => (
-        <View key={name} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-          <T role="label">/ {name}</T>
+        <View key={name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 37 }}>
+          <T role="label">{name}</T>
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
-            {typeof value === 'string' ? <T style={{ fontSize: 14, lineHeight: 20, textAlign: 'right' }}>{value}</T> : value}
+            {typeof value === 'string' ? (
+              <T style={{ fontSize: 14, lineHeight: 20, textAlign: 'right' }}>{value}</T>
+            ) : (
+              value
+            )}
           </View>
         </View>
       ))}

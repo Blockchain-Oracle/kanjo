@@ -70,13 +70,13 @@ export function SwapAssets({ source, symbol, amount, select, close, picking, cur
             value={a.text}
             onChangeText={a.setText}
             style={{
-              minHeight: 52,
+              minHeight: 50,
               borderRadius: 18,
               paddingHorizontal: 16,
               backgroundColor: p.inset,
               color: p.fg,
               fontFamily: FACE[400],
-              fontSize: 16,
+              fontSize: 15,
             }}
           />
           <T role={grouped ? 'rowSub' : 'rowTitle'}>
@@ -98,12 +98,12 @@ export function SwapAssets({ source, symbol, amount, select, close, picking, cur
             return (
               <Fragment key={item.id}>
                 {grouped && index === 0 ? (
-                  <T role="rowTitle" accessibilityRole="header">
+                  <T role="title" accessibilityRole="header">
                     Your assets
                   </T>
                 ) : null}
                 {grouped && !held && a.assets[index - 1]?.balance != null ? (
-                  <T role="rowTitle" accessibilityRole="header">
+                  <T role="title" accessibilityRole="header">
                     More assets
                   </T>
                 ) : null}
@@ -116,8 +116,8 @@ export function SwapAssets({ source, symbol, amount, select, close, picking, cur
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 12,
-                    minHeight: 64,
-                    paddingHorizontal: 10,
+                    minHeight: 62,
+                    paddingHorizontal: 6,
                     paddingVertical: 8,
                     borderRadius: 18,
                     backgroundColor: selected || pressed ? p.inset : 'transparent',
@@ -135,7 +135,7 @@ export function SwapAssets({ source, symbol, amount, select, close, picking, cur
                   </View>
                   {held ? (
                     <View style={{ maxWidth: '45%', alignItems: 'flex-end' }}>
-                      <T role="valueSm" tnum style={{ textAlign: 'right' }}>
+                      <T role="rowTitle" tnum style={{ textAlign: 'right' }}>
                         {item.balance}
                       </T>
                       {item.usd ? (

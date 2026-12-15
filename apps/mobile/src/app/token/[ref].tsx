@@ -1,20 +1,43 @@
+import { MintChecks } from '@/ui/token-check'
 import { SwapAssets } from '@/ui/swap-assets'
 import { StockLoan } from '@/ui/loans'
 import { AssetAlert } from '@/ui/asset-alert'
 import { Sheet } from '@/ui/sheet'
 import { setPrefs, useActiveWallet } from '@/lib/prefs'
 import { useInstrument } from '@kanjo/api-client'
-import { chartShape, nearestPoint, periodChange, PERIOD_LABELS, PERIODS, dateTime, shortAddress, CLUSTERS } from '@kanjo/domain'
+import {
+  chartShape,
+  nearestPoint,
+  periodChange,
+  PERIOD_LABELS,
+  PERIODS,
+  dateTime,
+  shortAddress,
+  CLUSTERS,
+} from '@kanjo/domain'
 import { pinMarket } from '@/widgets/snapshot'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
-import Svg, { Path, Circle, Line, Defs, LinearGradient, Stop } from 'react-native-svg'
+import Svg, { Path, Circle, Line } from 'react-native-svg'
 
 import { API_URL, queries } from '@/lib/api'
 import { useEmber } from '@/lib/theme'
 import { useView } from '@/lib/view'
-import { Row, IconButton, Button, CopyButton, TerminalCredit, Logo, PriceCredit, SkeletonRows, StatusBlock, TextButton } from '@/ui/parts'
+import {
+  ClusterChip,
+  Row,
+  MoneyDisplay,
+  IconButton,
+  Button,
+  CopyButton,
+  TerminalCredit,
+  Logo,
+  PriceCredit,
+  SkeletonRows,
+  StatusBlock,
+  TextButton,
+} from '@/ui/parts'
 import { Screen } from '@/ui/screen'
 import { T } from '@/ui/text'
 
@@ -25,7 +48,7 @@ export default function AssetDetail() {
   const wallet = useActiveWallet()
   const owner = !view.hidden && view.cluster === 'mainnet' && wallet?.cluster === 'mainnet' ? wallet.address : ''
   const a = useInstrument(queries, ref, view, API_URL, owner)
-  const [sheet, show] = useState<null | 'swap' | 'tools' | 'alert' | 'buy' | 'sell'>(null)
+  const [sheet, show] = useState<null | 'check' | 'swap' | 'tools' | 'alert' | 'buy' | 'sell'>(null)
   const [cursor, setCursor] = useState<number | null>(null)
   const [width, setWidth] = useState(300)
   const { coords, path, lo, hi, narrow } = chartShape(a.points, width, 164)
@@ -51,14 +74,14 @@ export default function AssetDetail() {
   const actionSize = { flex: 1, paddingHorizontal: 6 }
   const tradeDock = a.canSwap ? (
     <View style={actionRow}>
-      <Button style={actionSize} onPress={() => trade('buy')}>
-        Buy
-      </Button>
       <Button style={actionSize} kind="secondary" onPress={() => trade('sell')}>
         Sell
       </Button>
       <Button style={actionSize} kind="secondary" onPress={() => show('swap')}>
         Swap
+      </Button>
+      <Button style={actionSize} onPress={() => trade('buy')}>
+        Buy
       </Button>
     </View>
   ) : undefined
@@ -77,13 +100,14 @@ export default function AssetDetail() {
   return (
     <Screen
       kind="pushed"
-      title={a.security?.symbol || a.symbol || 'Market'}
+      title={a.loading || a.unavailable ? 'Market' : ''}
       back="/explore"
-      parent="Explore"
       refresh
       actions={
         market ? (
-          <View style={{ ...actionRow, gap: 0 }}>
+          <View style={{ ...actionRow, gap: 0, alignItems: 'center' }}>
+            <ClusterChip cluster={view.cluster} short />
+            <IconButton glyph="bell" label="Set alert" onPress={() => show('alert')} />
             <IconButton glyph="dots-three" label="Asset options" onPress={() => show('tools')} />
           </View>
         ) : undefined
@@ -100,32 +124,24 @@ export default function AssetDetail() {
           <TextButton onPress={a.retry}>Retry</TextButton>
         </View>
       ) : (
-        <View style={{ gap: 18 }}>
+        <View style={{ gap: 16 }}>
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-            <Logo src={a.image} symbol={a.symbol} size={48} />
+            <Logo src={a.image} symbol={a.symbol} size={44} />
             <View style={{ flex: 1 }}>
-              <T role="title" accessibilityRole="header">
+              <T role="page" accessibilityRole="header">
                 {a.name}
               </T>
-              <T role="rowSub">{pool ? 'Pool · ' + shortAddress(pool) : a.subtitle}</T>
+              <T role="rowSub">
+                {pool
+                  ? 'Pool · ' + shortAddress(pool)
+                  : a.issuer
+                    ? a.subtitle
+                    : [a.symbol, a.subtitle].filter(Boolean).join(' · ')}
+              </T>
             </View>
-            {market ? (
-              <Button small kind="secondary" glyph="bell" style={{ minHeight: 48 }} onPress={() => show('alert')}>
-                Set alert
-              </Button>
-            ) : null}
           </View>
           <View style={{ gap: 4 }}>
-            <T
-              role="titleLg"
-              style={{ fontSize: 42, letterSpacing: -1.8, lineHeight: 50 }}
-              tnum
-              selectable
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {a.pricing ? '…' : a.format(shown)}
-            </T>
+            <MoneyDisplay text={a.pricing ? '…' : a.format(shown)} selectable />
             {peg ? (
               <T role="rowTitle" tnum>
                 {peg}
@@ -154,7 +170,12 @@ export default function AssetDetail() {
                 <View
                   accessibilityRole="adjustable"
                   accessibilityLabel="Inspect price history"
-                  accessibilityValue={{ min: 1, max: coords.length, now: (point ? cursor! : coords.length - 1) + 1, text: a.format(shown) }}
+                  accessibilityValue={{
+                    min: 1,
+                    max: coords.length,
+                    now: (point ? cursor! : coords.length - 1) + 1,
+                    text: a.format(shown),
+                  }}
                   accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
                   onAccessibilityAction={({ nativeEvent }) =>
                     setCursor(
@@ -171,23 +192,15 @@ export default function AssetDetail() {
                   onResponderRelease={() => setCursor(null)}
                   onResponderTerminate={() => setCursor(null)}
                 >
-                  <View style={{ ...actionRow, justifyContent: 'space-between' }}>
+                  <View style={{ ...actionRow, flexWrap: 'wrap', justifyContent: 'space-between' }}>
                     <T role="credit">Low {a.format(lo)}</T>
                     <T role="credit">High {a.format(hi)}</T>
                   </View>
                   <Svg width={width} height={164} pointerEvents="none">
-                    <Defs>
-                      <LinearGradient id="price" x1="0" x2="0" y1="0" y2="1">
-                        <Stop offset="0" stopColor={p.ember} stopOpacity=".28" />
-                        <Stop offset="1" stopColor={p.ember} stopOpacity="0" />
-                      </LinearGradient>
-                    </Defs>
-                    {[6, 82, 158].map((y) => (
-                      <Line key={y} y1={y} y2={y} x1={0} x2={width} stroke={p.line} strokeDasharray="3 4" />
-                    ))}
-                    <Path d={path + ' L' + width + ',164 L0,164 Z'} fill="url(#price)" />
                     <Path d={path} fill="none" stroke={p.ember} strokeWidth={2} strokeLinejoin="round" />
-                    {point ? <Line y1={0} y2={164} x1={point.x} x2={point.x} stroke={p.fg2} strokeDasharray="3 3" /> : null}
+                    {point ? (
+                      <Line y1={0} y2={164} x1={point.x} x2={point.x} stroke={p.fg2} strokeDasharray="3 3" />
+                    ) : null}
                     {nowPoint ? (
                       <Circle
                         cx={Math.min(width - 5, Math.max(5, nowPoint.x))}
@@ -216,18 +229,20 @@ export default function AssetDetail() {
                       accessibilityState={{ selected: a.period === id }}
                       style={{
                         flex: 1,
-                        minHeight: 48,
+                        minHeight: 44,
                         alignItems: 'center',
                         justifyContent: 'center',
                         borderRadius: 24,
-                        backgroundColor: a.period === id ? p.inset : p.surface,
+                        backgroundColor: a.period === id ? p.fg : p.inset,
                       }}
                       onPress={() => {
                         setCursor(null)
                         a.setPeriod(id)
                       }}
                     >
-                      <T role="buttonSm">{PERIOD_LABELS[id]}</T>
+                      <T role="label" tone={a.period === id ? 'emberInk' : 'fg'}>
+                        {PERIOD_LABELS[id]}
+                      </T>
                     </Pressable>
                   ))}
                 </View>
@@ -244,7 +259,7 @@ export default function AssetDetail() {
                 justifyContent: 'space-between',
                 flexWrap: 'wrap',
                 padding: 16,
-                borderRadius: 20,
+                borderRadius: 18,
                 backgroundColor: p.inset,
               }}
             >
@@ -256,6 +271,30 @@ export default function AssetDetail() {
           ) : a.balance.unavailable ? (
             <TextButton onPress={a.balance.retry}>Retry balance</TextButton>
           ) : null}
+          {!!a.mint && (
+            <View style={{ ...actionRow, alignItems: 'center' }}>
+              <View style={{ flex: 1, gap: 4 }}>
+                <T role="rowTitle">Solana mint</T>
+                <T role="monoSm" selectable>
+                  {a.mint}
+                </T>
+              </View>
+              <CopyButton text={a.mint} label="Copy Solana mint" />
+            </View>
+          )}
+          {a.mint && !a.stockToken && a.facts?.found && (
+            <>
+              <Row
+                glyph="magnifying-glass"
+                title="Token check"
+                sub="Holders and token controls"
+                onPress={() => show('check')}
+              />
+              <Sheet title="Token check" open={sheet === 'check'} onClose={() => show(null)}>
+                <MintChecks mint={a.mint} facts={a.facts} locale={view.locale} />
+              </Sheet>
+            </>
+          )}
           {a.held.map((t) => (
             <Row
               key={t.mint}
@@ -312,7 +351,8 @@ export default function AssetDetail() {
                 </View>
               </View>
               <T role="bodySm">
-                Trading uses real funds on Mainnet. Your Devnet balance stays separate. You’ll review the quote before signing.
+                Trading uses real funds on Mainnet. Your Devnet balance stays separate. You’ll review the quote before
+                signing.
               </T>
               <Button onPress={() => trade(sheet === 'sell' ? 'sell' : 'buy', true)}>Switch to Mainnet</Button>
               <Button kind="secondary" onPress={() => show(null)}>
@@ -332,7 +372,9 @@ export default function AssetDetail() {
               }}
             />
           ) : null}
-          {sheet === 'alert' ? <AssetAlert key={market} asset={market} symbol={a.symbol} image={a.image} close={() => show(null)} /> : null}
+          {sheet === 'alert' ? (
+            <AssetAlert key={market} asset={market} symbol={a.symbol} image={a.image} close={() => show(null)} />
+          ) : null}
         </View>
       )}
     </Screen>

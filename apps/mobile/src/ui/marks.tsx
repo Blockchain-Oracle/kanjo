@@ -1,6 +1,6 @@
 /**
  * Marks drawn the same on every platform from one source (S02 checks 3 and 4): Phosphor Regular
- * icons and circle-flags, generated into `@kanjo/tokens`, and Kanjo's comet mark.
+ * icons and circle-flags, generated into `@kanjo/tokens`, and Kanjo's split disc.
  */
 import {
   FLAG_SVGS,
@@ -17,6 +17,7 @@ import {
 } from '@kanjo/tokens'
 import { useEffect, useState } from 'react'
 import { Animated, Easing, Image, View, type StyleProp, type ViewStyle } from 'react-native'
+import { useReducedMotion } from 'react-native-reanimated'
 import Svg, { Circle, Path, SvgXml } from 'react-native-svg'
 
 import { useEmber } from '@/lib/theme'
@@ -55,12 +56,16 @@ export function Icon({
 
 /** A slow spin for "spinner-gap", still under reduced motion only as a static glyph. */
 function Spinning({ size, children }: { size: number; children: React.ReactNode }) {
+  const reduced = useReducedMotion()
   const [turn] = useState(() => new Animated.Value(0))
   useEffect(() => {
-    const loop = Animated.loop(Animated.timing(turn, { toValue: 1, duration: 1000, easing: Easing.linear, useNativeDriver: true }))
+    if (reduced) return
+    const loop = Animated.loop(
+      Animated.timing(turn, { toValue: 1, duration: 1000, easing: Easing.linear, useNativeDriver: true }),
+    )
     loop.start()
     return () => loop.stop()
-  }, [turn])
+  }, [turn, reduced])
   const rotate = turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] })
   return <Animated.View style={{ width: size, height: size, transform: [{ rotate }] }}>{children}</Animated.View>
 }
@@ -71,7 +76,10 @@ export function WalletMark({ name, size = 40 }: { name: WalletMarkName; size?: n
   return 'svg' in mark ? (
     <SvgXml xml={mark.svg} width={size} height={size} />
   ) : (
-    <Image source={{ uri: `data:image/png;base64,${mark.pngBase64}` }} style={{ width: size, height: size, borderRadius: size * 0.24 }} />
+    <Image
+      source={{ uri: `data:image/png;base64,${mark.pngBase64}` }}
+      style={{ width: size, height: size, borderRadius: size * 0.24 }}
+    />
   )
 }
 
@@ -81,7 +89,15 @@ export function Flag({ code, size = 22 }: { code: FlagCode; size?: number }) {
 }
 
 /** Kanjo's mark (v3): one bill split into two halves, the two sides of every payment. */
-export function KanjoMark({ size = 28, color, style }: { size?: number; color?: string; style?: StyleProp<ViewStyle> }) {
+export function KanjoMark({
+  size = 28,
+  color,
+  style,
+}: {
+  size?: number
+  color?: string
+  style?: StyleProp<ViewStyle>
+}) {
   const p = useEmber()
   const fill = color ?? p.fg
   return (

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Icon } from './marks'
-import { Pressable, TextInput, View } from 'react-native'
+import { Pressable, TextInput, View, useWindowDimensions } from 'react-native'
 import { mix, useEmber } from '@/lib/theme'
 import { useView } from '@/lib/view'
 import type { useTradeTicket } from '@/lib/trade'
@@ -11,6 +11,7 @@ type Ticket = ReturnType<typeof useTradeTicket>
 export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (asset: 'pay' | 'receive') => void }) {
   const p = useEmber(),
     view = useView()
+  const compact = useWindowDimensions().width < 360
   const [fiat, toggle] = useState(false)
   const [focused, focus] = useState<boolean | null>(null)
   const [widths, measure] = useState([155, 155])
@@ -29,6 +30,7 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
         onPress={() => t.usePortion(percent)}
         style={({ pressed }) => ({
           minWidth: 48,
+          flex: 1,
           minHeight: 48,
           justifyContent: 'center',
           opacity: pressed || t.busy ? 0.6 : 1,
@@ -36,9 +38,9 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
       >
         <View
           style={{
-            backgroundColor: max ? mix(p.ember, 14) : p.raised,
+            backgroundColor: max ? mix(p.ember, 14) : p.inset,
             borderRadius: 18,
-            paddingVertical: 5,
+            paddingVertical: 10,
             paddingHorizontal: 8,
           }}
         >
@@ -61,8 +63,8 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
       <View
         style={{
           backgroundColor: p.inset,
-          borderRadius: 24,
-          paddingHorizontal: 18,
+          borderRadius: 18,
+          paddingHorizontal: compact ? 12 : 16,
           paddingTop: out ? 12 : 4,
           paddingBottom: out ? 12 : 18,
         }}
@@ -94,7 +96,6 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
                   {balance}
                 </T>
               </Pressable>
-              {hasFunds ? portion(100) : null}
             </View>
           ) : null}
           {out && t.checking ? (
@@ -103,7 +104,13 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
             </T>
           ) : null}
         </View>
-        <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+        <View
+          style={
+            amount.length > 12
+              ? { gap: 4, alignItems: 'stretch' }
+              : { flexDirection: 'row', gap: 8, alignItems: 'center' }
+          }
+        >
           <TextInput
             onLayout={({ nativeEvent: { layout } }) =>
               measure((values) =>
@@ -115,13 +122,18 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
               )
             }
             style={{
-              flex: 1,
-              minHeight: 52,
+              flex: amount.length > 12 ? undefined : 1,
+              minHeight: 50,
               fontFamily: FACE[500],
               color: p.fg,
+              fontVariant: ['tabular-nums'],
+              letterSpacing: -0.7,
               fontSize: Math.max(
                 14,
-                Math.min(37, Math.floor(((widths[Number(out)]! - 4) * 1.5) / Math.max(amount.length, 1))),
+                Math.min(
+                  compact ? 26 : 30,
+                  Math.floor(((widths[Number(out)]! - 4) * 1.5) / Math.max(amount.length, 1)),
+                ),
               ),
               padding: 0,
             }}
@@ -160,14 +172,10 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
             <Icon name="caret-down" size={14} color={p.fg2} />
           </Pressable>
         </View>
-        <View style={{ minHeight: 48, justifyContent: 'center' }}>
-          {!out && hasFunds && t.presets ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>{[25, 50, 75].map(portion)}</View>
-          ) : (
-            <T role="bodySm" tnum accessibilityLiveRegion="polite" style={{ color: p.fg2 }}>
-              {out ? t.receiveUsd : t.payUsd}
-            </T>
-          )}
+        <View style={{ minHeight: 30, justifyContent: 'center' }}>
+          <T role="bodySm" tnum accessibilityLiveRegion="polite" style={{ color: p.fg2 }}>
+            {out ? t.receiveUsd : t.payUsd}
+          </T>
         </View>
       </View>
     )
@@ -183,13 +191,19 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
           zIndex: 1,
           marginVertical: -21,
           backgroundColor: p.raised,
-          borderRadius: 17,
+          borderRadius: 999,
           borderWidth: 4,
           borderColor: p.surface,
         }}
         onPress={flip}
       />
       {panel(true)}
+      {hasFunds && (
+        <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
+          {t.presets && [25, 50, 75].map(portion)}
+          {portion(100)}
+        </View>
+      )}
     </View>
   )
 }

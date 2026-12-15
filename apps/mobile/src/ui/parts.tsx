@@ -1,10 +1,4 @@
-/**
- * The board's components (preview/app components.css) on native: the same sizes, radii, colours and
- * copy, drawn with React Native views. Names follow the web app's `ui/parts.tsx`, so a screen reads
- * the same on both.
- */
 import {
-  CLUSTERS,
   COINGECKO_CREDIT_URL,
   GECKOTERMINAL_CREDIT_URL,
   ago,
@@ -18,37 +12,67 @@ import {
 import type { PayMarkName } from '@kanjo/tokens'
 import * as Clipboard from 'expo-clipboard'
 import { router, type Href } from 'expo-router'
-import { useEffect, useState, type ReactNode } from 'react'
-import { Animated, Image, Linking, Pressable, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useReducedMotion } from 'react-native-reanimated'
+import {
+  Animated,
+  Easing,
+  Image,
+  Linking,
+  Pressable,
+  View,
+  useWindowDimensions,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native'
 
 import { imageUrl } from '@/lib/api'
 import { clusterName } from '@/lib/format'
-import { mix, useEmber } from '@/lib/theme'
+import { EASE, mix, useEmber } from '@/lib/theme'
 
 import { Icon, PayMarks, type IconName } from './marks'
 import { FACE, T } from './text'
 
 /** The four tabs live once, under every pushed screen: going to one goes back to it, never stacks another. */
-const TAB_PATHS = new Set(['/', '/explore', '/activity', '/you'])
-export const go = (href: Href) => (typeof href === 'string' && TAB_PATHS.has(href) ? router.dismissTo(href) : router.push(href))
+const TAB_PATHS = new Set(['/', '/get-paid', '/explore', '/activity', '/you'])
+export const go = (href: Href) =>
+  typeof href === 'string' && TAB_PATHS.has(href) ? router.dismissTo(href) : router.push(href)
 
 // ---------- layout ----------
 
-export function Stack({ gap = 24, children, style }: { gap?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Stack({
+  gap = 16,
+  children,
+  style,
+}: {
+  gap?: number
+  children: ReactNode
+  style?: StyleProp<ViewStyle>
+}) {
   return <View style={[{ gap }, style]}>{children}</View>
 }
 
 export function Spread({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }, style]}>{children}</View>
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }, style]}>
+      {children}
+    </View>
+  )
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const p = useEmber()
+  const compact = useWindowDimensions().width < 360
   return (
     <View
       style={[
-        { backgroundColor: p.raised, borderWidth: 1, borderColor: p.line, borderRadius: 28, padding: 10 },
-        p.name === 'light' ? CARD_SHADOW : null,
+        {
+          backgroundColor: p.raised,
+          borderRadius: compact ? 22 : 28,
+          padding: compact ? 16 : 22,
+          gap: 14,
+          boxShadow: p.name === 'light' ? p.cardShadow : undefined,
+        },
         style,
       ]}
     >
@@ -57,12 +81,20 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   )
 }
 
-const CARD_SHADOW: ViewStyle = { boxShadow: '0 1px 2px rgba(0,0,0,.06), 0 2px 4px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.06)' }
+export function Inset({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const p = useEmber()
+  const compact = useWindowDimensions().width < 360
+  return (
+    <View style={[{ backgroundColor: p.inset, borderRadius: 18, padding: compact ? 12 : 16, gap: 8 }, style]}>
+      {children}
+    </View>
+  )
+}
 
 // ---------- text pieces ----------
 
 export function Label({ children }: { children: ReactNode }) {
-  return <T role="label">/ {children}</T>
+  return <T role="label">{children}</T>
 }
 
 /** An address inside a label: the label is in capitals, a base58 address never is (test funds #5). */
@@ -76,8 +108,10 @@ export function KeepCase({ children }: { children: ReactNode }) {
 
 export function SectionHead({ title, action }: { title: string; action?: ReactNode }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
-      <T role="title" accessibilityRole="header">
+    <View
+      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}
+    >
+      <T role="title" accessibilityRole="header" style={{ flexShrink: 1 }}>
         {title}
       </T>
       {action}
@@ -117,7 +151,72 @@ export function Change({ value, locale }: { value: number | null | undefined; lo
 
 // ---------- the amount ----------
 
-/** The light amount: sign, whole, decimals at half size and dimmer; `••••` when hidden (board `amount`). */
+export function amountSize(length: number, width: number, inset = 0) {
+  const compact = width < 360
+  const step = length > 10 ? (compact ? 28 : 33) : length > 7 ? (compact ? 37 : 43) : compact ? 46 : 54
+  const available = Math.min(560, width - (compact ? 28 : 40)) - inset
+  // The widest digit in the bundled medium face is 0.651 em. Leave room for the input caret.
+  return Math.min(step, Math.max(12, Math.floor(available / (Math.max(1, length) * 0.675))))
+}
+
+/** Keep the fractional digits high on the line, including comma-decimal currencies. */
+export function MoneyDisplay({
+  text,
+  center = false,
+  decimals = '',
+  label,
+  selectable = false,
+}: {
+  text: string
+  selectable?: boolean
+  center?: boolean
+  decimals?: string
+  label?: string
+}) {
+  const { width } = useWindowDimensions()
+  const [measured, measure] = useState(0)
+  const full = Math.min(560, width - (width < 360 ? 28 : 40))
+  const size = amountSize(text.length + decimals.length, width, measured ? Math.max(0, full - measured) : 0)
+  return (
+    <View
+      onLayout={(e) => measure(e.nativeEvent.layout.width)}
+      accessible
+      accessibilityLabel={label ?? text + decimals}
+      style={{
+        alignSelf: 'stretch',
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        justifyContent: center ? 'center' : 'flex-start',
+        maxWidth: '100%',
+      }}
+    >
+      <T
+        role="titleLg"
+        selectable={selectable}
+        tnum
+        numberOfLines={1}
+        style={{ flexShrink: 1, fontSize: size, lineHeight: Math.ceil(size * 1.08), letterSpacing: -0.05 * size }}
+      >
+        {text}
+      </T>
+      {decimals ? (
+        <T
+          role="titleLg"
+          tnum
+          style={{
+            fontSize: size * 0.61,
+            lineHeight: Math.ceil(size * 0.69),
+            letterSpacing: -0.03 * size,
+            marginTop: 0.05 * size,
+          }}
+        >
+          {decimals}
+        </T>
+      ) : null}
+    </View>
+  )
+}
+
 export function Amount({
   value,
   currency,
@@ -131,80 +230,77 @@ export function Amount({
   hidden?: boolean
   ariaPrefix?: string
 }) {
-  const p = useEmber()
-  const { width } = useWindowDimensions()
-  const gutter = width <= 374 ? 16 : 20
-  const column = Math.min(width, 560) - gutter * 2 - 4
-  const size = (em: number) => Math.min(Math.max(56, Math.min(width * 0.16, 72)), Math.floor(column / Math.max(em, 1)))
-  const base = { fontFamily: FACE[500], letterSpacing: 0 } as const
-
-  if (hidden) {
-    const s = size(4 * 0.56)
-    return (
-      <T
-        accessibilityLabel="Balance hidden"
-        style={[base, { fontSize: s, lineHeight: s * 0.92 + 8, color: p.fg2, letterSpacing: s * 0.02 }]}
-      >
-        ••••
-      </T>
-    )
-  }
-  if (value == null) {
-    const s = size(11 * 0.56)
-    return (
-      <T
-        accessibilityLabel={`${ariaPrefix}unavailable`}
-        style={[base, { fontSize: s, lineHeight: s * 0.92 + 8, color: p.fg3, letterSpacing: -s * 0.05 }]}
-      >
-        Unavailable
-      </T>
-    )
-  }
+  if (hidden) return <MoneyDisplay text="••••" label="Balance hidden" />
+  if (value == null) return <MoneyDisplay text="Unavailable" label={ariaPrefix + 'unavailable'} />
   const parts = amountParts(value, { currency, locale })
-  const em = parts.whole.length * 0.56 + (parts.symbol ? parts.symbol.length * 0.36 + 0.06 : 0) + parts.decimals.length * 0.28
-  const s = size(em)
+  return <RollingAmount text={parts.symbol + parts.whole} decimals={parts.decimals} label={ariaPrefix + parts.label} />
+}
+
+type Figure = { text: string; decimals: string; label: string }
+
+// Hidden and unavailable amounts bypass this component so the previous balance disappears immediately.
+function RollingAmount(figure: Figure) {
+  const reduced = useReducedMotion()
+  const last = useRef(figure)
+  const [previous, setPrevious] = useState<Figure>()
+  const [progress] = useState(() => new Animated.Value(1))
+  const { text, decimals, label } = figure
+  useLayoutEffect(() => {
+    const prior = last.current
+    last.current = { text, decimals, label }
+    if (reduced || prior.label === label) return
+    setPrevious(prior)
+    progress.setValue(0)
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: 550,
+      easing: Easing.bezier(...EASE),
+      useNativeDriver: true,
+    })
+    animation.start(({ finished }) => {
+      if (finished) setPrevious(undefined)
+    })
+    return () => animation.stop()
+  }, [text, decimals, label, reduced, progress])
+  const offset = (from: number, to: number) => progress.interpolate({ inputRange: [0, 1], outputRange: [from, to] })
   return (
-    <View accessible accessibilityLabel={`${ariaPrefix}${parts.label}`} style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
-      {parts.symbol ? (
-        <T
-          style={[
-            base,
-            {
-              fontSize: s * 0.62,
-              lineHeight: s * 0.62,
-              letterSpacing: -s * 0.62 * 0.02,
-              marginRight: s * 0.04,
-              alignSelf: 'flex-start',
-              marginTop: s * 0.12,
-            },
-          ]}
+    <View style={{ overflow: 'hidden' }}>
+      {previous && (
+        <Animated.View
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+          style={{ position: 'absolute', left: 0, right: 0, transform: [{ translateY: offset(0, -64) }] }}
         >
-          {parts.symbol}
-        </T>
-      ) : null}
-      <T tnum style={[base, { fontSize: s, lineHeight: s * 0.92 + 4, letterSpacing: -s * 0.05 }]}>
-        {parts.whole}
-      </T>
-      {parts.decimals ? (
-        <T
-          tnum
-          style={[base, { fontSize: s * 0.5, lineHeight: s * 0.5, color: p.fg2, letterSpacing: -s * 0.5 * 0.03, marginBottom: s * 0.07 }]}
-        >
-          {parts.decimals}
-        </T>
-      ) : null}
+          <MoneyDisplay {...previous} />
+        </Animated.View>
+      )}
+      <Animated.View style={{ transform: [{ translateY: offset(64, 0) }] }}>
+        <MoneyDisplay {...figure} />
+      </Animated.View>
     </View>
   )
 }
 
 // ---------- chips, avatars, logos ----------
 
-export function Chip({ children, glyph, style }: { children: ReactNode; glyph?: IconName; style?: StyleProp<ViewStyle> }) {
+export function Chip({
+  children,
+  glyph,
+  style,
+  tone,
+}: {
+  children: ReactNode
+  glyph?: IconName
+  style?: StyleProp<ViewStyle>
+  tone?: 'test' | 'paid'
+}) {
   const p = useEmber()
+  const color = tone === 'test' ? p.testInk : tone === 'paid' ? p.voltInk : p.fg
   return (
     <View
       style={[
         {
+          maxWidth: '100%',
           flexDirection: 'row',
           alignItems: 'center',
           gap: 6,
@@ -212,13 +308,13 @@ export function Chip({ children, glyph, style }: { children: ReactNode; glyph?: 
           paddingLeft: glyph ? 8 : 10,
           paddingRight: 10,
           borderRadius: 999,
-          backgroundColor: p.inset,
+          backgroundColor: tone === 'test' ? p.test : tone === 'paid' ? p.volt : p.inset,
         },
         style,
       ]}
     >
-      {glyph ? <Icon name={glyph} size={14} color={p.fg2} /> : null}
-      <T role="monoSm" numberOfLines={1}>
+      {glyph ? <Icon name={glyph} size={14} color={color} /> : null}
+      <T role="label" style={{ color, flexShrink: 1 }}>
         {children}
       </T>
     </View>
@@ -226,10 +322,22 @@ export function Chip({ children, glyph, style }: { children: ReactNode; glyph?: 
 }
 
 export function ClusterChip({ cluster, short = false }: { cluster: ClusterId; short?: boolean }) {
-  return <Chip glyph="globe">{short ? CLUSTERS[cluster].label : clusterName(cluster)}</Chip>
+  return cluster === 'devnet' ? (
+    <Chip tone="test">Test money</Chip>
+  ) : (
+    <Chip>{short ? 'Mainnet' : 'Solana Mainnet'}</Chip>
+  )
 }
 
-export function Avatar({ address, size = 44, neutral = false }: { address: string | null; size?: number; neutral?: boolean }) {
+export function Avatar({
+  address,
+  size = 44,
+  neutral = false,
+}: {
+  address: string | null
+  size?: number
+  neutral?: boolean
+}) {
   const p = useEmber()
   return (
     <View
@@ -245,7 +353,9 @@ export function Avatar({ address, size = 44, neutral = false }: { address: strin
       {neutral ? (
         <Icon name="wallet" size={size <= 32 ? 14 : 20} />
       ) : (
-        <T style={{ fontFamily: FACE[600], fontSize: size <= 32 ? 12 : 14, letterSpacing: 0.28, color: p.emberInk }}>{initials(address)}</T>
+        <T style={{ fontFamily: FACE[600], fontSize: size <= 32 ? 12 : 14, letterSpacing: 0.28, color: p.emberInk }}>
+          {initials(address)}
+        </T>
       )}
     </View>
   )
@@ -259,7 +369,14 @@ export function Logo({ src, symbol, size = 40 }: { src: string | null | undefine
   if (!url || failed === url) {
     return (
       <View
-        style={{ width: size, height: size, borderRadius: 999, backgroundColor: p.inset, alignItems: 'center', justifyContent: 'center' }}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: 999,
+          backgroundColor: p.inset,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
       >
         <T style={{ fontFamily: FACE[600], fontSize: 13, color: p.fg2 }}>{symbol.slice(0, 1).toUpperCase()}</T>
       </View>
@@ -279,11 +396,6 @@ export function Logo({ src, symbol, size = 40 }: { src: string | null | undefine
 
 type ButtonKind = 'primary' | 'secondary' | 'tonal'
 
-/**
- * The board's 56 px pill: ember, outlined (secondary) or inset (tonal); `small` is 48 px and hugs its
- * label. `trailing` puts an icon after the label (a link out); `onInset` is the board's tonal button
- * on an inset card (`.step .button.tonal`): the raised fill with a hairline.
- */
 export function Button({
   children,
   kind = 'primary',
@@ -314,9 +426,19 @@ export function Button({
   const p = useEmber()
   const off = disabled || busy
   const items = Array.isArray(children) ? children : [children]
-  const plain = items.every((child) => typeof child === 'string' || typeof child === 'number')
+  const plain = items.every(
+    (child) => child == null || typeof child === 'boolean' || typeof child === 'string' || typeof child === 'number',
+  )
   const raisedTonal = kind === 'tonal' && onInset && !off
-  const bg = off ? p.inset : kind === 'primary' ? p.ember : raisedTonal ? p.raised : kind === 'tonal' ? p.inset : 'transparent'
+  const bg = off
+    ? p.inset
+    : kind === 'primary'
+      ? p.ember
+      : raisedTonal
+        ? p.raised
+        : kind === 'tonal'
+          ? p.inset
+          : 'transparent'
   const fg = off ? p.fg3 : kind === 'primary' ? p.emberInk : p.fg
   return (
     <Pressable
@@ -327,8 +449,10 @@ export function Button({
       onPress={href ? () => go(href) : onPress}
       style={({ pressed }) => [
         {
-          height: small ? 48 : 56,
-          paddingHorizontal: small ? 18 : 24,
+          minHeight: small ? 48 : 50,
+          maxWidth: '100%',
+          paddingVertical: 8,
+          paddingHorizontal: small ? 12 : 16,
           borderRadius: 999,
           backgroundColor: bg,
           flexDirection: 'row',
@@ -344,8 +468,8 @@ export function Button({
     >
       {busy ? <Icon name="spinner-gap" spin color={fg} /> : glyph ? <Icon name={glyph} color={fg} /> : null}
       {plain ? (
-        <T role={small ? 'buttonSm' : 'button'} style={{ color: fg, flexShrink: 1, textAlign: 'center' }} numberOfLines={2}>
-          {items.join('')}
+        <T role={small ? 'buttonSm' : 'button'} style={{ color: fg, flexShrink: 1, textAlign: 'center' }}>
+          {items.filter((item) => typeof item !== 'boolean').join('')}
         </T>
       ) : (
         children
@@ -359,7 +483,7 @@ export function IconButton({
   glyph,
   label,
   onPress,
-  size = 24,
+  size = 22,
   style,
 }: {
   glyph: IconName
@@ -376,8 +500,8 @@ export function IconButton({
       onPress={onPress}
       style={({ pressed }) => [
         {
-          width: 48,
-          height: 48,
+          width: 44,
+          height: 44,
           borderRadius: 999,
           alignItems: 'center',
           justifyContent: 'center',
@@ -411,11 +535,23 @@ export function TextButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={[{ minHeight: 48, paddingVertical: 12, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }, style]}
+      style={[
+        {
+          minHeight: 44,
+          maxWidth: '100%',
+          flexShrink: 1,
+          paddingVertical: 8,
+          paddingHorizontal: 6,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+        },
+        style,
+      ]}
     >
       {items.map((child, i) =>
         typeof child === 'string' ? (
-          <T key={i} role="buttonSm" style={{ color: color ?? p.fg }}>
+          <T key={i} role="buttonSm" style={{ color: color ?? p.fg, flexShrink: 1 }}>
             {child}
           </T>
         ) : (
@@ -538,7 +674,16 @@ export function StatusBlock({
         alignItems: center ? 'center' : 'flex-start',
       }}
     >
-      <View style={{ width: 48, height: 48, borderRadius: 999, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: 48,
+          height: 48,
+          borderRadius: 999,
+          backgroundColor: bg,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
         <Icon name={glyph} size={24} color={fg} spin={glyph === 'spinner-gap'} />
       </View>
       <T role="title" accessibilityRole="header" style={{ marginTop: 6, textAlign: center ? 'center' : 'left' }}>
@@ -567,7 +712,9 @@ export function Bone({
 }) {
   const p = useEmber()
   const [fade] = useState(() => new Animated.Value(1))
+  const reduced = useReducedMotion()
   useEffect(() => {
+    if (reduced) return
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(fade, { toValue: 0.45, duration: 700, useNativeDriver: true }),
@@ -576,15 +723,17 @@ export function Bone({
     )
     loop.start()
     return () => loop.stop()
-  }, [fade])
-  return <Animated.View style={[{ width, height, borderRadius: radius, backgroundColor: p.inset, opacity: fade }, style]} />
+  }, [fade, reduced])
+  return (
+    <Animated.View style={[{ width, height, borderRadius: radius, backgroundColor: p.inset, opacity: fade }, style]} />
+  )
 }
 
 export function SkeletonRows({ count = 3 }: { count?: number }) {
   return (
     <View style={{ gap: 2 }} accessibilityLabel="Loading">
       {Array.from({ length: count }, (_, i) => (
-        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, minHeight: 64 }}>
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, minHeight: 62 }}>
           <Bone width={40} height={40} radius={999} />
           <View style={{ flex: 1, gap: 8 }}>
             <Bone width="60%" />
@@ -604,7 +753,12 @@ export function SkeletonRows({ count = 3 }: { count?: number }) {
 
 export function CreditLink({ url, children }: { url: string; children: string }) {
   return (
-    <T role="credit" accessibilityRole="link" onPress={() => void Linking.openURL(url)} style={{ textDecorationLine: 'underline' }}>
+    <T
+      role="credit"
+      accessibilityRole="link"
+      onPress={() => void Linking.openURL(url)}
+      style={{ textDecorationLine: 'underline' }}
+    >
       {children}
     </T>
   )
@@ -620,7 +774,7 @@ function age(at: string | number | null | undefined, locale: string, prefix = ''
   return at == null ? '' : ` · ${`${prefix}${ago(at, locale)}`.replace(/ /g, ' ')}`
 }
 
-/** "Price data by CoinGecko · 2 minutes ago" (S02 check 15, R4). */
+/** "Prices by CoinGecko · 2 minutes ago" (S02 check 15, R4). */
 export function PriceCredit({
   at,
   stale = false,
@@ -634,7 +788,7 @@ export function PriceCredit({
 }) {
   return (
     <T role="credit">
-      {prefix}Price data by <CreditLink url={COINGECKO_CREDIT_URL}>CoinGecko</CreditLink>
+      {prefix}Prices by <CreditLink url={COINGECKO_CREDIT_URL}>CoinGecko</CreditLink>
       {age(at, locale, stale ? 'last update ' : '')}
     </T>
   )
@@ -649,7 +803,15 @@ export function TerminalCredit({ at, locale }: { at: string | number | null | un
   )
 }
 
-export function RpcCredit({ cluster, at, locale }: { cluster: ClusterId; at: string | number | null | undefined; locale: string }) {
+export function RpcCredit({
+  cluster,
+  at,
+  locale,
+}: {
+  cluster: ClusterId
+  at: string | number | null | undefined
+  locale: string
+}) {
   return (
     <T role="credit">
       Balances from {clusterName(cluster)} RPC{age(at, locale)}
@@ -657,7 +819,7 @@ export function RpcCredit({ cluster, at, locale }: { cluster: ClusterId; at: str
   )
 }
 
-/** A credit line with its own text, the CoinGecko link at the end ("… · Price data by CoinGecko"). */
+/** A credit line with its own text, the CoinGecko link at the end ("… · Prices by CoinGecko"). */
 export function LinkedCredit({ before, linkText, url }: { before: string; linkText: string; url: string }) {
   return (
     <T role="credit">
@@ -669,7 +831,15 @@ export function LinkedCredit({ before, linkText, url }: { before: string; linkTe
 
 // ---------- rows, groups, options ----------
 
-export function RowIcon({ glyph, tone = '', size = 40 }: { glyph: IconName; tone?: '' | 'ember' | 'fail'; size?: number }) {
+export function RowIcon({
+  glyph,
+  tone = '',
+  size = 40,
+}: {
+  glyph: IconName
+  tone?: '' | 'ember' | 'fail'
+  size?: number
+}) {
   const p = useEmber()
   return (
     <View
@@ -697,7 +867,7 @@ export function Row({
   href,
   onPress,
   disabled = false,
-  subLines = 1,
+  subLines,
 }: {
   glyph: IconName
   title: string
@@ -716,7 +886,7 @@ export function Row({
     <>
       <RowIcon glyph={glyph} tone={tone === 'fail' ? '' : tone} size={width <= 374 ? 32 : 40} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <T role="rowTitle" numberOfLines={1} style={{ color: tone === 'fail' ? p.fail : disabled ? p.fg2 : p.fg }}>
+        <T role="rowTitle" style={{ color: tone === 'fail' ? p.fail : disabled ? p.fg2 : p.fg }}>
           {title}
         </T>
         {sub ? (
@@ -731,10 +901,10 @@ export function Row({
   const style = {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: width <= 374 ? 10 : 12,
-    minHeight: 64,
-    padding: width <= 374 ? 10 : 12,
-    borderRadius: 22,
+    gap: width < 360 ? 7 : 12,
+    minHeight: 62,
+    paddingVertical: 7,
+    borderRadius: 18,
   } as const
   if (action) {
     return (
@@ -753,24 +923,10 @@ export function Row({
 }
 
 export function Group({ title, children }: { title?: string; children: ReactNode }) {
-  const p = useEmber()
   return (
     <View>
-      {title ? (
-        <View style={{ paddingHorizontal: 4, paddingBottom: 10 }}>
-          <T role="label" accessibilityRole="header">
-            / {title}
-          </T>
-        </View>
-      ) : null}
-      <View
-        style={[
-          { backgroundColor: p.raised, borderWidth: 1, borderColor: p.line, borderRadius: 28, padding: 6, gap: 2 },
-          p.name === 'light' ? CARD_SHADOW : null,
-        ]}
-      >
-        {children}
-      </View>
+      {title ? <SectionHead title={title} /> : null}
+      {children}
     </View>
   )
 }
@@ -835,12 +991,12 @@ export function Option({
         {
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 14,
-          padding: 16,
-          borderRadius: 22,
-          borderWidth: checked ? 1.5 : 1,
-          borderColor: checked ? p.ember : p.line,
-          backgroundColor: checked ? p.raised : mix(p.raised, 80),
+          gap: 10,
+          paddingHorizontal: 10,
+          paddingVertical: 10,
+          minHeight: 62,
+          borderRadius: 18,
+          backgroundColor: checked || pressed ? p.inset : 'transparent',
           transform: [{ scale: pressed ? 0.99 : 1 }],
         },
       ]}
@@ -915,7 +1071,19 @@ export function Switch({
 
 export type StepState = 'done' | 'waiting' | 'checking' | 'todo'
 
-export function Step({ n, state, title, sub, action }: { n: number; state: StepState; title: string; sub: string; action?: ReactNode }) {
+export function Step({
+  n,
+  state,
+  title,
+  sub,
+  action,
+}: {
+  n: number
+  state: StepState
+  title: string
+  sub: string
+  action?: ReactNode
+}) {
   const p = useEmber()
   const waiting = state === 'waiting' || state === 'checking'
   // Under 375 the faucet button is wider than the body column: it spans the step, under the dot.
@@ -940,7 +1108,6 @@ export function Step({ n, state, title, sub, action }: { n: number; state: StepS
           ) : state === 'checking' ? (
             <Icon name="spinner-gap" spin color={p.ember} label="Checking" />
           ) : (
-            // The ring carries the state; the number stays on-surface (ember text on white is 3.4:1).
             <T style={{ fontFamily: FACE[600], fontSize: 14, color: p.fg }}>{n}</T>
           )}
         </View>
@@ -956,26 +1123,28 @@ export function Step({ n, state, title, sub, action }: { n: number; state: StepS
 
 // ---------- the wallet chip ----------
 
-export function WalletChip({ address, onOpen }: { address: string | null; onOpen: () => void }) {
+export function WalletChip({
+  address,
+  name,
+  onOpen,
+}: {
+  address: string | null
+  name?: string | null
+  onOpen: () => void
+}) {
   const p = useEmber()
   const style = {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    minHeight: 40,
-    paddingVertical: 4,
-    paddingLeft: 4,
-    paddingRight: 12,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: p.line,
-    backgroundColor: mix(p.raised, 70),
+    gap: 5,
+    minHeight: 44,
+    flexShrink: 1,
   } as const
   if (!address) {
     return (
       <Pressable accessibilityRole="button" onPress={() => go('/connect')} style={style}>
         <Avatar address={null} size={32} neutral />
-        <T role="mono" style={{ color: p.fg }}>
+        <T role="rowTitle" style={{ color: p.fg }}>
           Connect
         </T>
       </Pressable>
@@ -988,10 +1157,16 @@ export function WalletChip({ address, onOpen }: { address: string | null; onOpen
       onPress={onOpen}
       style={style}
     >
-      <Avatar address={address} size={32} />
-      <T role="mono" style={{ color: p.fg }}>
-        {shortAddress(address)}
-      </T>
+      <View style={{ flexShrink: 1 }}>
+        {!!name && (
+          <T role="rowTitle" numberOfLines={1}>
+            {name}
+          </T>
+        )}
+        <T role={name ? 'monoSm' : 'mono'} numberOfLines={1} tone={name ? 'fg2' : 'fg'}>
+          {shortAddress(address)}
+        </T>
+      </View>
       <Icon name="caret-down" size={14} color={p.fg2} />
     </Pressable>
   )
@@ -1002,7 +1177,7 @@ export function WalletChip({ address, onOpen }: { address: string | null; onOpen
 function Action({ glyph, text, onPress }: { glyph: IconName; text: string; onPress: () => void }) {
   const p = useEmber()
   const { width } = useWindowDimensions()
-  const d = width <= 374 ? 52 : 56
+  const d = width < 360 ? 48 : 54
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={{ flex: 1, alignItems: 'center', gap: 8 }}>
       {({ pressed }) => (
@@ -1014,29 +1189,96 @@ function Action({ glyph, text, onPress }: { glyph: IconName; text: string; onPre
               borderRadius: 999,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: mix(p.raised, 80),
-              borderWidth: 1,
-              borderColor: p.line,
+              backgroundColor: p.inset,
               transform: [{ scale: pressed ? 0.96 : 1 }],
             }}
           >
             <Icon name={glyph} size={22} />
           </View>
-          <T role="action">{text}</T>
+          <T role="action" numberOfLines={1}>
+            {text}
+          </T>
         </>
       )}
     </Pressable>
   )
 }
 
-export function QuickActions({ onMore, guest = false }: { onMore: () => void; guest?: boolean }) {
+export function QuickActions({ onMore }: { onMore: () => void }) {
   return (
-    <View style={{ flexDirection: 'row', gap: 8 }}>
-      <Action glyph="hand-coins" text="Request" onPress={() => go('/request')} />
-      {guest ? <Action glyph="storefront" text="Charge" onPress={() => go('/charge')} /> : null}
+    <View style={{ flexDirection: 'row', gap: 4 }}>
       <Action glyph="plus" text="Add money" onPress={() => go('/add')} />
-      {!guest ? <Action glyph="paper-plane-tilt" text="Send" onPress={() => go('/send')} /> : null}
+      <Action glyph="paper-plane-tilt" text="Send" onPress={() => go('/send')} />
+      <Action glyph="arrow-down" text="Receive" onPress={() => go('/receive')} />
       <Action glyph="dots-three" text="More" onPress={onMore} />
+    </View>
+  )
+}
+
+export function Keypad({ disabled, press }: { disabled: boolean; press: (digit: string) => void }) {
+  const p = useEmber()
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+      {Array.from('123456789.0⌫').map((n) => (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={n === '⌫' ? 'Delete last digit' : n}
+          key={n}
+          disabled={disabled}
+          onPress={() => press(n)}
+          style={({ pressed }) => ({
+            width: '33.33%',
+            minHeight: 50,
+            borderRadius: 18,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: pressed ? p.inset : 'transparent',
+          })}
+        >
+          {n === '⌫' ? (
+            <Icon name="backspace" size={24} />
+          ) : (
+            <T role="sheet" tnum>
+              {n}
+            </T>
+          )}
+        </Pressable>
+      ))}
+    </View>
+  )
+}
+
+export function PayeeTabs({ shop, onChange, disabled }: { shop: boolean; onChange: () => void; disabled?: boolean }) {
+  const p = useEmber()
+  return (
+    <View
+      accessibilityRole="tablist"
+      style={{ flexDirection: 'row', backgroundColor: p.inset, borderRadius: 999, padding: 4 }}
+    >
+      {['Friend', 'Shop'].map((name, i) => {
+        const selected = shop === (i === 1)
+        return (
+          <Pressable
+            key={name}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            disabled={disabled || selected}
+            onPress={onChange}
+            style={{
+              flex: 1,
+              minHeight: 44,
+              borderRadius: 999,
+              backgroundColor: selected ? p.raised : 'transparent',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <T role="rowTitle" tone={selected ? 'fg' : 'fg3'}>
+              {name}
+            </T>
+          </Pressable>
+        )
+      })}
     </View>
   )
 }

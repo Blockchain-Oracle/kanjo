@@ -3,7 +3,6 @@ import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
 import Svg, { Path } from 'react-native-svg'
 import { KanjoMark } from '@/ui/marks'
-import { EmberCorner } from '@/ui/corner'
 import { Image, Platform, Pressable, View } from 'react-native'
 import { Screen } from '@/ui/screen'
 import { Button, TextButton, PriceCredit, Row, Switch } from '@/ui/parts'
@@ -15,28 +14,36 @@ import { syncWidgets } from '@/widgets/sync'
 import { pinWidget } from '@/widgets/bridge'
 
 const row = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8 }
-function Preview({ s, wide = false, market = false, lock = false }: { s: Snapshot; wide?: boolean; market?: boolean; lock?: boolean }) {
+function Preview({
+  s,
+  wide = false,
+  market = false,
+  lock = false,
+}: {
+  s: Snapshot
+  wide?: boolean
+  market?: boolean
+  lock?: boolean
+}) {
   const p = useEmber()
   const tone = (n: number) => (n > 0 ? p.up : n < 0 ? p.down : p.fg2)
   const stamp = market ? s.marketStamp : s.stamp,
     stale = market ? s.marketStale : s.stale
-  const foot = stamp ? (stale ? 'Saved ' : '') + stamp : market || !s.line ? 'Open to refresh' : ''
+  const foot = stamp ? (stale ? 'Stale · ' : '') + stamp : market || !s.line ? 'Open to refresh' : ''
   return (
     <View
       style={{
         width: wide ? '100%' : lock ? 200 : 176,
         alignSelf: 'flex-start',
         backgroundColor: p.raised,
-        borderRadius: 24,
-        borderWidth: 1,
-        borderColor: p.line,
+        borderRadius: 22,
+        boxShadow: p.name === 'light' ? p.cardShadow : undefined,
         padding: 14,
         flexDirection: 'row',
         gap: 14,
-        overflow: 'hidden',
+        maxWidth: '100%',
       }}
     >
-      {!lock ? <EmberCorner /> : null}
       <View style={{ flex: 1, gap: 5 }}>
         <View style={row}>
           {market && s.logo ? (
@@ -45,7 +52,7 @@ function Preview({ s, wide = false, market = false, lock = false }: { s: Snapsho
             <KanjoMark size={18} />
           )}
           <T role="action" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 12, flexShrink: 1 }}>
-            {market ? s.market : s.network}
+            {market ? s.market : s.network === 'Devnet' ? 'Test money' : s.network}
           </T>
           {!lock && !market && s.wallet ? (
             <T style={{ flex: 1, textAlign: 'right', fontSize: 11 }} numberOfLines={1} adjustsFontSizeToFit>
@@ -77,10 +84,10 @@ function Preview({ s, wide = false, market = false, lock = false }: { s: Snapsho
           </T>
         ) : null}
         <T role="rowSub" style={{ fontSize: 10 }}>
-          Price data by CoinGecko
+          Prices by CoinGecko
         </T>
       </View>
-      {market && s.spark ? (
+      {wide && market && s.spark ? (
         <View style={{ flex: 0.8, justifyContent: 'center' }}>
           <Svg width="100%" height={60} viewBox="-2 0 124 48">
             <Path d={s.spark} stroke={tone(s.trend)} strokeWidth={2} fill="none" />
@@ -88,7 +95,16 @@ function Preview({ s, wide = false, market = false, lock = false }: { s: Snapsho
         </View>
       ) : null}
       {wide && !market ? (
-        <View style={{ flex: 0.9, gap: 7, paddingLeft: 10, borderLeftColor: p.line, borderLeftWidth: 1, justifyContent: 'space-between' }}>
+        <View
+          style={{
+            flex: 0.9,
+            gap: 7,
+            paddingLeft: 10,
+            borderLeftColor: p.line,
+            borderLeftWidth: 1,
+            justifyContent: 'space-between',
+          }}
+        >
           <T role="rowSub" style={{ fontSize: 12 }}>
             {s.heading}
           </T>
@@ -147,16 +163,20 @@ export default function Widget() {
     try {
       await syncWidgets(true)
       const asked = await pinWidget(wide, market)
-      note(asked ? 'Confirm in your launcher to finish adding it.' : 'Touch and hold your Home Screen, choose Widgets, then Kanjo.')
+      note(
+        asked
+          ? 'Confirm in your launcher to finish adding it.'
+          : 'Touch and hold your Home Screen, choose Widgets, then Kanjo.',
+      )
     } catch {
       note('Touch and hold your Home Screen, choose Widgets, then Kanjo.')
     }
   }
   return (
     <Screen kind="pushed" title="Widgets" back="/you">
-      <View style={{ gap: 18 }}>
+      <View style={{ gap: 16 }}>
         <View style={{ ...row, backgroundColor: p.inset, borderRadius: 28, padding: 4 }}>
-          {['Portfolio', 'Watch a price'].map((label, i) => (
+          {['Portfolio', 'Pinned price'].map((label, i) => (
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ selected: market === (i === 1) }}
@@ -167,14 +187,14 @@ export default function Widget() {
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderRadius: 24,
-                backgroundColor: market === (i === 1) ? p.fg : p.inset,
+                backgroundColor: market === (i === 1) ? p.raised : p.inset,
               }}
               onPress={() => {
                 select(i === 1)
                 note('')
               }}
             >
-              <T role="buttonSm" style={{ color: market === (i === 1) ? p.surface : p.fg }}>
+              <T role="buttonSm" style={{ color: market === (i === 1) ? p.fg : p.fg3 }}>
                 {label}
               </T>
             </Pressable>
@@ -214,7 +234,8 @@ export default function Widget() {
             <Preview s={s} wide />
             {s.heading.includes('Impact') || s.heading.includes('Partial') ? (
               <T role="rowSub">
-                Impact estimates the last day’s price changes at your current quantities. Only holdings with change data count.
+                Impact estimates the last day’s price changes at your current quantities. Only holdings with change data
+                count.
               </T>
             ) : null}
             {!ios ? <Button onPress={() => void add(true)}>Add wide widget</Button> : null}
@@ -225,7 +246,9 @@ export default function Widget() {
                 <Row
                   title="Show amounts on Lock Screen"
                   glyph="wallet"
-                  sub={pref.hidden ? 'Turn off Hide balances to show amounts' : 'Applies to widgets and Live Activities'}
+                  sub={
+                    pref.hidden ? 'Turn off Hide balances to show amounts' : 'Applies to widgets and Live Activities'
+                  }
                   subLines={2}
                   end={
                     <Switch
@@ -241,7 +264,13 @@ export default function Widget() {
                   glyph="clock-counter-clockwise"
                   sub="Offer tracking on waiting requests"
                   subLines={2}
-                  end={<Switch label="Live Activities" on={opts.live} onChange={(live) => settings.set((v) => ({ ...v, live }))} />}
+                  end={
+                    <Switch
+                      label="Live Activities"
+                      on={opts.live}
+                      onChange={(live) => settings.set((v) => ({ ...v, live }))}
+                    />
+                  }
                 />
               </>
             ) : null}
@@ -249,10 +278,10 @@ export default function Widget() {
         )}
         <View style={{ ...row, flexWrap: 'wrap' }}>
           <Button kind="secondary" glyph="scan" href="/scan" small style={{ flexGrow: 1, minHeight: 48 }}>
-            Scan
+            Pay
           </Button>
           <Button kind="secondary" href="/request" small style={{ flexGrow: 1, minHeight: 48 }}>
-            Request
+            Get paid
           </Button>
         </View>
         {notice ? (
@@ -262,11 +291,15 @@ export default function Widget() {
         ) : null}
         {ios ? (
           <T role="bodySm">
-            Touch and hold your Home Screen, tap Edit, then Add Widget and search for Kanjo. Open Kanjo to refresh saved prices. For the
-            Lock Screen, choose Customize on the Lock Screen.
+            Touch and hold your Home Screen, tap Edit, then Add Widget and search for Kanjo. Open Kanjo to refresh saved
+            prices. For the Lock Screen, choose Customize on the Lock Screen.
           </T>
         ) : null}
-        <PriceCredit at={(market ? s.marketAt : s.at) || null} locale={LOCALE} stale={market ? s.marketStale : s.stale} />
+        <PriceCredit
+          at={(market ? s.marketAt : s.at) || null}
+          locale={LOCALE}
+          stale={market ? s.marketStale : s.stale}
+        />
       </View>
     </Screen>
   )

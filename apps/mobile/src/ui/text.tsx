@@ -1,8 +1,4 @@
-/**
- * The board's type roles (preview/app ember.css) on native. One face per weight, named as its file
- * (GoogleSansFlex-Medium, its PostScript name), because React Native picks a face by family name, not by weight.
- */
-import { Text, type TextProps, type TextStyle } from 'react-native'
+import { Text, useWindowDimensions, type TextProps, type TextStyle } from 'react-native'
 
 import { useEmber, type Palette } from '@/lib/theme'
 
@@ -15,16 +11,18 @@ export const FACE = {
   mono: 'JetBrainsMono-Regular',
 } as const
 
-type Tone = 'fg' | 'fg2' | 'fg3' | 'ember' | 'up' | 'down' | 'fail' | 'emberInk' | 'voltInk'
+type Tone = 'fg' | 'fg2' | 'fg3' | 'ember' | 'up' | 'down' | 'fail' | 'emberInk' | 'voltInk' | 'testInk'
 
 const ROLES = {
   label: { fontFamily: FACE[500], fontSize: 13, lineHeight: 18 },
   mono: { fontFamily: FACE.mono, fontSize: 13, lineHeight: 18 },
   monoSm: { fontFamily: FACE.mono, fontSize: 12, lineHeight: 16 },
-  title: { fontFamily: FACE[500], fontSize: 22, lineHeight: 28, letterSpacing: -0.44 },
-  titleLg: { fontFamily: FACE[500], fontSize: 34, lineHeight: 40, letterSpacing: -0.68 },
-  welcome: { fontFamily: FACE[500], fontSize: 40, lineHeight: 44, letterSpacing: -1.2 },
-  body: { fontFamily: FACE[400], fontSize: 16, lineHeight: 24 },
+  title: { fontFamily: FACE[500], fontSize: 21, lineHeight: 26, letterSpacing: -0.6 },
+  titleLg: { fontFamily: FACE[500], fontSize: 34, lineHeight: 38, letterSpacing: -1.19 },
+  page: { fontFamily: FACE[500], fontSize: 31, lineHeight: 35, letterSpacing: -1.08 },
+  sheet: { fontFamily: FACE[500], fontSize: 26, lineHeight: 29, letterSpacing: -0.91 },
+  welcome: { fontFamily: FACE[500], fontSize: 34, lineHeight: 38, letterSpacing: -1.19 },
+  body: { fontFamily: FACE[400], fontSize: 15, lineHeight: 21 },
   bodySm: { fontFamily: FACE[400], fontSize: 15, lineHeight: 22 },
   rowTitle: { fontFamily: FACE[500], fontSize: 15, lineHeight: 20 },
   rowSub: { fontFamily: FACE[400], fontSize: 13, lineHeight: 18 },
@@ -34,9 +32,8 @@ const ROLES = {
   navLabel: { fontFamily: FACE[500], fontSize: 12, lineHeight: 16 },
   tabLabel: { fontFamily: FACE[500], fontSize: 11, lineHeight: 13 },
   action: { fontFamily: FACE[500], fontSize: 13, lineHeight: 18 },
-  button: { fontFamily: FACE[500], fontSize: 16, lineHeight: 24, letterSpacing: -0.16 },
+  button: { fontFamily: FACE[500], fontSize: 15, lineHeight: 21, letterSpacing: -0.15 },
   buttonSm: { fontFamily: FACE[500], fontSize: 15, lineHeight: 22 },
-  iosTitle: { fontFamily: FACE[500], fontSize: 17, lineHeight: 22, letterSpacing: -0.17 },
 } satisfies Record<string, TextStyle>
 
 export type Role = keyof typeof ROLES
@@ -47,11 +44,13 @@ const ROLE_TONE: Partial<Record<Role, Tone>> = {
   mono: 'fg2',
   monoSm: 'fg2',
   bodySm: 'fg2',
-  rowSub: 'fg2',
+  rowSub: 'fg3',
   credit: 'fg3',
 }
 
 export const toneColor = (p: Palette, tone: Tone) => p[tone]
+
+const compactSize: Partial<Record<Role, number>> = { rowTitle: 14, rowSub: 12, sheet: 23, action: 12, navLabel: 11 }
 
 export function T({
   role = 'body',
@@ -61,14 +60,20 @@ export function T({
   ...props
 }: Omit<TextProps, 'role'> & { role?: Role; tone?: Tone; tnum?: boolean }) {
   const p = useEmber()
+  const compact = useWindowDimensions().width < 360
+  const size = compact ? compactSize[role] : undefined
   return (
     <Text
       // Credits fill the column (balanced breaks made two-line credits narrow, You review #16); their
       // ages are glued by no-break spaces, so "now" never sits alone. iOS pushes a short last line out.
-      {...(role === 'credit' ? { textBreakStrategy: 'highQuality', lineBreakStrategyIOS: 'push-out' } as const : null)}
+      {...(role === 'credit'
+        ? ({ textBreakStrategy: 'highQuality', lineBreakStrategyIOS: 'push-out' } as const)
+        : null)}
+      adjustsFontSizeToFit={props.numberOfLines === 1}
       {...props}
       style={[
         ROLES[role],
+        size ? { fontSize: size } : null,
         { color: p[tone ?? ROLE_TONE[role] ?? 'fg'] },
         tnum ? { fontVariant: ['tabular-nums'] } : null,
         style,
