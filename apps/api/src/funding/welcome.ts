@@ -66,17 +66,28 @@ async function sendWelcome(s: Services, wallet: string) {
     sender: desk.address,
     exactBase: USDC,
   })
-  const bill = await s.db.transaction((tx) =>
+  const key = 'welcome:' + wallet
+  const made = await s.db.transaction((tx) =>
     issue(tx, {
       kind: 'send',
       recipient: wallet,
       label: 'Welcome to Kanjo',
-      idempotencyKey: 'welcome:' + wallet,
+      idempotencyKey: key,
       payloadHash: 'welcome',
     }),
   )
+  // Tried before: the same payment again, never a second one.
+  const bill =
+    made ??
+    (
+      await s.db
+        .select()
+        .from(requests)
+        .where(and(eq(requests.ownerWallet, desk.address), eq(requests.cluster, 'devnet'), eq(requests.idempotencyKey, key)))
+    )[0]
   if (!bill) return null
-  await payFromDesk(s, bill.id)
+  // Still 'paying' when the network dropped in between. `prepare` refuses a second one while one is on its way.
+  if (bill.status === 'open' || bill.status === 'paying') await payFromDesk(s, bill.id)
   return bill.id
 }
 
@@ -146,8 +157,19 @@ export async function welcome(s: Services, wallet: string, ip: string) {
   return { stocks: true, money: true, held: true }
 }
 
+/** Solana's RPC drops out now and then, and nobody asks for this money twice, so it tries for two minutes. */
+const TRY_AGAIN_MS = [5_000, 15_000, 30_000, 60_000]
 async function deliver(s: Services, wallet: string, fallback: boolean) {
-  const request = await sendWelcome(s, wallet).catch(() => null)
+  let request: string | null = null
+  for (const wait of [...TRY_AGAIN_MS, null]) {
+    try {
+      request = await sendWelcome(s, wallet)
+      break
+    } catch {
+      if (wait === null) console.error('Test desk could not send a welcome payment')
+      else await new Promise((resolve) => setTimeout(resolve, wait))
+    }
+  }
   if (request) await s.db.update(deskGifts).set({ requestId: request }).where(eq(deskGifts.wallet, wallet))
   else if (!fallback || !(await faucet(s, wallet, ['usdc']))) return
   const account = await s.chain.associatedTokenAccount(wallet, USDC_MINT, TOKEN_PROGRAM)
