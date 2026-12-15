@@ -7,9 +7,13 @@ import { persistOptions, queryClient } from '@/lib/api'
 import { applyTheme, prefs, watchTheme } from '@/lib/prefs'
 
 import { RecoverScreen } from '@/ui/recover-screen'
+import { registerTestWallet } from '@/wallets/test-wallet'
 import { routeTree } from './routeTree.gen'
 
 import './global.css'
+
+// The Devnet test wallet joins at once, so a saved one can sign again straight after a reload.
+registerTestWallet()
 
 // Mobile Wallet Adapter and Seeker Connect join the Wallet Standard registry right after the first
 // paint (the connect list reads the registry live, so they appear as they register). Seeker Connect

@@ -23,13 +23,15 @@ import {
   withThen,
   type TestFund,
 } from '@kanjo/domain'
+import { parseResponse, sayProblem } from '@kanjo/api-client'
 import { useQuery } from '@tanstack/react-query'
 import { Link, Navigate, createFileRoute, redirect, useNavigate, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { z } from 'zod'
 
-import { queries } from '@/lib/api'
+import { api, queries } from '@/lib/api'
 import { prefs, setPrefs, useActiveWallet, usePrefs } from '@/lib/prefs'
+import { isSignedIn } from '@/lib/session'
 import { useNow, useView, useOnline } from '@/lib/view'
 import { Icon, Logo } from '@/ui/marks'
 import { ClusterChip, Credits, Label, Problem, RpcCredit } from '@/ui/parts'
@@ -153,6 +155,23 @@ function Funds({ address, then }: { address: string; then: string | undefined })
       return false
     }
   }
+  // Coinbase's Devnet faucet sends test money straight to a signed-in wallet; the faucet sites stay as the fallback.
+  const [dripping, setDripping] = useState(false)
+  const [dripIssue, setDripIssue] = useState('')
+  const canDrip = isSignedIn(address)
+  const drip = async (which: TestFund) => {
+    setDripping(true)
+    setDripIssue('')
+    try {
+      await parseResponse(api.v1.funding['test-money'].$post({ json: { wallet: address, token: which } }))
+      note(which)
+      window.setTimeout(() => void holdings.refetch(), 3_000)
+    } catch (error) {
+      setDripIssue(sayProblem(error, "Coinbase's test faucet didn't send it. Use the faucet link instead."))
+    } finally {
+      setDripping(false)
+    }
+  }
   const faucet = (which: TestFund, secondary = false) => (
     <a
       className={secondary ? 'button secondary' : 'button'}
@@ -188,6 +207,26 @@ function Funds({ address, then }: { address: string; then: string | undefined })
                 Go to Home
               </Link>
             )
+          ) : canFund && canDrip ? (
+            <>
+              <button className="button" disabled={dripping || !online} onClick={() => void drip(next)}>
+                {dripping ? <Icon name="spinner-gap" className="spin" /> : null}
+                {next === 'usdc' ? 'Get 1 test USDC' : 'Get test SOL'}
+              </button>
+              <a
+                className="button secondary"
+                href={FAUCETS[next]}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => {
+                  note(next)
+                  void copy()
+                }}
+              >
+                <Icon name="arrow-square-out" />
+                {next === 'usdc' ? 'More from Circle' : 'More from Solana'}
+              </a>
+            </>
           ) : canFund ? (
             faucet(next)
           ) : null}
@@ -236,6 +275,7 @@ function Funds({ address, then }: { address: string; then: string | undefined })
           </div>
           <p className="body-sm">{sub('sol')}</p>
         </div>
+        {dripIssue ? <Problem>{dripIssue}</Problem> : null}
         {issue ? (
           <div role="alert">
             <p>{issue}</p>
@@ -245,7 +285,11 @@ function Funds({ address, then }: { address: string; then: string | undefined })
         <Credits>
           <RpcCredit cluster="devnet" at={holdings.data?.fetchedAt} locale={view.locale} />
         </Credits>
-        {canFund && !done ? (
+        {canFund && !done && canDrip ? (
+          <p className="body-sm">
+            {next === 'usdc' ? 'Coinbase sends 1 test USDC a time, up to 10 a day.' : 'Coinbase sends a little test SOL a time, for fees.'}
+          </p>
+        ) : canFund && !done ? (
           <>
             <h3 className="title">{next === 'usdc' ? 'On Circle’s faucet' : 'On Solana’s faucet'}</h3>
             <p className="body-sm">

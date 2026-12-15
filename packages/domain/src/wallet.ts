@@ -7,7 +7,8 @@ import type { ClusterId } from './clusters'
 import type { SignInInput, SignInOutput } from './schemas'
 
 /** How a wallet reached this device; shown in the wallets sheet and used to reconnect it. */
-export type WalletVia = 'mwa' | 'seeker-connect' | 'deeplink' | 'wallet-standard' | 'privy'
+/** `test`: a Devnet key made on the phone, for trying Kanjo with no wallet app or sign-in. */
+export type WalletVia = 'mwa' | 'seeker-connect' | 'deeplink' | 'wallet-standard' | 'privy' | 'test'
 
 export type SignInProvider = 'apple' | 'google'
 export const SIGN_IN_NAMES = { apple: 'Apple', google: 'Google' } as const

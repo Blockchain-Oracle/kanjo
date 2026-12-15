@@ -23,6 +23,7 @@ import { Sheet } from '@/ui/sheet'
 import { connectWallet, isMobileWallet } from '@/wallets/connect'
 import { cancelPhoneHandoff, usePhoneHandoff } from '@/wallets/phone-qr'
 import { disconnectStandard, isRejection, useStandardWallets } from '@/wallets/standard'
+import { TEST_WALLET_NAME } from '@/wallets/test-wallet'
 
 const PrivyCreate = lazy(() => import('@/wallets/privy'))
 
@@ -51,6 +52,7 @@ function Connect() {
   const { cluster } = usePrefs()
   const wallets = useStandardWallets(cluster)
   const [phase, setPhase] = useState<Phase>({ kind: 'choose' })
+  const [trying, setTrying] = useState(false)
   const attempt = useRef(0)
   const handoff = usePhoneHandoff()
   // Which sign-ins Privy has on: Google while it is off is shown with why, never offered (plan §11.1).
@@ -174,6 +176,22 @@ function Connect() {
     }
   }
 
+  // The test wallet answers at once, so it skips the waiting sheet and goes on as a new wallet does.
+  const tryTestWallet = async (wallet: Wallet) => {
+    const id = ++attempt.current
+    setTrying(true)
+    try {
+      await connectWallet(wallet, cluster)
+      if (id !== attempt.current) return
+      void navigate({ href: then ?? '/test-funds', replace: true })
+    } catch (error) {
+      if (id !== attempt.current) return
+      setPhase({ kind: 'failed', message: `The test wallet didn't open. ${sayProblem(error, 'Try again.')}` })
+    } finally {
+      setTrying(false)
+    }
+  }
+
   const cancel = () => {
     if (phase.kind !== 'connecting') return
     attempt.current += 1
@@ -182,7 +200,8 @@ function Connect() {
     setPhase({ kind: 'rejected', by: 'you' })
   }
 
-  const browserWallets = wallets.filter((wallet) => !isMobileWallet(wallet))
+  const testWallet = wallets.find((wallet) => wallet.name === TEST_WALLET_NAME)
+  const browserWallets = wallets.filter((wallet) => !isMobileWallet(wallet) && wallet !== testWallet)
   const phoneWallet = wallets.find(
     (wallet) => wallet.name === SolanaMobileWalletAdapterWalletName || wallet.name === SolanaMobileWalletAdapterRemoteWalletName,
   )
@@ -215,9 +234,23 @@ function Connect() {
         {billKind ? (
           <ReceivingSummary kind={billKind} />
         ) : (
-          <p className="body-sm">Use a Solana wallet you already have, or sign in to create or recover a Kanjo wallet.</p>
+          <p className="body-sm">
+            {testWallet
+              ? 'Try Kanjo with a test wallet and test money, use a Solana wallet you have, or sign in to create one.'
+              : 'Use a Solana wallet you already have, or sign in to create or recover a Kanjo wallet.'}
+          </p>
         )}
         <div className="options">
+          {testWallet ? (
+            <WayButton
+              glyph="drop"
+              title="Try a test wallet"
+              sub="Made in this browser. No extension or sign-in."
+              chip="Devnet"
+              disabled={trying}
+              onClick={() => void tryTestWallet(testWallet)}
+            />
+          ) : null}
           {browserWallets.length ? (
             browserWallets.map((wallet) => (
               <WayButton

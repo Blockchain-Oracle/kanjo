@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { SOL_MINT } from '../chain/service'
 import { cardOrders, requests } from '../db/schema'
 import { describe, reconcile } from '../funding/delivery'
+import { requestTestMoney } from '../funding/faucet'
 import { method, sourceIp } from '../funding/providers'
 import { authentic } from '../funding/signing'
 import { ApiError, badRequest, notFound, unauthorized } from '../lib/errors'
@@ -175,6 +176,18 @@ export function fundingRoutes(s: Services) {
         .returning()
       return c.json({ order: describe(started ?? reserved), url })
     })
+    // Devnet test money from Coinbase's faucet, for a wallet this session holds.
+    .post(
+      '/funding/test-money',
+      auth,
+      valid('json', z.object({ wallet: scope.shape.wallet, token: z.enum(['usdc', 'sol']) }).strict()),
+      async (c) => {
+        const { wallet, token } = c.req.valid('json')
+        assertOwner(c.var.session.wallets, wallet)
+        writes.take(wallet)
+        return c.json(await requestTestMoney(s.config, wallet, token))
+      },
+    )
     .post('/funding/check', auth, valid('json', scope.extend({ id: orderId })), async (c) => {
       const { wallet, cluster, id } = c.req.valid('json')
       assertOwner(c.var.session.wallets, wallet)
