@@ -1,0 +1,184 @@
+[data-currency][aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+[data-currency] svg {
+  transition: rotate 0.2s ease;
+}
+#currency-picker {
+  --face: #1c1c1a;
+  --ink-choice: #f5f3ea;
+  --dim-choice: #b9b8af;
+  --rim: #f5f3ea30;
+  --wash: #ffffff10;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 6px;
+  overflow: hidden;
+  width: min(318px, 100vw - 28px);
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  height: fit-content;
+  border: 1px solid var(--rim);
+  border-radius: 24px;
+  background: var(--face);
+  color: var(--ink-choice);
+  text-align: left;
+  font:
+    450 16px/1.22 'Google Sans Flex',
+    Arial,
+    sans-serif;
+  letter-spacing: -0.02em;
+  box-shadow:
+    0 18px 56px #0004,
+    0 4px 10px #0002;
+  color-scheme: dark;
+}
+#currency-picker.ivory {
+  --face: #faf9f3;
+  --ink-choice: #181817;
+  --dim-choice: #605f59;
+  --rim: #0002;
+  --wash: #1717150d;
+  color-scheme: light;
+}
+#currency-picker[open] {
+  display: flex;
+  flex-direction: column;
+  animation: currency-in 0.16s ease-out;
+}
+#currency-picker::backdrop {
+  background: #0002;
+  backdrop-filter: none;
+}
+#currency-picker .currency-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 3px 13px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid var(--rim);
+  font-size: 15px;
+  font-weight: 550;
+}
+#currency-picker button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font:
+    400 24px/1 Arial,
+    sans-serif;
+  color: var(--dim-choice);
+  display: grid;
+  place-items: center;
+}
+#currency-picker button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+}
+#currency-picker .currency-options {
+  flex: 1 1 auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  outline: none;
+  scrollbar-width: thin;
+}
+#currency-picker [role='option'] {
+  display: grid;
+  grid-template-columns: 24px 1fr auto 18px;
+  gap: 11px;
+  align-items: center;
+  min-height: var(--row-height, 46px);
+  padding: 6px 13px;
+  cursor: pointer;
+  border-radius: 14px;
+  -webkit-tap-highlight-color: transparent;
+}
+#currency-picker img {
+  width: 24px;
+  height: 24px;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+  margin: 0;
+  box-shadow: 0 0 0 1px var(--rim);
+}
+#currency-picker small {
+  color: var(--dim-choice);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  font-weight: 510;
+}
+#currency-picker svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  visibility: hidden;
+}
+#currency-picker [aria-selected='true'] {
+  background: var(--ink-choice);
+  color: var(--face);
+  font-weight: 570;
+}
+#currency-picker [aria-selected='true'] small {
+  color: inherit;
+  opacity: 0.75;
+}
+#currency-picker [aria-selected='true'] svg {
+  visibility: visible;
+}
+#currency-picker .currency-options:focus-visible .pointed[aria-selected='false'] {
+  box-shadow: inset 0 0 0 2px var(--ink-choice);
+}
+@media (hover: hover) {
+  #currency-picker [aria-selected='false']:hover,
+  #currency-picker button:hover {
+    background: var(--wash);
+  }
+}
+@media (max-width: 600px) {
+  #currency-picker {
+    width: 100%;
+    max-height: calc(100dvh - 16px);
+    margin: auto 0 0;
+    border-radius: 28px 28px 0 0;
+    border-width: 1px 0 0;
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+  }
+  #currency-picker::backdrop {
+    background: #0008;
+    backdrop-filter: blur(3px);
+  }
+  #currency-picker .currency-head {
+    font-size: 20px;
+    letter-spacing: -0.035em;
+    padding-bottom: 6px;
+  }
+  #currency-picker [role='option'] {
+    min-height: 52px;
+    font-size: 17px;
+  }
+}
+@keyframes currency-in {
+  from {
+    opacity: 0;
+    translate: 0 5px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #currency-picker[open] {
+    animation: none;
+  }
+  [data-currency] svg {
+    transition: none;
+  }
+}

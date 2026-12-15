@@ -31,6 +31,11 @@
   justify-content: space-between;
   z-index: 5;
 }
+.kj-header > a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
 .kj-header .kj-brand {
   font-size: 1.95rem;
 }
@@ -82,12 +87,10 @@
   background: color-mix(in srgb, var(--kj-fg) 89%, var(--kj-page));
 }
 .kj-secondary {
-  background: var(--kj-page);
-  border: 1px solid color-mix(in srgb, var(--kj-fg) 19%, transparent);
+  background: var(--kj-inset);
 }
 .kj-secondary:hover {
-  background: var(--kj-raised);
-  border-color: currentColor;
+  background: color-mix(in srgb, var(--kj-fg) 12%, var(--kj-page));
 }
 .kj-get {
   position: relative;
@@ -452,30 +455,178 @@
   flex-wrap: wrap;
 }
 .kj-footer nav {
-  gap: 12px 26px;
+  gap: 0 26px;
   flex-wrap: wrap;
 }
-.kj-demo {
-  grid-template-columns: 50% 43%;
+.kj-footer a {
+  display: inline-flex;
   align-items: center;
+  min-height: 44px;
+}
+.kj-demo {
+  /* The text sits beside the receipts, a little above their middle so the buttons stay on a laptop's first screen. */
+  grid-template: 'head receipts' 2fr 'steps receipts' 3fr / 46% 47%;
+  align-items: start;
   padding-block: 60px;
 }
-.kj-phone {
+.kj-demo-head {
+  grid-area: head;
+  align-self: end;
+}
+.kj-demo-steps {
+  grid-area: steps;
+}
+/* Each sentence fits its column on one line. */
+.kj-demo h1 {
+  font-size: clamp(32px, 3.6vw, 58px);
+  font-weight: 500;
+  letter-spacing: -0.049em;
+}
+.kj-demo h1 span {
   display: block;
-  border-radius: 22px;
-  overflow: hidden;
-  width: min(100%, 350px);
-  margin: auto;
-  box-shadow: var(--shade);
-  cursor: zoom-in;
+}
+.kj-demo-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 18px;
+}
+.kj-demo-tags .kj-label {
+  margin: 0;
+}
+.kj-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 100px;
+  font-size: 13px;
+  font-weight: 540;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.kj-test {
+  background: #f4ebd8;
+  color: #7a4a08;
+}
+.kj-paid {
+  background: #e5f4e9;
+  color: #116843;
+}
+.dark .kj-test {
+  background: #302819;
+  color: #ead09c;
+}
+.dark .kj-paid {
+  background: #143422;
+  color: #99dfb6;
+}
+.kj-receipts {
+  grid-area: receipts;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: clamp(12px, 3.6vw, 52px);
+  border-radius: 32px;
+  background: var(--kj-inset);
+  overflow: clip;
+}
+.kj-receipt {
+  padding: 24px;
+  border-radius: 28px;
+  background: var(--kj-raised);
+  box-shadow:
+    0 1px 3px #17160e0a,
+    0 30px 60px -24px #18150930;
+  font-size: 15px;
+}
+.dark .kj-receipts {
+  background: var(--kj-raised);
+}
+.dark .kj-receipt {
+  background: var(--kj-inset);
+  box-shadow: none;
+  --kj-line: #3b3b37;
+}
+.kj-receipt header,
+.kj-receipt footer,
+.kj-receipt dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.kj-receipt h2 {
+  font-size: 17px;
+  font-weight: 540;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+}
+.kj-receipt strong {
+  display: block;
+  margin-block: 10px 2px;
+  font-size: 40px;
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+.kj-receipt strong + small {
+  margin-bottom: 14px;
+}
+.kj-receipt dl > div {
+  padding-block: 11px;
+  border-top: 1px solid var(--kj-line);
+}
+.kj-receipt dt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.kj-receipt img {
+  flex: none;
+  border-radius: 50%;
+}
+.kj-receipt small {
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--kj-muted);
+}
+.kj-receipt small a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.kj-receipt dd {
+  white-space: nowrap;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.kj-receipt dl > div:last-child:not(:first-child) {
+  font-weight: 600;
+}
+.kj-receipt dl > div:last-child:not(:first-child) dd {
+  font-weight: 600;
+}
+.kj-receipt footer {
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--kj-line);
+  font-size: 13px;
+  color: var(--kj-muted);
 }
 .kj-demo ol {
+  margin: 28px 0 0 1.4em;
   list-style: decimal;
-  margin: 25px 0 25px 1em;
 }
 .kj-demo li {
-  padding: 6px;
-  line-height: 1.58;
+  padding: 4px 6px;
+  line-height: 1.5;
+}
+.kj-demo li::marker {
+  color: var(--kj-muted);
 }
 .kj-demo .kj-requirement {
   font-size: 15px;
@@ -502,6 +653,14 @@
     width: 30vw;
   }
 }
+@media (min-width: 861px) and (max-width: 1040px) {
+  .kj-receipts {
+    padding: 16px;
+  }
+  .kj-receipt {
+    padding: 18px;
+  }
+}
 @media (max-width: 860px) {
   .kj-site {
     --edge: max(20px, 5vw);
@@ -525,7 +684,7 @@
     margin-left: auto;
   }
   .kj-header .kj-cta {
-    min-height: 42px;
+    min-height: 44px;
     padding-inline: 15px;
     font-size: 14px;
     gap: 6px;
@@ -601,6 +760,29 @@
     padding-block: 44px;
     row-gap: 30px;
   }
+  .kj-demo {
+    grid-template: 'head' 'receipts' 'steps' / minmax(0, 1fr);
+    padding-block: 28px 44px;
+    row-gap: 24px;
+  }
+  .kj-demo h1 {
+    font-size: clamp(29px, 7.6vw, 48px);
+  }
+  .kj-demo p {
+    margin-top: 14px;
+  }
+  .kj-demo ol {
+    margin-top: 0;
+  }
+  .kj-receipts {
+    border-radius: 28px;
+  }
+  .kj-receipt {
+    padding: 18px;
+    border-radius: 20px;
+    font-size: 14px;
+    box-shadow: 0 1px 3px #17160e0a;
+  }
   .kj-tour article > div:first-child {
     width: min(100%, 510px);
     margin-inline: auto;
@@ -632,7 +814,30 @@
     align-items: start;
   }
 }
+@media (max-width: 450px) {
+  /* Five links as three and two, so none sits alone. */
+  .kj-footer nav {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
+  }
+}
 @media (max-width: 374px) {
+  /* A row with a note gives its amount a line of its own. */
+  .kj-receipts {
+    padding: 8px;
+  }
+  .kj-receipt {
+    padding: 14px;
+    font-size: 13px;
+  }
+  .kj-receipt dl > div {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+  .kj-receipt dd {
+    margin-left: auto;
+  }
   .kj-header .kj-cta svg:first-child {
     display: none;
   }

@@ -4,28 +4,25 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="canonical" href="https://kanjo.84.46.247.92.sslip.io/" />
+    <link rel="canonical" href="https://kanjo.84.46.247.92.sslip.io/explore.html" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://kanjo.84.46.247.92.sslip.io/" />
-    <meta property="og:title" content="Kanjo — A Solana wallet for payments and investing" />
+    <meta property="og:url" content="https://kanjo.84.46.247.92.sslip.io/explore.html" />
+    <meta property="og:title" content="Explore Kanjo — Payments, Shop, markets and your wallet" />
     <meta property="og:description" content="Get paid in USDC by friends or at your counter, pay with your tokens, and hold or trade crypto and tokenized stocks." />
     <meta property="og:image" content="https://kanjo.84.46.247.92.sslip.io/icon-512.png" />
     <meta name="twitter:card" content="summary" />
     <meta name="theme-color" content="#111110" />
-    <title>Kanjo — A Solana wallet for payments and investing</title>
+    <title>Explore Kanjo — Payments, Shop, markets and your wallet</title>
     <meta
       name="description"
       content="Get paid in USDC by friends or at your counter, pay with your tokens, and hold or trade crypto and tokenized stocks."
     />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wdth,wght@6..144,25..151,1..1000&amp;display=swap"
-      rel="stylesheet"
-    />
+    <link href="/landing/fonts.css" rel="stylesheet" />
     <link href="/landing/landing.css" rel="stylesheet" />
+    <script defer src="/landing/currency.js"></script>
     <script src="/landing/landing.js" defer></script>
-  </head>
+    <link rel="stylesheet" href="/landing/currency.css">
+</head>
   <body>
     <svg width="0" height="0" aria-hidden="true" class="symbols">
       <symbol id="mark" viewBox="0 0 24 24">
@@ -39,14 +36,14 @@
     <a class="skip" href="#payments">Skip to walkthroughs</a>
     <header id="mast">
       <div class="bar">
-        <a class="brand" href="#top" aria-label="Kanjo home"
+        <a class="brand" href="/" aria-label="Kanjo home"
           ><svg aria-hidden="true"><use href="#mark" /></svg>Kanjo</a
         >
         <nav id="links" aria-label="Explore Kanjo">
           <a href="#payments">Payments</a><a href="#shop">Shop</a><a href="#markets">Markets</a
           ><a href="#wallet">Wallet</a><a href="/docs">Help</a>
         </nav>
-        <a class="pill" href="https://app.kanjo.84.46.247.92.sslip.io/"
+        <a class="pill" href="{{wallet}}"
           >Try Kanjo <svg class="icon" aria-hidden="true"><use href="#out" /></svg
         ></a>
         <button id="menu" aria-controls="links" aria-expanded="false" aria-label="Menu">
@@ -71,11 +68,11 @@
                 tokenized stocks.
               </p>
               <div class="with hero-cta">
-                <a class="pill" href="https://app.kanjo.84.46.247.92.sslip.io/"
-                  >Try with test money <svg class="icon" aria-hidden="true"><use href="#out" /></svg
+                <a class="pill" href="{{wallet}}"
+                  >Open Kanjo <svg class="icon" aria-hidden="true"><use href="#out" /></svg
                 ></a>
                 <a class="pill quiet" href="#payments"
-                  >Follow a bill
+                  >See how it works
                   <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 3v17M5 13l7 7 7-7" stroke="currentColor" stroke-width="2" fill="none" /></svg
                 ></a>
@@ -90,13 +87,10 @@
                   <span class="with title"
                     ><svg class="logo" aria-hidden="true"><use href="#mark" /></svg>Lunch with Ada</span
                   >
-                  <label class="currency"
-                    ><span id="flag"></span><span id="code"></span>
+                  <button type="button" class="currency" data-currency="Bill currency" id="currency"><span id="flag"></span><span id="code"></span>
                     <svg viewBox="0 0 16 16" class="icon" aria-hidden="true">
                       <path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" />
-                    </svg>
-                    <select id="currency" aria-label="Bill currency"></select>
-                  </label>
+                    </svg></button>
                 </div>
                 <label class="amount" id="amount"
                   ><span id="symbol"></span
@@ -113,7 +107,7 @@
                 <div class="between legend"><span>Pay with</span><span>Bill cost</span></div>
                 <div id="options"></div>
                 <button id="review" class="pill primary full"></button>
-                <div class="source">Mainnet example · CoinGecko &amp; GeckoTerminal</div>
+                <div class="source">Mainnet example · <span class="gecko">CoinGecko</span> &amp; GeckoTerminal</div>
               </div>
             </div>
             <noscript><p>Enable JavaScript to explore the examples, or use Try Kanjo to open the app.</p></noscript>
@@ -127,8 +121,8 @@
 
       <section id="payments" aria-labelledby="pay-title" class="chapter bound">
         <div class="chapter-text" data-reveal>
-          <h2 id="pay-title">One bill,<br />two receipts.</h2>
-          <p>Ada sets the price in her currency, and Tobi picks a token from his wallet.</p>
+          <h2 id="pay-title">Choose what<br />to pay with.</h2>
+          <p>Ada asks in her currency. Tobi chooses a token to spend. Ada gets USDC.</p>
           <div id="pay-steps" class="steps" role="group" aria-label="Follow a bill"></div>
         </div>
         <div class="stage" data-reveal>
@@ -180,17 +174,17 @@
         <div class="bound finish">
           <div data-reveal>
             <h2 id="start-title">Try Kanjo.</h2>
-            <p>Start with test money on Solana Devnet or switch to Mainnet for real money.</p>
+            <p>Explore markets in your currency. Connect a wallet when you’re ready to pay.</p>
             <div class="with">
-              <a class="pill" href="https://app.kanjo.84.46.247.92.sslip.io/"
+              <a class="pill" href="{{wallet}}"
                 >Open the app <svg class="icon" aria-hidden="true"><use href="#out" /></svg
               ></a>
-              <button
+              <!-- public-qr --><button
                 class="round"
                 data-open="phone"
                 data-icon="scan"
                 aria-label="Show QR code to open on your phone"
-              ></button>
+              ></button><!-- end-qr -->
             </div>
           </div>
           <div class="paper" id="setup" data-reveal></div>
@@ -199,7 +193,7 @@
     </main>
     <footer class="dark">
       <div class="bound between">
-        <a class="brand" href="#top"
+        <a class="brand" href="/"
           ><svg aria-hidden="true"><use href="#mark" /></svg>Kanjo</a
         >
         <span>Android · iOS · Web</span>

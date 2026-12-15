@@ -9,7 +9,7 @@ export default function NotFound() {
         Check the address or search the guide. If you were looking for a receipt, open Activity in Kanjo and choose the payment.
       </p>
       <nav>
-        <Link href="/">Kanjo home</Link>
+        <a href="/">Kanjo home</a>
         <Link href="/docs">Search the guide</Link>
       </nav>
     </main>

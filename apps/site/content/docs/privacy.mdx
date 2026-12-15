@@ -1,27 +1,91 @@
 ---
-title: Privacy and wallet data
-description: See what others can read, what stays on the device and which actions affect your wallet.
+title: Privacy policy
+description: What Kanjo stores, what other people can see, who receives data and how to have yours deleted.
 ---
 
-This page describes the development build. The final privacy notice and account deletion process are still in review.
+Last updated 15 December 2026. This policy covers the Kanjo apps, the web app, this website and the service behind them.
 
-## Who sees what?
+Your wallet address is your account. Kanjo doesn't ask for your name, email address or phone number. We don't show ads, add analytics or advertising trackers, or sell your data.
 
-| Action | Data involved |
-|---|---|
-| Connect a wallet | Kanjo uses the public address, network and sign-in proof to establish the session. A supported identity provider processes embedded wallet sign-in. |
-| Share a request | The link exposes the bill's note, amount, currency, recipient information, time and payment status. Keep sensitive details out of notes. |
-| Make a transfer | Solana records the signed transaction. Kanjo stores the request, attempts, verification result and receipt. A shared transaction link lets others inspect public activity. |
-| Enable notifications | A device delivery token is associated with the wallet and network. Rules and delivery history are stored on the server. |
-| Save a widget | Portfolio or market snapshots can appear outside the app. Hiding balances changes what the screen displays. |
-| Use a card provider | The selected provider handles its purchase, identity checks and payout details. Kanjo tracks the corresponding order and transfer state. |
+## What we store
+
+What we keep depends on what you do:
+
+- **Connect a wallet** — Its public address, when you first and last signed in, and a sign-in session that lasts up to 30 days.
+- **Open a test wallet** — Its address, and the test money and stock tokens we sent it.
+- **Create a request, charge or send** — The amount, currency, exchange rate, note, wallet addresses and status.
+- **Pay, refund, trade or borrow** — The transaction you approved, its amounts and costs, the receipt and any private refund note.
+- **Run a counter** — Its name, receiving wallet, currency, order names and ticket numbers.
+- **Top up by card or cash out** — The provider, country, payment method, amount and order status.
+- **Set an alert or save a basket** — Your rule, the readings behind it and its history, or the basket's name, stocks and weights.
+- **Turn on notifications** — Your device's delivery token, platform, notification choices and time zone offset.
+
+We use this data to run the feature you chose, show your history, prevent abuse and fix problems.
+
+We never receive your recovery phrase or private keys. Card numbers and bank details go to the card or payout provider, not to Kanjo.
+
+### Your IP address
+
+We use your IP address to limit abuse. Our servers and hosting provider can also record it in technical logs. When you open a card top-up or cash-out, we send it to MoonPay to suggest your country. When you start a checkout, the provider you chose receives it too.
+
+## What other people can see
+
+- **Anyone with a request link** can see its note, amount, currency, shortened receiving address and status. Once it's paid, they can open the receipt, which shows both full wallet addresses and the transaction. Leave private details out of notes.
+- **Anyone with a basket link** can see the basket's name, stocks and weights until you choose **Stop sharing**.
+- **Everyone** can see transactions on Solana. They are public and permanent, and Kanjo can't edit or remove them.
+- **Anyone looking at your phone** may see amounts in widgets and notifications. Use **Hide balances** and your phone's notification settings to limit this.
+
+## Who receives data
+
+We share only what each service needs to do its job.
+
+- **Privy** — Your Google or Apple sign-in, if you use one to create a wallet. Privy holds that sign-in for Kanjo.
+- **Helius and public Solana nodes** — Wallet addresses and transactions, to read balances and send payments.
+- **CoinGecko** — The tokens you look up and, for profit and loss on Home, your wallet address.
+- **Jupiter, and Raydium on Devnet** — The wallet address, tokens and amounts for a swap, trade or loan.
+- **Coinbase and MoonPay** — Your wallet address, country, amount, payment method and IP address when you top up or cash out. They collect your identity and payment details under their own policies. Coinbase also receives your wallet address when its free faucet sends you test money on Devnet.
+- **Expo, Google and Apple** — Your device's delivery token and the notification text.
+- **Backblaze** — Copies of our database backups.
+- **Our hosting provider** — Everything our servers store and process.
+
+These companies may process data outside your country. We may also disclose data when the law requires it, or to investigate fraud or abuse.
+
+## What stays on your device
+
+Your preferences, drafts, saved recipients and recent balances are kept in the app or browser. So are the names you add when you split a bill, but a message you share with your friends includes them. A Devnet test wallet's key is kept there too. Deleting the app or clearing your browser data can erase it for good.
+
+Kanjo uses the camera, a photo you choose or NFC to read payment codes. Images are read on your device and aren't uploaded.
 
 ## Wallet access
 
-Before changing devices, confirm how to access the same wallet again. For a supported embedded wallet on the web, **You → Export recovery key** opens the provider's private export screen. Keep recovery material private. For a connected external wallet, use its own recovery controls.
+Before changing devices, confirm how to access the same wallet again. If you created your wallet with Google, open Kanjo on the web and choose **You → Export recovery key**. Privy shows the key on its own private screen. Keep recovery material private. For a wallet you connected from another app, use that app's recovery controls.
 
-## Manage your data
+## How long we keep data
 
-Use **You → Export activity** for a CSV. Check the file before sharing. Pause alerts, disable notifications or remove widgets you no longer want. **Disconnect wallet** ends the connection on this device. It leaves past transfers and server records in place. Self-service deletion is still in development.
+We keep account and payment records until you ask us to delete them, unless we need them for the reasons below. Sign-in sessions end after 30 days. Daily backups are replaced as new ones are made, so deleted data can remain in them for about 30 days.
 
-[Wallet setup](/docs/setup) · [Use of this build](/docs/terms)
+## Delete your data
+
+Some data you can remove yourself. Turn off notifications to remove your device's delivery token, and choose **Stop sharing** to close a basket link. Disconnecting a wallet ends the connection on your device but doesn't delete our records.
+
+To delete your account, contact us with your wallet address. We'll ask you to prove you control the wallet. We never ask for a recovery phrase. Within 30 days we'll delete your account, sessions, alerts, baskets, counters, notes and device tokens.
+
+We may keep payment records that the other person in a payment relies on, or that we need for legal duties, fraud prevention or a dispute. We'll tell you what we keep.
+
+**If you created your wallet with Google or Apple, move your assets to another wallet or export its recovery key first.** Deleting that sign-in can permanently lock you out of the wallet and anything in it.
+
+You can also ask for a copy of your data or a correction. **Activity → Export activity** gives you your payment history as a CSV at any time.
+
+## Age
+
+Kanjo is for people aged 18 or older. We don't knowingly collect data from anyone younger. Tell us if you think we have, and we'll delete it.
+
+## Changes
+
+If we change this policy, we'll update the date above. We'll give notice in the app before a change that affects how we use data you've already given us.
+
+## Contact
+
+<Contact />
+
+[Terms of use](/docs/terms) · [Wallet setup](/docs/setup)

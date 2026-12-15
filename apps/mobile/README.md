@@ -1,63 +1,58 @@
-# mobile
+# Kanjo for Android and iOS
 
-This is an [Expo](https://expo.dev) development-client app template for Solana Mobile wallets. It uses
-[@solana/kit](https://www.solanakit.com/) and [@wallet-ui/react-native-kit](https://wallet-ui.dev/) to connect to a
-mobile wallet, read account state, and run example wallet actions.
+Kanjo is a Solana wallet for payments and investing. The Expo and React Native app lets you follow a market in your own currency, request USDC and review a payment before you sign.
 
-## Technologies
+The app started from the official [Expo Kit Wallet template](https://github.com/solana-mobile/templates/tree/main/mobile/expo-kit-wallet). The [NOTICE](NOTICE) records the CLI command and template revision. The template's [Apache 2.0 license](LICENSE) is included here.
 
-- [@solana/kit](https://www.solanakit.com/)
-- [@wallet-ui/react-native-kit](https://wallet-ui.dev/)
-- [Expo](https://expo.dev)
-- [HeroUI Native](https://heroui.com/docs/native)
-- [Uniwind](https://uniwind.dev/) (Tailwind CSS for React Native)
+## Run on Android
 
-## Included wallet flows
+Follow the [workspace setup](../../README.md#run-locally) to start the API, web wallet and help site. Verify the local API at [localhost:8787/health](http://localhost:8787/health). The example below assumes Vite on port 5173 and the help site on 3000. Use JDK 17, the Android SDK, and an arm64 device or emulator. The native wallet modules require a development build.
 
-- Connect and disconnect a mobile wallet.
-- Read the connected account balance and recent activity for the selected cluster.
-- Show the connected wallet's primary `.skr` domain and a "Seeker verified" badge when it holds a Seeker Genesis Token.
-- Sign a message with the connected account.
-- Sign a memo transaction.
-- Sign a Solana Sign-In payload.
-- Sign and submit a memo transaction after checking the connected account can pay the transaction fee.
+From the repository root, run the following with one device connected.
 
-## Get started
+```sh
+cd apps/mobile
+adb reverse tcp:8787 tcp:8787
+adb reverse tcp:5173 tcp:5173
+adb reverse tcp:3000 tcp:3000
+EXPO_PUBLIC_API_URL=http://localhost:8787 \
+EXPO_PUBLIC_SHARE_ORIGIN=http://localhost:5173 \
+EXPO_PUBLIC_KANJO_SITE_URL=http://localhost:3000 \
+npx expo run:android
+```
 
-1. Install dependencies.
+These are [public settings](.env.example). Expo includes them in the app. Keep provider keys on the API server. The API's `APP_ORIGIN` must match the wallet identity in [app.json](app.json) under `extra.appOrigin`. The share origin determines where a bill opens. If you scan from a second phone, both phones need to be able to reach the web and API addresses.
 
-   ```bash
-   npm install
-   ```
+## Check the wallet flow on Android
 
-2. Build and run the Android development client.
+Use a Devnet-compatible wallet app, or Fake Wallet on an emulator. **Mainnet uses real assets.** A fresh installation defaults to Mainnet for an external wallet.
 
-   ```bash
-   npm run android
-   ```
+1. Choose **Connect wallet** on the welcome screen. Close the drawer to reach Home. Tap the network in the top bar and select **Devnet**.
+2. Choose **Connect wallet → Choose a wallet app**. Select your wallet and review the sign-in. On a certified Seeker you can also choose **Seed Vault**.
+3. Choose **Add money → Devnet faucet → Drip test tokens**. Wait for test USDC and SOL. If the faucet is unavailable, the drawer links to the Circle and Solana faucets.
+4. In a separate browser, open the [web wallet](../web/README.md), choose **Continue with a test wallet** and create a small USD bill under **Get paid → Friend**. Check that the recipient differs from your Android address. Copy the link.
+5. On Android, choose **Pay → Paste link** or scan the QR. Confirm Devnet, the recipient, USDC amount and fees. Review the separate transaction in the wallet app. After approval, compare the receipt in **Activity** on both devices with the transaction in Explorer.
 
-This template depends on native modules and `expo-dev-client`, so use a development build instead of Expo Go.
+For a quick preview, **Continue with a test wallet** creates or reopens a local Devnet wallet. That option skips the external wallet handoff. Test assets have no cash value and funding depends on the server's test funds.
 
-You can start developing by editing the files inside the `src` directory. Expo Router routes live in `src/app`, and
-feature code lives in `src/features`.
+[Android wallet adapter and Seed Vault](src/wallets/platform.android.ts) · [Scanner](src/app/scan.tsx) · [Widgets](src/widgets) · [Payment records](../../.github/devnet.md)
 
-## Wallet and network notes
+## Run on iOS
 
-- Devnet and Testnet have default RPC URLs. Localhost and Mainnet are disabled until you add an RPC URL in
-  Settings > Cluster.
-- The `.skr` domain and Seeker Genesis Token lookups always read from mainnet through the public
-  `https://api.mainnet-beta.solana.com` RPC, whichever cluster is selected.
-- The app asks the selected mobile wallet to approve connection, message signing, sign-in, transaction signing, and
-  transaction submission requests.
-- The sign-and-send demo creates a Memo Program transaction with the text entered in the app. It checks the wallet
-  balance for the estimated fee before submitting.
+Use the [simulator instructions](../site/content/docs/build/local.mdx#ios) on a Mac with Xcode and CocoaPods. iOS connects through [wallet links](src/wallets/platform.ios.ts). Available wallets depend on the network.
 
-## Learn more
+## Release signing
 
-To learn more about developing your project with Expo, look at the following resources:
+The [signing plugin](plugins/with-release-signing.js) configures Gradle during Expo prebuild. Supply `KANJO_RELEASE_STORE_FILE`, `KANJO_RELEASE_STORE_PASSWORD`, `KANJO_RELEASE_KEY_ALIAS` and `KANJO_RELEASE_KEY_PASSWORD` privately to the build process. Keep the keystore outside this checkout. Remove any local URL overrides before packaging.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Solana documentation](https://solana.com/docs): Learn how to build on Solana.
-- [Solana Kit documentation](https://www.solanakit.com/): Learn how to use the JavaScript SDK for Solana.
-- [Uniwind documentation](https://uniwind.dev/): Learn how to style your app with Tailwind CSS.
-- [Wallet UI documentation](https://wallet-ui.dev/): Learn how to build wallet-enabled Solana apps on web and mobile.
+From a clean checkout with dependencies installed, run the following from the repository root. Put the Android SDK build tools on your path for the final verification.
+
+```sh
+cd apps/mobile
+npx expo prebuild --platform android
+cd android
+./gradlew :app:assembleRelease
+apksigner verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+```
+
+Match the signing certificate to the deployed app links. Check the signed APK on a fresh device without Metro or USB forwarding and repeat the external wallet flow before distribution.

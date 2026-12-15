@@ -6,4 +6,4 @@ The README and static guide use the same exported diagram images in `apps/site/p
 node .github/diagrams/render.mjs
 ```
 
-The two banner images frame three real web app screens (Get paid, a paid Devnet receipt and the Tesla stock token) beside the landing's headline. Check both appearances before publishing.
+The two banner images frame three real web app screens (crypto markets, the NVDAx chart and a draft payment request) beside the landing's headline. Check both appearances before publishing.

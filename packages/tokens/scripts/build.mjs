@@ -23,6 +23,7 @@ import { createRequire } from 'node:module'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
+import { widenSpaces } from '../../../apps/mobile/scripts/space-width.mjs'
 
 const require = createRequire(import.meta.url)
 const here = dirname(fileURLToPath(import.meta.url))
@@ -358,7 +359,7 @@ const outputs = [
   ['apps/web/src/styles/tokens.css', webCss],
   ['apps/mobile/src/tokens.css', nativeCss],
 ]
-const binaries = [...WEB_FONTS, ...NATIVE_FONTS].map((f) => [f.to, require.resolve(f.from)])
+const binaries = [...WEB_FONTS, ...NATIVE_FONTS]
 
 const sha = (buf) => createHash('sha256').update(buf).digest('hex')
 const drift = []
@@ -373,9 +374,11 @@ for (const [file, text] of outputs) {
     await writeFile(path, text)
   }
 }
-for (const [file, source] of binaries) {
+for (const { to: file, from, family } of binaries) {
   const path = join(root, file)
-  const want = await readFile(source)
+  const want = await readFile(require.resolve(from))
+  // Native text shaping tightens spaces in Google Sans Flex. Keep the same metrics in CI and local builds.
+  if (family === SANS) widenSpaces(want, file)
   if (check) {
     const current = await readFile(path).catch(() => null)
     if (!current || sha(current) !== sha(want)) drift.push(file)

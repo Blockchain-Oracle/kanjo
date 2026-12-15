@@ -15,7 +15,7 @@ export const RATE_LOCK_MS = 15 * MINUTE_MS
  * The oldest CoinGecko rate a new request may be priced from. Separate from the 15-minute lock:
  * the lock is how long a priced request holds; this is how old the price may be when it's set.
  * `/simple/price` refreshes every 20 s on CoinGecko's side, so 5 minutes only trips when CoinGecko
- * itself is behind or unreachable, and then no request is priced (Codex pre-mortem S01 #2).
+ * itself is behind or unreachable, and then no request is priced.
  */
 export const RATE_MAX_AGE_MS = 5 * MINUTE_MS
 /** A source time this far ahead of our clock is accepted (clock skew); further is refused. */

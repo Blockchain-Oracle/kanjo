@@ -1,5 +1,5 @@
 import { llms, loader } from 'fumadocs-core/source';
-import { appUrl, docsRoute } from './shared';
+import { appUrl, docsRoute, supportEmail } from './shared';
 import { defineDocs } from 'fumadocs-mdx/macro';
 import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
 
@@ -24,6 +24,7 @@ export const source = loader({
 function guideMarkdown(text: string) {
   return text
     .replaceAll('<OpenWebApp />', '[Open Kanjo on the web](' + appUrl + ')')
+    .replaceAll('<Contact />', 'Email [' + supportEmail + '](mailto:' + supportEmail + ').')
     .replace(
       /<Capture screen="([\w-]+)"( phone)? caption="([^"]+)" \/>/g,
       (_, screen, phone, caption) => '[' + caption + '](/screens/' + screen + (phone ? '-390' : '-1920') + '.webp)',

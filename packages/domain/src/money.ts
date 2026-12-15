@@ -94,7 +94,7 @@ export type RateProblem = 'missing' | 'not-positive' | 'future' | 'stale'
 
 /**
  * Whether a rate may price a new request now. A request is never priced from a stale fallback,
- * a missing value or a time from the future (Codex pre-mortem S01 #2).
+ * a missing value or a time from the future.
  */
 export function rateProblem(
   rate: { value: string | number | null | undefined; sourceAt: string | number | Date | null | undefined },

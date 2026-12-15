@@ -126,10 +126,10 @@ export default function Welcome() {
           <WelcomeArt />
           <View accessibilityRole="header">
             <T role="welcome" numberOfLines={1}>
-              Ask in your money.
+              Your Solana wallet.
             </T>
             <T role="welcome" numberOfLines={1}>
-              Get paid in any token.
+              Pay and invest.
             </T>
           </View>
         </View>

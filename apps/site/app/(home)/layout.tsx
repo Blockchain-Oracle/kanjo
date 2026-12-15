@@ -8,7 +8,7 @@ import './site.css';
 function Navigation() {
   return (
     <nav aria-label="Main">
-      <Link href="/#payments">Features</Link>
+      <a href="/explore.html#payments">Features</a>
       <Link href="/demo">Checkout</Link>
       <Link href="/docs/build">Docs</Link>
       <Link href="/docs">Help</Link>
@@ -23,9 +23,9 @@ export default function Layout({ children }: LayoutProps<'/'>) {
         Skip to content
       </a>
       <header className="kj-header kj-wrap">
-        <Link href="/" aria-label="Kanjo home">
+        <a href="/" aria-label="Kanjo home">
           <Brand />
-        </Link>
+        </a>
         <Navigation />
         <GetKanjo />
         <Menu>
@@ -34,9 +34,9 @@ export default function Layout({ children }: LayoutProps<'/'>) {
       </header>
       <main id="content">{children}</main>
       <footer className="kj-wrap kj-footer">
-        <Link href="/">
+        <a href="/">
           <Brand />
-        </Link>
+        </a>
         <nav aria-label="Footer">
           <Link href="/docs/install">Install</Link>
           <Link href="/docs">Help center</Link>

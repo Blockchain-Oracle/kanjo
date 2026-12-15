@@ -2,7 +2,7 @@
 //
 // `expo prebuild --clean` regenerates android/, so the signing setup lives here rather than in a
 // hand-edited build.gradle. Nothing secret is written: Gradle reads the keystore path and passwords
-// from the environment when it builds (see AGENTS.md § Commands). A release build without them stops
+// from the environment when it builds (see apps/mobile/README.md). A release build without them stops
 // with a clear error instead of quietly falling back to the debug key, which would change the APK's
 // signature and break App Links and updates.
 const { withAppBuildGradle } = require('expo/config-plugins')
@@ -26,7 +26,7 @@ tasks.configureEach { task ->
     if (task.name == 'packageRelease' || task.name == 'bundleRelease') {
         task.doFirst {
             if (!System.getenv('KANJO_RELEASE_STORE_FILE')) {
-                throw new GradleException('Release builds need KANJO_RELEASE_STORE_FILE, KANJO_RELEASE_STORE_PASSWORD, KANJO_RELEASE_KEY_ALIAS and KANJO_RELEASE_KEY_PASSWORD (see AGENTS.md).')
+                throw new GradleException('Release builds need KANJO_RELEASE_STORE_FILE, KANJO_RELEASE_STORE_PASSWORD, KANJO_RELEASE_KEY_ALIAS and KANJO_RELEASE_KEY_PASSWORD (see apps/mobile/README.md).')
             }
         }
     }

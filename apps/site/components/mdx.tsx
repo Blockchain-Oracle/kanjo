@@ -1,4 +1,4 @@
-import { appUrl } from '@/lib/shared';
+import { appUrl, supportEmail } from '@/lib/shared';
 import { Capture, Diagram } from './guide';
 import defaultMdxComponents from 'fumadocs-ui/mdx';
 import type { MDXComponents } from 'mdx/types';
@@ -9,6 +9,11 @@ export function getMDXComponents(components?: MDXComponents) {
     Capture,
     Diagram,
     OpenWebApp: () => <a href={appUrl}>Open Kanjo on the web</a>,
+    Contact: () => (
+      <p>
+        Email <a href={'mailto:' + supportEmail}>{supportEmail}</a>.
+      </p>
+    ),
     ...components,
   } satisfies MDXComponents;
 }

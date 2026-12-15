@@ -36,7 +36,7 @@ function Sidebar({ current }: { current: string }) {
       <div>
         <strong>{developer ? 'Examples' : 'Resources'}</strong>
         {developer ? <Link href="/docs/payments">Payment guide</Link> : <Link href="/docs/build">Developer docs</Link>}
-        <Link href="/demo">Devnet checkout</Link>
+        <Link href="/demo">Recorded checkout</Link>
         <a href={appUrl}>
           Open Kanjo <Icon name="external" size={15} />
         </a>
@@ -55,9 +55,9 @@ function GuideHeader({ current }: { current: string }) {
           <Sidebar current={current} />
         </Menu>
         <div className="guide-brand">
-          <Link href="/" aria-label="Kanjo home">
+          <a href="/" aria-label="Kanjo home">
             <Brand />
-          </Link>
+          </a>
           <Link href={developer ? '/docs/build' : '/docs'}>{developer ? 'Docs' : 'Help'}</Link>
         </div>
         {!home && <GuideSearch />}
@@ -80,7 +80,7 @@ function HelpCenter() {
         <h1>How can we help?</h1>
         <GuideSearch full />
         <nav aria-label="Popular guides">
-          <Link href="/docs/setup#get-devnet-test-funds">Get test funds</Link>
+          <Link href="/docs/setup">Set up a wallet</Link>
           <Link href="/docs/payments#request-money">Request USDC</Link>
           <Link href="/docs/markets#preview-a-swap">Swap tokens</Link>
         </nav>

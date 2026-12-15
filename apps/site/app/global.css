@@ -202,8 +202,8 @@ summary:focus-visible {
 .kj-menu button {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
 }
 .kj-menu dialog {

@@ -17,7 +17,7 @@
     "typecheck": "tsc --noEmit"
   },
   "displayName": "Kanjo",
-  "description": "Kanjo for Android and iOS: ask in your currency, get paid in USDC on Solana.",
+  "description": "Kanjo is a Solana wallet for payments and investing on Android and iOS.",
   "main": "./index.js",
   "version": "0.0.0",
   "dependencies": {

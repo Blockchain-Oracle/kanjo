@@ -3,7 +3,7 @@
  * wallets show `raw × multiplier`: NVDAx's account with 80,910.69 base tokens shows 81,138.86.
  * The issuer schedules changes (a split, a dividend) with `newMultiplier` at a Unix time.
  *
- * Rules (Codex pre-mortem S01 #9):
+ * Rules for reading scaled amounts:
  * - cache the mint's raw config, never a derived multiplier, and apply the schedule at every read;
  * - a config that can't be read is unknown, never treated as 1;
  * - everything is exact: the multiplier is a decimal string from RPC, amounts are bigints.

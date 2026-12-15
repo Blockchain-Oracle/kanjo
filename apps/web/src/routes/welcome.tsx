@@ -80,8 +80,8 @@ function Welcome() {
             ))}
           </div>
           <h1 className="title-lg screen-title">
-            Ask in your money. <br />
-            Get paid in any token.
+            Your Solana wallet. <br />
+            Pay and invest.
           </h1>
         </div>
         <div className="stack-sm">

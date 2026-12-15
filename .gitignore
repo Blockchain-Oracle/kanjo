@@ -5,6 +5,12 @@ CLAUDE.md
 context/
 refs/
 preview/
+# Temporary scripts for local API checks
+/apps/api/*.tmp.ts
+# Local store checklist and unused starter artwork
+/apps/mobile/store/dapp-store.md
+/apps/mobile/og-image.png
+/apps/web/og-image.png
 
 # Secrets: never committed
 .env

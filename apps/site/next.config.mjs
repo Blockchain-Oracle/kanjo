@@ -4,7 +4,10 @@ const withMDX = createMDX();
 
 /** @type {import('next').NextConfig} */
 const config = {
-  output: 'export',
+  // Nginx automatically serves index.html for /. Mirror that in next dev.
+  ...(process.env.NODE_ENV === 'development'
+    ? { rewrites: async () => [{ source: '/', destination: '/index.html' }] }
+    : { output: 'export' }),
   reactStrictMode: true,
 };
 

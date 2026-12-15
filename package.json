@@ -2,7 +2,7 @@
   "name": "kanjo",
   "private": true,
   "version": "0.0.0",
-  "description": "Ask in your currency. Get paid in USDC on Solana.",
+  "description": "Kanjo is a Solana wallet for payments and investing.",
   "workspaces": [
     "apps/*",
     "packages/*"

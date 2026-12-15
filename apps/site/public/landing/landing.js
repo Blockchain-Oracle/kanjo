@@ -135,17 +135,19 @@ function setCurrency(index) {
   payStep = 0;
   bill.currency = c;
   bill.amount = c.amount;
-  $('#currency').value = index;
+  reflectCurrency(index);
   $('#flag').innerHTML = flag(c);
   $('#code').textContent = c.code;
   $('#symbol').textContent = c.symbol;
   $('#value').value = c.amount.toFixed(c.code === 'NGN' ? 0 : 2);
   updateBill();
 }
-$('#currency').innerHTML = currencies
-  .map((c, i) => `<option value="${i}">${c.code} · ${cash(c)}</option>`)
-  .join('');
-$('#currency').onchange = (e) => setCurrency(+e.target.value);
+const currencyNames = new Intl.DisplayNames(['en'], {type:'currency'});
+const reflectCurrency = currencyPicker(
+  currencies.map(c => ({...c, name: currencyNames.of(c.code)})),
+  setCurrency,
+  flag => assets + flag + '.svg'
+);
 $('#value').oninput = (e) => {
   const value = e.target.value
     .replace(',', '.')
@@ -167,7 +169,7 @@ $('#value').onblur = (e) => {
 $('#value').onkeydown = (e) => {
   if (e.key === 'Enter') $('#review').focus();
 };
-$('#review').onclick = () => (payable() ? show('review') : setCurrency($('#currency').selectedIndex));
+$('#review').onclick = () => (payable() ? show('review') : setCurrency(currencies.indexOf(bill.currency)));
 actions.token = (id) => {
   if (available(id)) {
     bill.token = id;
@@ -226,7 +228,7 @@ actions.scan = (v) => {
   renderPay();
 };
 actions.resetBill = () => {
-  setCurrency($('#currency').selectedIndex);
+  setCurrency(currencies.indexOf(bill.currency));
   advance('pay', 0);
 };
 const editBill = () => act('Change amount', 'editBill', 'btntext');
@@ -1438,7 +1440,8 @@ sheets.fees = () => [
     row('Test USDC', '10.00', 'SOL balance · 0') +
     row('Network fee', 'Covered', 'Devnet · Test money'),
 ];
-let startNetwork = 0;
+// This changes only the local setup illustration. Opening the app preserves the visitor’s network.
+let startNetwork = 1;
 actions.start = (i) => {
   startNetwork = +i;
   provider = 0;
@@ -1494,9 +1497,8 @@ sheets.testFunds = () => [
 ];
 sheets.phone = () => [
   'Open on your phone',
-  qr('try', 'Open the Kanjo app on Devnet') +
-    dev +
-    '<a class="primary pill full" href="https://app.kanjo.84.46.247.92.sslip.io/">Open Kanjo</a>',
+  '<img class="qr" src="/open-kanjo.svg" alt="Open Kanjo on your phone">' +
+    '<a class="primary pill full" href="' + $('#mast a.pill').getAttribute('href').replaceAll('&', '&amp;') + '">Open Kanjo</a>',
 ];
 
 // Reuse a native dialog, including focus containment, Escape and return focus.

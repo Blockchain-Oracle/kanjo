@@ -2,7 +2,7 @@
   <a href="https://kanjo.84.46.247.92.sslip.io">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
-      <img src=".github/assets/banner-light.png" alt="Kanjo, a Solana wallet for payments and investing: Get paid, a paid Devnet receipt and the Tesla stock token" width="100%">
+      <img src=".github/assets/banner-light.png" alt="Kanjo, a Solana wallet for payments and investing. Crypto markets, NVDAx chart and a naira payment request." width="100%">
     </picture>
   </a>
 </p>
@@ -11,45 +11,47 @@
 <p align="center">
   <a href="https://app.kanjo.84.46.247.92.sslip.io"><b>Open web app</b></a> ·
   <a href="apps/site/content/docs/index.mdx"><b>Docs</b></a> ·
-  <a href=".github/devnet.md"><b>Devnet transfers</b></a> ·
+  <a href=".github/devnet.md"><b>Transaction records</b></a> ·
   <a href="#run-locally"><b>Setup</b></a> ·
-  <a href="#android-installation"><b>Android installation</b></a>
+  <a href="https://github.com/Blockchain-Oracle/kanjo/releases/download/long-tail-2026/Kanjo-1.0.0-arm64.apk"><b>Download Android APK</b></a> ·
+  <a href="#android-installation"><b>Install</b></a> ·
+  <a href="apps/mobile/README.md#check-the-wallet-flow-on-android"><b>Test the wallet flow</b></a>
 </p>
 
-Kanjo is a Solana wallet for friends and shops. A seller can enter a bill in a familiar currency and receive USDC. The buyer can choose a supported holding and approve the exact costs in their wallet. Both parties can check the same receipt.
+**Kanjo is a Solana wallet for payments and investing.** Pay with your tokens, get paid in USDC and follow crypto and tokenized stocks in your own currency.
 
 Built for **Long Tail · CoinGecko API × Superteam Solana · Seeker Mobile Apps**.
+
+## The wallet in use
+
+If you think in naira, checking a price in dollars means doing the conversion yourself. Choose naira in Kanjo and your watchlist, stock token charts and next payment request use it. You can switch between eight display currencies.
+
+<table>
+  <tr>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/crypto-dark.png"><img src=".github/assets/crypto-light.png" alt="Markets with SOL, SKR, JUP and BONK prices in naira"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/stock-dark.png"><img src=".github/assets/stock-light.png" alt="NVDAx from xStocks, with a seven-day price chart and issuer details"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ask-dark.png"><img src=".github/assets/ask-light.png" alt="Draft request for ₦10,000 awaiting a receiving wallet"></picture></td>
+  </tr>
+  <tr><td>Follow a token</td><td>Check the issuer and chart</td><td>Request a payment</td></tr>
+</table>
+
+Captured in the local web app on 15 December 2026. Prices are historical. The request is a draft. [Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral).
 
 ## At a glance
 
 | | What you can check |
 |---|---|
-| Public build | Wallet setup, browsing and Devnet test funds. The newer payment and investment features below need the matching local API and clients. |
+| Android build | [Signed arm64 APK and checksum](https://github.com/Blockchain-Oracle/kanjo/releases/tag/long-tail-2026). Wallet sign-in tested on Android 16 with Fake Wallet through Mobile Wallet Adapter. |
 | Native clients | Expo and React Native on Android and iOS. Android handles Mobile Wallet Adapter and Seeker Connect. |
-| Networks | Solana Devnet uses test assets. Solana Mainnet uses real assets. Requests, balances and receipts stay tied to their own network. |
-| Local evidence | 23 finalized Devnet transfers, 19 receipts and one separate refund. [Inspect the transaction records](.github/devnet.md). |
+| Networks | Each network keeps its own balances, requests and receipts. Mainnet uses real assets. See [setup](apps/site/content/docs/setup.mdx) to practice safely. |
+| Local evidence | [Inspect 23 finalized transfers, 19 receipts and one separate refund from the development run](.github/devnet.md). |
 | Verification limits | Mainnet trades, basket orders and loans have unsigned simulations. Physical NFC, Seeker, push, wallet recovery, card purchases and payouts still require device or provider checks. |
 
 **For automated review**, build the site to read [the guide](apps/site/content/docs) as `apps/site/out/llms-full.txt`. The index is `apps/site/out/llms.txt`. Every page also exports as Markdown.
 
-## The problem
+## Paying with a different token
 
-A shop prices a sale in dollars or naira. The customer has SOL. Between them are three different questions. What is the bill worth now? Which costs will the wallet actually pay? How can the seller tell that the right amount arrived before handing over the order?
-
-## The idea
-
-Fix the USDC amount once when the seller creates the request. Give the buyer a separate, shorter-lived route quote. Wait for the recipient's finalized USDC credit to issue the receipt.
-
-<table>
-  <tr>
-    <td width="33%"><img src="apps/site/public/screens/wallet-390.webp" alt="Guest Home with Devnet test funds and search"></td>
-    <td width="33%"><img src="apps/site/public/screens/receipt-390.webp" alt="Devnet receipt showing the final USDC credit and SOL costs"></td>
-    <td width="33%"><img src="apps/site/public/screens/issuer-390.webp" alt="Tesla stock token with a price chart, Set alert, Buy, Sell and Swap"></td>
-  </tr>
-  <tr><td>Start as a guest</td><td>Check a paid shop charge</td><td>Trade a stock token</td></tr>
-</table>
-
-Development screens from 15 December 2026. [Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral).
+A shop wants USDC. Its customer wants to spend SOL. Kanjo uses the CoinGecko rate to fix the USDC amount when the shop creates the request. The customer sees a separate, shorter-lived quote for the swap. Kanjo issues the receipt after verifying the recipient’s finalized USDC credit.
 
 ### A one-cent shop charge
 
@@ -71,7 +73,7 @@ At 12:39:45 UTC, the recorded [CoinGecko rate](apps/site/content/docs/build/data
 
 ### Demo
 
-Run the site locally and open [the recorded checkout](http://localhost:3000/demo). It includes the fee breakdown and a public transaction link. The competition video and public APK are still pending.
+The [payment records](.github/devnet.md) link to the finalized transactions. For a breakdown of the buyer’s costs and the shop’s receipt, run the site locally and open [the recorded checkout](http://localhost:3000/demo). The December 12 payment used a local API and Solana Devnet. Signing in to the wallet is a separate step from authorizing a payment.
 
 ## How Coingecko API is used
 
@@ -81,7 +83,7 @@ The API requests full-precision USDC prices in USD, EUR, GBP, CAD, AUD, MYR, NGN
 
 ## How Solana Mobile is used
 
-The Android client started from the official Expo Kit Wallet template. It connects through [Mobile Wallet Adapter or Seeker Connect](apps/mobile/src/wallets/platform.android.ts). The user signs in to prove account control and approves a payment separately. The app can scan a QR, open a payment link, display a counter ticket and pin a [native widget](apps/mobile/src/widgets). The iOS build uses its own [wallet links](apps/mobile/src/wallets/deeplink.ts).
+The Android client started from the official [Expo Kit Wallet template](apps/mobile/NOTICE). The notice records the Solana Mobile CLI command and template revision. Kanjo connects through [Mobile Wallet Adapter or Seeker Connect](apps/mobile/src/wallets/platform.android.ts). The user signs in to prove account control and approves a payment separately. The app can scan a QR, open a payment link, display a counter ticket and pin a [native widget](apps/mobile/src/widgets). The iOS build uses its own [wallet links](apps/mobile/src/wallets/deeplink.ts).
 
 ## How Solana is used
 
@@ -138,7 +140,7 @@ The server builds transactions for the selected cluster. The [settlement worker]
 | CoinGecko at the core | Request conversion, token checks and market alerts. The clients use the [typed API](packages/api-client/src). |
 | Meaningful Solana use | [Finalized payments, split credits, duplicates and a refund](.github/devnet.md). |
 | Device-specific experience | Camera, QR, wallet handoff and native widgets. NFC and push still need end-to-end checks on physical devices. |
-| Public access | The matching API, signed public download, public source, judge walkthrough and final video are pending. |
+| Public access | [Install Kanjo](#android-installation) and follow the [Android walkthrough](apps/mobile/README.md#check-the-wallet-flow-on-android) with a compatible wallet app. |
 
 ## Run locally
 
@@ -155,7 +157,8 @@ Open [the site](http://localhost:3000) or [the guide](http://localhost:3000/docs
 |---|---|
 | `DATABASE_URL`, `APP_ORIGIN`, `PORT` | Private database, wallet identity and service port |
 | `COINGECKO_PRO_API_KEY`, `JUPITER_API_KEY` | Required market and route services |
-| `INTERNAL_STATUS_TOKEN`, `REQUEST_SIGNING_SECRET` | Independent private values for operations and payment references. Set a stable 64-hex-character request secret before creating bills. |
+| `INTERNAL_STATUS_TOKEN`, `REQUEST_SIGNING_SECRET` | Use an operations token of at least 32 characters and a separate, stable 64-hex-character request secret before creating bills. |
+| `DEVNET_DESK_KEY`, `DEVNET_RPC_URL` | Optional server-only test desk and RPC override. The [desk](apps/api/src/chain/desk.ts) needs test funds for welcome payments, test stock tokens and swaps. Without it, faucet limits apply. |
 | `HELIUS_API_KEY`, `PRIVY_APP_ID` | Optional RPC and provider discovery |
 | `KORA_DEVNET_*`, `KORA_MAINNET_*` | Optional fee cover with separate network budgets |
 | `MOONPAY_*`, `CDP_*`, `CARD_PROXY_IP`, `CARD_RETURN_ENABLED` | Card services, callbacks and trusted proxy configuration |
@@ -169,21 +172,38 @@ npm run dev -w @kanjo/api
 The API migrates the database on startup. In another terminal, start the web app.
 
 ```sh
-VITE_API_URL=http://localhost:8787 npm run dev -w @kanjo/web
+curl -fsS http://localhost:8787/health
+VITE_API_URL=http://localhost:8787 VITE_KANJO_SITE_URL=http://localhost:3000 npm run dev -w @kanjo/web
 ```
 
 ### Android installation
 
-The arm64 release is being verified locally. There is no public APK yet. To run a development build, use JDK 17, an Android SDK and a connected development device or emulator. Have Vite running on port 5173 or substitute its actual port.
+[Download Kanjo 1.0.0 for Android](https://github.com/Blockchain-Oracle/kanjo/releases/download/long-tail-2026/Kanjo-1.0.0-arm64.apk) · [Release notes and SHA256SUMS](https://github.com/Blockchain-Oracle/kanjo/releases/tag/long-tail-2026)
+
+Open the APK on an arm64 Android phone or install it on an arm64 emulator with `adb install Kanjo-1.0.0-arm64.apk`. This build uses the hosted API. It runs without a development server or USB forwarding.
+
+**Mainnet uses real assets.** For a test, choose **Connect wallet**, close the drawer and switch Home to **Devnet** before connecting. Choose **Connect wallet → Choose a wallet app**, then select a compatible wallet or Fake Wallet on the emulator. Check the network and origin before signing. Follow the [Android guide](apps/mobile/README.md#check-the-wallet-flow-on-android) to try a separate payment. Test funding depends on the availability of the faucets.
+
+SHA-256 · `d23693a709c2029d4dedb04fe3a56ac3525835e9b0ab89097ad4144b6c35d1e0`
+
+#### Development build
+
+Use JDK 17, the Android SDK and a connected arm64 device or emulator. Start the local services above. Substitute the actual Vite port if it differs from 5173.
 
 ```sh
 cd apps/mobile
 adb reverse tcp:8787 tcp:8787
 adb reverse tcp:5173 tcp:5173
-EXPO_PUBLIC_API_URL=http://localhost:8787 EXPO_PUBLIC_SHARE_ORIGIN=http://localhost:5173 npx expo run:android
+adb reverse tcp:3000 tcp:3000
+EXPO_PUBLIC_API_URL=http://localhost:8787 \
+EXPO_PUBLIC_SHARE_ORIGIN=http://localhost:5173 \
+EXPO_PUBLIC_KANJO_SITE_URL=http://localhost:3000 \
+npx expo run:android
 ```
 
-Use **Devnet** and two separate wallets for [the payment walkthrough](apps/site/content/docs/payments/index.mdx). No wallet app is needed: choose **Continue with a test wallet** ([how it works](apps/site/content/docs/setup.mdx#try-it-with-a-test-wallet)). A second browser or a phone gives you the second wallet. See [local setup](apps/site/content/docs/build/local.mdx) for iOS and physical-device networking.
+**To check wallet signing**, follow the [Android walkthrough](apps/mobile/README.md#check-the-wallet-flow-on-android). Use a separate [web wallet](apps/web/README.md) to create a bill and a compatible Android wallet or Fake Wallet on an emulator to approve it. **Mainnet uses real assets.** Select **Devnet** before connecting the paying wallet for this test.
+
+For a quick preview, choose [Continue with a test wallet](apps/site/content/docs/setup.mdx#try-it-with-a-test-wallet). This path skips the external wallet handoff. See the [mobile](apps/mobile/.env.example) and [web](apps/web/.env.example) settings and [local setup](apps/site/content/docs/build/local.mdx) for iOS and physical-device networking.
 
 ### Code map
 

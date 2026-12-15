@@ -13,7 +13,7 @@
     "start": "node dist-server/index.js"
   },
   "displayName": "Kanjo web",
-  "description": "Kanjo on the web: requests, payments and the payer page for every link.",
+  "description": "Kanjo is a Solana wallet for payments and investing on the web.",
   "type": "module",
   "version": "1.0.0",
   "dependencies": {

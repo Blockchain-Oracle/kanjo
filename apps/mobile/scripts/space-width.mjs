@@ -34,29 +34,34 @@ function glyphOf(b, cmap, code) {
   return 0
 }
 
-for (const file of process.argv.slice(2)) {
-  const b = readFileSync(file)
+/** Update a freshly read font buffer in place. Returns false if it is already widened. */
+export function widenSpaces(b, file) {
   const tables = {}
   for (let i = 0; i < b.readUInt16BE(4); i++) {
     const at = 12 + i * 16
     tables[b.toString('latin1', at, at + 4)] = { record: at, offset: b.readUInt32BE(at + 8), length: b.readUInt32BE(at + 12) }
   }
   const { head, hmtx, hhea, cmap } = tables
-  if (b.readUInt16BE(head.offset + 6) === MARK) {
-    console.log(file, 'already widened')
-    continue
-  }
+  if (b.readUInt16BE(head.offset + 6) === MARK) return false
   const extra = Math.round(b.readUInt16BE(head.offset + 18) * EXTRA_EM)
   const metrics = b.readUInt16BE(hhea.offset + 34)
   for (const glyph of new Set([0x20, 0xa0].map((code) => glyphOf(b, cmap.offset, code)))) {
     if (!glyph || glyph >= metrics) throw new Error(`${file}: no width for glyph ${glyph}`)
     const at = hmtx.offset + glyph * 4
-    console.log(file, `glyph ${glyph}`, b.readUInt16BE(at), '→', b.readUInt16BE(at) + extra)
+    if (import.meta.main) console.log(file, `glyph ${glyph}`, b.readUInt16BE(at), '→', b.readUInt16BE(at) + extra)
     b.writeUInt16BE(b.readUInt16BE(at) + extra, at)
   }
   b.writeUInt16BE(MARK, head.offset + 6)
   b.writeUInt32BE(0, head.offset + 8)
   for (const t of [hmtx, head]) b.writeUInt32BE(sum(b, t.offset, t.length), t.record + 4)
   b.writeUInt32BE((0xb1b0afba - sum(b, 0, b.length)) >>> 0, head.offset + 8)
-  writeFileSync(file, b)
+  return true
+}
+
+if (import.meta.main) {
+  for (const file of process.argv.slice(2)) {
+    const b = readFileSync(file)
+    if (widenSpaces(b, file)) writeFileSync(file, b)
+    else console.log(file, 'already widened')
+  }
 }
