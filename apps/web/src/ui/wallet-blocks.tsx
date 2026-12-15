@@ -1,14 +1,18 @@
 /**
  * Blocks Home and Portfolio share: the PnL strip (check 30) and the watchlist with its credit.
  */
-import { pnlState, signedMoney, type FiatCurrency } from '@kanjo/domain'
+import { useActivity } from '@kanjo/api-client'
+import { pnlState, signedMoney, type ClusterId, type FiatCurrency } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
 
-import { queries } from '@/lib/api'
+import { api, queries } from '@/lib/api'
+import { LOCALE } from '@/lib/prefs'
+import { isSignedIn, useSession } from '@/lib/session'
+import { useNow } from '@/lib/view'
 import type { View } from '@/lib/view'
 
 import { Banner, Credits, PriceCredit, SeeAll, SectionHead, SkeletonRows } from './parts'
-import { MarketRow } from './rows'
+import { ActivityRow, MarketRow } from './rows'
 
 type Pnl = Parameters<typeof pnlState>[0]
 
@@ -109,5 +113,49 @@ export function Watchlist({ view, credit = true, seeAll = true }: { view: View; 
         </Credits>
       ) : null}
     </section>
+  )
+}
+
+/**
+ * Home's Needs you and recent activity, as on the v3 board: requests still waiting first, then the
+ * last three payments. Shown only once this browser has signed in for the wallet, as Activity is.
+ */
+export function HomeActivity({ address, cluster, view }: { address: string; cluster: ClusterId; view: View }) {
+  const session = useSession()
+  const now = useNow(30000)
+  const signed = isSignedIn(address, session) && Date.parse(session?.expiresAt ?? '') > now
+  return signed ? <HomeActivityRows key={cluster + address} address={address} cluster={cluster} view={view} /> : null
+}
+function HomeActivityRows({ address, cluster, view }: { address: string; cluster: ClusterId; view: View }) {
+  const rates = useQuery(queries.rates())
+  const a = useActivity(api, { cluster, address, currency: view.currency }, LOCALE, view.hidden)
+  const image = (symbol: string) => rates.data?.value.coins[symbol === 'SOL' ? 'solana' : 'usd-coin']?.image
+  const waiting = a.groups.find(([day]) => day === 'Waiting')?.[1] ?? []
+  const recent = a.groups.filter(([day]) => day !== 'Waiting').flatMap(([, rows]) => rows).slice(0, 3)
+  if (a.feed.isPending) return <SkeletonRows count={2} />
+  if (a.feed.isError || (!waiting.length && !recent.length)) return null
+  return (
+    <>
+      {waiting.length ? (
+        <section>
+          <SectionHead title="Needs you" action={<SeeAll to="/activity" text="Activity" />} />
+          <div className="list">
+            {waiting.slice(0, 3).map((row) => (
+              <ActivityRow key={row.id} row={row} fallbackImage={image(row.symbol)} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+      {recent.length ? (
+        <section>
+          <SectionHead title="Recent activity" action={waiting.length ? undefined : <SeeAll to="/activity" text="See all" />} />
+          <div className="list">
+            {recent.map((row) => (
+              <ActivityRow key={row.id} row={row} fallbackImage={image(row.symbol)} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </>
   )
 }

@@ -6,6 +6,7 @@ import { api, queries } from '@/lib/api'
 import { LOCALE, usePrefs, useActiveWallet } from '@/lib/prefs'
 import { useSession, isSignedIn } from '@/lib/session'
 import { useNow } from '@/lib/view'
+import { ActivityRow } from '@/ui/rows'
 import { Screen } from '@/ui/screen'
 import { PriceCredit, RpcCredit, TerminalCredit, SkeletonRows } from '@/ui/parts'
 import { Icon, Logo } from '@/ui/marks'
@@ -237,21 +238,11 @@ function Feed({ cluster, address, hidden }: { cluster: ClusterId; address: strin
             <h2 className="row-title">{day}</h2>
             <div className="list">
               {rows.map((row) => (
-                <Link className="row activity-payment" key={row.id} to="/r/$id" params={{ id: row.id }}>
-                  <Logo
-                    symbol={row.symbol}
-                    src={row.image !== undefined ? row.image : rates.data?.value.coins[row.symbol === 'SOL' ? 'solana' : 'usd-coin']?.image}
-                  />
-                  <span className="row-main">
-                    <span className="row-title">{row.name}</span>
-                    <span className="row-sub">{row.detail}</span>
-                  </span>
-                  <span className="row-end">
-                    <span className={'row-title tnum' + (row.positive ? ' up' : '')}>{row.amount}</span>
-                    <span className="row-sub">{row.time}</span>
-                    {row.value ? <span className="row-sub">{row.value}</span> : null}
-                  </span>
-                </Link>
+                <ActivityRow
+                  key={row.id}
+                  row={row}
+                  fallbackImage={rates.data?.value.coins[row.symbol === 'SOL' ? 'solana' : 'usd-coin']?.image}
+                />
               ))}
             </div>
           </section>

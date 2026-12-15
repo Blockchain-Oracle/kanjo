@@ -130,3 +130,27 @@ export function Spark({ values }: { values: number[] }) {
     </svg>
   )
 }
+
+/** One payment in Activity, also used by Home's Needs you and recent activity. */
+export function ActivityRow({
+  row,
+  fallbackImage,
+}: {
+  row: { id: string; name: string; detail: string; amount: string; time: string; value?: string | null; positive?: boolean; symbol: string; image?: string | null }
+  fallbackImage?: string | null
+}) {
+  return (
+    <Link className="row activity-payment" to="/r/$id" params={{ id: row.id }}>
+      <Logo symbol={row.symbol} src={row.image !== undefined ? row.image : fallbackImage} />
+      <span className="row-main">
+        <span className="row-title">{row.name}</span>
+        <span className="row-sub">{row.detail}</span>
+      </span>
+      <span className="row-end">
+        <span className={'row-title tnum' + (row.positive ? ' up' : '')}>{row.amount}</span>
+        <span className="row-sub">{row.time}</span>
+        {row.value ? <span className="row-sub">{row.value}</span> : null}
+      </span>
+    </Link>
+  )
+}

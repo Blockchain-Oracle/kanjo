@@ -32,7 +32,7 @@ import {
 import { HoldingRow } from '@/ui/rows'
 import { Screen } from '@/ui/screen'
 import { Sheet } from '@/ui/sheet'
-import { PnlStrip, Watchlist } from '@/ui/wallet-blocks'
+import { HomeActivity, PnlStrip, Watchlist } from '@/ui/wallet-blocks'
 
 export const Route = createFileRoute('/')({ component: Home })
 
@@ -337,6 +337,7 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
       </div>
       {/* As on the board: one credit block closes the page, after the Watchlist, for every source shown. */}
       <div className="stack desk-right">
+        <HomeActivity address={wallet.address} cluster={view.cluster} view={view} />
         {mainnet ? <LoanStrip home /> : null}
         <Watchlist view={view} credit={false} />
         <Credits>
