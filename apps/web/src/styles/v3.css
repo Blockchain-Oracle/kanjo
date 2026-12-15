@@ -313,6 +313,13 @@
   [data-platform='web'] .webbar .wallet-chip {
     padding-right: 10px;
   }
+  /* The page name keeps its full width: the wallet chip shows its avatar, its address in the label. */
+  [data-platform='web'] .webbar .chip-text {
+    display: none;
+  }
+  [data-platform='web'] .desk-title {
+    font-size: 30px;
+  }
 }
 @media (min-width: 1100px) {
   [data-platform='web'] {

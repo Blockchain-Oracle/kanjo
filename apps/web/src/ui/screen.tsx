@@ -327,7 +327,7 @@ function WebBar({
               onClick={() => (onWallets ? onWallets() : void navigate({ to: '/', search: { sheet: 'wallets' } }))}
             >
               <span className="avatar sm">{address.slice(0, 2).toUpperCase()}</span>
-              {shortAddress(address)}
+              <span className="chip-text">{shortAddress(address)}</span>
               <Icon name="caret-down" />
             </button>
           ) : (

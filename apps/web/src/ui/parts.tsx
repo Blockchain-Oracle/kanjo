@@ -530,7 +530,7 @@ export function WalletChip({ address, onOpen, plain = false }: { address: string
         <span className="avatar sm neutral">
           <Icon name="wallet" size="sm" />
         </span>
-        Connect
+        <span className="chip-text">Connect</span>
       </Link>
     )
   }
