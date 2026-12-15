@@ -1,5 +1,5 @@
 /**
- * List rows that show tokens and coins (S02 check 14): the holding row and the market row with its
+ * List rows that show tokens and coins: the holding row and the market row with its
  * sparkline. Values arrive already in the display currency; a missing price reads "No price".
  */
 import { isBase58Address, holdingMoney, price, tokenAmount, type FiatCurrency, type HoldingLine } from '@kanjo/domain'

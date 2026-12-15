@@ -1,5 +1,5 @@
 /**
- * Our WebSocket hub at `/v1/ws` (PLAN §2.7, S01 check 15, pre-mortem #7).
+ * Our WebSocket hub at `/v1/ws`.
  *
  * Channels: `price:<coinId>` and `request:<id>` are public (a request event carries public fields
  * only, from S03); `order:<id>` only for a session whose wallet owns the order. Browsers can't set

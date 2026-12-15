@@ -1,9 +1,6 @@
-/* Ported as written from the board (preview/app/public/css/components.css). Every component class the screens use. */
+/* Every component class the screens use. */
 
-/* Components. The first block is carried over from preview/payment unchanged;
-   the second adds the patterns the app screens need, built only from Ember tokens. */
-
-/* ---------- carried over ---------- */
+/* ---------- shared ---------- */
 
 .avatar {
   display: grid;
@@ -1848,7 +1845,7 @@
 .alloc-legend i {
   background: var(--text);
 }
-/* DESIGN.md's steps: 100%, 72%, 48% of the text colour (Portfolio review: "others" in the line colour vanished). */
+/* Steps: 100%, 72%, 48% of the text colour (Portfolio review: "others" in the line colour vanished). */
 .alloc [data-i='1'],
 .alloc-legend i[data-i='1'] {
   background: color-mix(in srgb, var(--text) 72%, transparent);
@@ -3112,7 +3109,7 @@ ol.list {
   margin-top: 2px;
   flex: none;
 }
-/* Card top-up on Mainnet: the country pill beside the method pill, and the country sheet (DESIGN.md, Country sheet). */
+/* Card top-up on Mainnet: the country pill beside the method pill, and the country sheet. */
 .pill-row {
   display: inline-flex;
   flex-wrap: wrap;

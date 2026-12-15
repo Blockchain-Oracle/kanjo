@@ -75,7 +75,7 @@ export function divCeil(numerator: bigint, denominator: bigint): bigint {
  * `fiatPerUsdc` is CoinGecko's `usd-coin` price in that currency: how much of the currency one
  * USDC buys (for EUR about "0.95"). USDC due = fiat ÷ rate, rounded **up** to the base unit, so
  * the recipient never gets less than the price they asked for. The rounding is published on the
- * receipt (PLAN §2.2).
+ * receipt.
  *
  *   base = ⌈ minor × 10^6 / (10^minorDigits × rate) ⌉
  */

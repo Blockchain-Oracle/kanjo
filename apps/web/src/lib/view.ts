@@ -60,5 +60,5 @@ const subscribeOnline = (listener: () => void) => {
   }
 }
 
-/** False while the browser says it is offline (S02 check 29: the offline banner over the last data). */
+/** False while the browser says it is offline. */
 export const useOnline = () => useSyncExternalStore(subscribeOnline, () => navigator.onLine)

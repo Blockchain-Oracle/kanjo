@@ -1,5 +1,5 @@
 /**
- * You (S02 checks 33–35): network, display currency, theme, hidden balances and the wallets in this
+ * You: network, display currency, theme, hidden balances and the wallets in this
  * browser, behind Kanjo's mark on every tab. Help holds only help: shops live in Get paid, and exports in
  * Activity. Every change applies at once and survives a reload.
  */
@@ -46,7 +46,7 @@ function You() {
     setProblem(null)
     try {
       await disconnectWallet(wallet.address)
-      // As on the board: with no wallet left, Home's guest view; otherwise the next wallet's Home.
+      // By design: with no wallet left, Home's guest view; otherwise the next wallet's Home.
       void navigate({ to: '/' })
     } catch (error) {
       setProblem(`Couldn't disconnect. ${sayProblem(error, 'Try again.')}`)
@@ -186,7 +186,7 @@ function You() {
   )
 }
 
-/** The Theme sheet: a board extension (S02 decisions), built from the currency sheet's radio rows. */
+/** The Theme sheet: a board extension, built from the currency sheet's radio rows. */
 function ThemeSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { theme } = usePrefs()
   const system = resolveTheme('system')

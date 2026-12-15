@@ -111,7 +111,7 @@ export function createApp(s: Services) {
       return c.json({ error: error.code, message: error.message }, error.status)
     }
     if (error instanceof ProviderError) {
-      // A provider failure is never an empty answer (pre-mortem #11).
+      // A provider failure is never an empty answer.
       return c.json(
         {
           error: 'provider-unavailable',

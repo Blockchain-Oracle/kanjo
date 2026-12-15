@@ -1,5 +1,5 @@
 /**
- * The Devnet faucet (S02 check 27), a drawer over the page that asked: one click drips test USDC and SOL
+ * The Devnet faucet, a drawer over the page that asked: one click drips test USDC and SOL
  * into your own wallet while the drawer reads its real Devnet balance and says what landed. `next` is the
  * task that sent the person here. A test wallet never needs it: it tops up where it is (ui/test-money.tsx).
  * Circle's and Solana's own faucets stay as the way round a limit.

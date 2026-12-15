@@ -1,5 +1,5 @@
 /**
- * Jobs and the outbox (PLAN §2.7, S01 check 4, pre-mortem #6). pg-boss runs inside the API process,
+ * Jobs and the outbox. pg-boss runs inside the API process,
  * because the hub lives here and there is one replica; a separate worker waits until S03 shows a need.
  *
  * A change that clients must hear about is written with an outbox job in the same Drizzle transaction

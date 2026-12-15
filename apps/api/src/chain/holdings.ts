@@ -1,8 +1,8 @@
 /**
- * A wallet's holdings as screens show them (S01 check 8): exact amounts from our RPC, the Token-2022
+ * A wallet's holdings as screens show them: exact amounts from our RPC, the Token-2022
  * multiplier applied now from the mint's cached raw config and checked against RPC's own
  * `uiAmountString`, then names, logos and USD prices from CoinGecko. Market data is Mainnet data on
- * both clusters (PLAN §2.1); on Devnet USDC and SOL map to coins, the test desk's twins carry the
+ * both clusters; on Devnet USDC and SOL map to coins, the test desk's twins carry the
  * stock or coin they stand for (chain/desk.ts), and any other mint is a Devnet token with no price. An RPC failure fails the answer (502); a CoinGecko failure only leaves
  * prices out.
  */
@@ -205,7 +205,7 @@ export async function readHoldings(
     )
   }
 
-  // On Devnet the USDC line stays even before the wallet has a USDC account (the board keeps it at
+  // On Devnet the USDC line stays even before the wallet has a USDC account (the design keeps it at
   // zero), so Home shows the test USDC that requests are paid in is still to come.
   const devnetUsdc = CLUSTERS.devnet.usdcMint
   if (cluster === 'devnet' && !holdings.some((holding) => holding.mint === devnetUsdc)) {

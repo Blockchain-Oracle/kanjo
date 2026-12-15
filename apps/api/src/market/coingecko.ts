@@ -1,5 +1,5 @@
 /**
- * The one way out to CoinGecko (PLAN §2.5). The key travels in a header, never in a URL. One queue
+ * The one way out to CoinGecko. The key travels in a header, never in a URL. One queue
  * spaces calls 300 ms apart (200 a minute, under the plan's 500), serves request-pricing calls
  * first, and refuses discretionary calls when the budget is in reserve. Every call is counted.
  */

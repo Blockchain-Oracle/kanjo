@@ -1,5 +1,5 @@
 /**
- * The Wallet Standard registry the web app reads wallets from (S02 check 22): browser extensions
+ * The Wallet Standard registry the web app reads wallets from: browser extensions
  * announce themselves; Kanjo adds Mobile Wallet Adapter and Seeker Connect.
  *
  * - MWA connects to a wallet on the same phone in Chrome on Android. Elsewhere (a desktop browser)

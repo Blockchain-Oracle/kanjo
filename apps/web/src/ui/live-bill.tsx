@@ -64,7 +64,7 @@ const inFiat = (bill: Bill) =>
 const typeName = (bill: Bill) =>
   bill.kind === 'send' ? 'Direct transfer' : bill.kind === 'charge' ? 'Shop ticket' : 'Bill'
 
-/** From 1200 px the bill and its review sit side by side, as on the board's web Pay. */
+/** From 1200 px the bill and its review sit side by side, as on the design's web Pay. */
 const useWide = () => useWidth() >= 1200
 
 // ---------- pieces ----------

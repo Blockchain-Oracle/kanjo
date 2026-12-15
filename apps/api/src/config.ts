@@ -1,6 +1,6 @@
 /**
  * Server-only settings, read once from the environment. Every provider key lives here and never
- * leaves the API (R5): not in a response, a log line or a client bundle.
+ * leaves the API: not in a response, a log line or a client bundle.
  */
 import { z } from 'zod'
 

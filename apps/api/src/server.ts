@@ -10,7 +10,7 @@ import { creditSweep } from './chain/review'
 import { startPayments } from './jobs/payments'
 /**
  * Starts the API: services, pg-boss and the outbox worker, the hub, the timers, then the HTTP and
- * WebSocket server. Shutdown runs in order (S01 check 4): stop taking jobs, close sockets, stop
+ * WebSocket server. Shutdown runs in order: stop taking jobs, close sockets, stop
  * pg-boss, flush the call counts, close the pool.
  */
 import { CACHE_TTL_MS, WS_MAX_MESSAGE_BYTES } from '@kanjo/domain'

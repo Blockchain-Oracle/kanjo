@@ -1,4 +1,4 @@
-/** Sign In With Solana and the session (PLAN §2.6). */
+/** Sign In With Solana and the session. */
 import { AddressSchema, SignInRequestSchema, SignInSubmitSchema } from '@kanjo/domain'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'

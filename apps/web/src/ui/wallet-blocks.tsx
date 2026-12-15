@@ -1,5 +1,5 @@
 /**
- * Blocks Home and Portfolio share: the PnL strip (check 30) and the watchlist with its credit.
+ * Blocks Home and Portfolio share: the PnL strip and the watchlist with its credit.
  */
 import { useActivity } from '@kanjo/api-client'
 import { pnlState, signedMoney, type ClusterId, type FiatCurrency } from '@kanjo/domain'
@@ -36,7 +36,7 @@ function Figure({
   return <span className={`value-sm tnum nowrap ${tone}`.trim()}>{signedMoney(value, currency, locale)}</span>
 }
 
-/** Profit and loss on Solana Mainnet, from CoinGecko's on-chain trades. The sign carries direction, as on the board. */
+/** Profit and loss on Solana Mainnet, from CoinGecko's on-chain trades. The sign carries direction, as designed. */
 export function PnlStrip({ pnl, failed, view }: { pnl: Pnl | undefined; failed: boolean; view: View }) {
   if (failed && !pnl)
     return (
@@ -59,7 +59,7 @@ export function PnlStrip({ pnl, failed, view }: { pnl: Pnl | undefined; failed: 
       </p>
     )
   }
-  // The board's strip: figures over the tokens with a buy on record; left-out tokens are said once in the note.
+  // The design's strip: figures over the tokens with a buy on record; left-out tokens are said once in the note.
   const partial = state.kind === 'partial'
   return (
     <>

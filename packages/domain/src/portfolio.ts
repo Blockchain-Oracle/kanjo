@@ -1,6 +1,6 @@
 /**
- * What Home, Portfolio and the wallets sheet show for a wallet, worked out once for every platform
- * (S02 checks 29–31). Amounts are the API's `shown` strings, never recomputed from raw here, so a
+ * What Home, Portfolio and the wallets sheet show for a wallet, worked out once for every platform.
+ * Amounts are the API's `shown` strings, never recomputed from raw here, so a
  * Token-2022 multiplier is applied exactly once, on the server. Values are the API's `valueUsd` times
  * CoinGecko's USD exchange rate for the display currency. A value that can't be known is null, never 0.
  */
@@ -161,7 +161,7 @@ export function dayMove(lines: readonly HoldingLine[]) {
   return { value: move, percent: base ? (move / base) * 100 : 0, counted }
 }
 
-/** The PnL strip's state, from the API's `/wallets/:owner/pnl` answer (S02 check 30). */
+/** The PnL strip's state, from the API's `/wallets/:owner/pnl` answer. */
 export type PnlState =
   | { kind: 'none' }
   | { kind: 'no-cost'; traded: number }

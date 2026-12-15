@@ -1,5 +1,4 @@
-/* Kanjo v3 (15 Dec 2026): the shell and component deltas from the app board
-   (context/design/kanjo-v3/app.css and APP-NOTES.md). Loaded last, so it states what v3 changes. */
+/* Kanjo v3 (15 Dec 2026): the shell and component changes. Loaded last, so it states what v3 changes. */
 
 /* ---------- components ---------- */
 
@@ -46,7 +45,7 @@
   background: var(--test);
   color: var(--test-ink);
 }
-/* Settings and option lists are flat rows on the page (the board's You), not cards. */
+/* Settings and option lists are flat rows on the page (the design's You), not cards. */
 .group {
   padding: 0;
   background: none;
@@ -457,7 +456,7 @@
   [data-platform='web'] .desk-split {
     column-gap: 56px;
   }
-  /* Single-column pages sit under the page title, as on the board, instead of centring. */
+  /* Single-column pages sit under the page title, as designed, instead of centring. */
   [data-platform='web'] body[data-layout='narrow'] .content > .desk-narrow,
   [data-platform='web'] body[data-layout='narrow'] .content > .dock-inline {
     margin-inline: 0;
@@ -479,7 +478,7 @@
     display: none;
   }
 }
-/* Desktop balances: the board's 54–64 px figure, not a billboard. */
+/* Desktop balances: the design's 54–64 px figure, not a billboard. */
 @media (min-width: 1200px) {
   [data-platform='web'] .amount {
     font-size: min(64px, var(--fit-desk, 64px));
@@ -488,7 +487,7 @@
     font-size: min(48px, var(--fit-desk, 48px));
   }
 }
-/* Markets: the watchlist sits in an inset panel beside the lists from 1200 px (the board's web Markets). */
+/* Markets: the watchlist sits in an inset panel beside the lists from 1200 px (the design's web Markets). */
 .markets-side {
   display: none;
 }

@@ -1,5 +1,5 @@
 /**
- * Token and exchange logos through our server (S02 check 5): the apps never hotlink CoinGecko's
+ * Token and exchange logos through our server: the apps never hotlink CoinGecko's
  * image hosts. Only CoinGecko and GeckoTerminal hosts are fetched; only raster images under a size
  * cap are passed on; each answer is kept in a small in-memory LRU and cached by the client for a week.
  * A miss costs one fetch, limited per address like every other cache miss.

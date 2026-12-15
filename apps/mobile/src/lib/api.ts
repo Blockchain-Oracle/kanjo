@@ -1,6 +1,6 @@
 /**
  * Kanjo's API from the app: the typed client and the shared query options (`packages/api-client`),
- * the query cache, and the device hooks TanStack Query needs on React Native (S02 check 7).
+ * the query cache, and the device hooks TanStack Query needs on React Native.
  * Public reads (balances, prices, rates, markets) persist in MMKV per cluster and owner, so a launch
  * offline shows the last figures with their age. No key reaches the app: every provider call goes
  * through the API.
@@ -27,7 +27,7 @@ export const api = createApiClient(API_URL, {
 })
 export const queries = createQueries(api)
 
-/** A token or coin logo, served through our image proxy (check 5); never hotlinked. */
+/** A token or coin logo, served through our image proxy; never hotlinked. */
 export const imageUrl = (src: string | null | undefined) =>
   src ? `${API_URL}/v1/img?src=${encodeURIComponent(src)}` : null
 

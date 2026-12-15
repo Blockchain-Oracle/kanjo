@@ -1,5 +1,5 @@
 /**
- * The ways to connect a wallet on this phone, as the board lists them per platform (start.js):
+ * The ways to connect a wallet on this phone, as the design lists them per platform (start.js):
  * - Android: Wallet on this phone (Mobile Wallet Adapter), Seed Vault (Seeker Connect), Create one
  *   with Google (Privy).
  * - iOS: Wallet app (Phantom, Solflare or Backpack deeplinks), Create one with Apple, Create one
@@ -25,11 +25,11 @@ export type WalletAppId = 'phantom' | 'solflare' | 'backpack'
 
 export interface Connected {
   address: string
-  /** False when the person connected but declined the sign-in (check 24b): balances still read. */
+  /** False when the person connected but declined the sign-in: balances still read. */
   signedIn: boolean
 }
 
-/** The person said no in their wallet before anything connected (the board's "rejected"). */
+/** The person said no in their wallet before anything connected (the design's "rejected"). */
 export class Declined extends Error {
   constructor() {
     super('Declined in the wallet')
@@ -41,7 +41,7 @@ export interface PlatformWallets {
   methods: readonly Method[]
   /**
    * The ways this phone can use: on Android, Seed Vault only where Seeker Connect reaches the
-   * Seeker's own wallet (check 19). Asked once per launch.
+   * Seeker's own wallet. Asked once per launch.
    */
   available(): Promise<readonly Method[]>
   /** Connects an installed wallet and signs in with Sign In With Solana in the same approval where it can. */

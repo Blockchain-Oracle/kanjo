@@ -41,7 +41,7 @@ export function useNow(every = 30_000) {
   return now
 }
 
-/** False while nothing can be reached (S02 check 29: the offline banner over the last data). */
+/** False while nothing can be reached. */
 export const useOnline = () =>
   useSyncExternalStore(
     (changed) => onlineManager.subscribe(changed),

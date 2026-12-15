@@ -1,4 +1,4 @@
-// Core test 1 (PLAN §13): fiat → USDC base units, rounded up. Expected values were computed
+// Core test 1: fiat → USDC base units, rounded up. Expected values were computed
 // independently with Python's Decimal at 80 digits, not with the code under test.
 import { describe, expect, it } from 'vitest'
 import { RATE_FUTURE_SKEW_MS, RATE_MAX_AGE_MS } from './constants'

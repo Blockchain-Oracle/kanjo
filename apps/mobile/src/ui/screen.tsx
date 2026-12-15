@@ -104,7 +104,7 @@ export function Screen({
   withNav?: boolean
   children: ReactNode
   scroll?: boolean
-  /** Pull to refresh: refetches every query the screen is showing (the board's "Pull to refresh"). */
+  /** Pull to refresh: refetches every query the screen is showing (the design's "Pull to refresh"). */
   refresh?: boolean
 }) {
   const p = useEmber()
@@ -200,7 +200,7 @@ export function Screen({
           <View style={[{ flex: 1 }, padding]}>{body}</View>
         )}
       </BlurTargetView>
-      {/* Clear over the page; once it scrolls, the board's frosted bar with a hairline. */}
+      {/* Clear over the page; once it scrolls, the design's frosted bar with a hairline. */}
       {fixed ? null : scrolled ? (
         <Frosted
           target={content}

@@ -10,5 +10,5 @@ from template revision 2818bb5fe76bdac628b325e3b2c6c457d7d3449e (28 Oct 2026).
 
 Kanjo has modified these files: the app name and metadata; the cluster list
 (keyed RPC URLs removed from the browser build); a server (server/) for the
-app shell, share links and .well-known files; and, from S02 on, the screens,
+app shell, share links and .well-known files; and the screens,
 styling and features. The Git history records every change.

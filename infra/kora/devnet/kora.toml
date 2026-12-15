@@ -1,4 +1,4 @@
-# Kanjo fee payer, Devnet (plan §2.3). Kora v3.1.0 rejects unknown keys, so check edits with
+# Kanjo fee payer, Devnet. Kora v3.1.0 rejects unknown keys, so check edits with
 # `kora --config kora.toml config validate`. Secrets arrive only through the environment:
 # KORA_PRIVATE_KEY (signers.toml), KORA_API_KEY, KORA_HMAC_SECRET, RPC_URL.
 #

@@ -1,5 +1,5 @@
 /**
- * The one cache every provider answer goes through (PLAN §2.5):
+ * The one cache every provider answer goes through:
  * - memory first (bounded by lru-cache), then the key's row in `market_snapshots`, so a restart
  *   serves warm with each value's real times;
  * - concurrent misses for a key share one load;
@@ -7,7 +7,7 @@
  *   gets the old one marked stale (a provider outage serves the last good answer with its age);
  * - every good load is written back to its snapshot row.
  *
- * Three times are kept apart (pre-mortem #8): the source's own time (`sourceAt`), our fetch time
+ * Three times are kept apart: the source's own time (`sourceAt`), our fetch time
  * (`fetchedAt`), and how long the value counts as fresh.
  */
 import type { Fresh } from '@kanjo/domain'

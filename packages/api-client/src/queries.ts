@@ -1,5 +1,5 @@
 /**
- * Query keys and fetchers, once, for the web and native apps (S02 check 7). Each factory returns a
+ * Query keys and fetchers, once, for the web and native apps. Each factory returns a
  * plain `{ queryKey, queryFn, staleTime }` that `useQuery` takes as is, so both apps cache the same
  * data under the same keys. Every chain read carries the cluster and the owner in its key, so an
  * answer for another wallet or cluster never lands on screen; `staleTime` follows the server's own

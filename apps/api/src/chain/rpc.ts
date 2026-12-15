@@ -1,5 +1,5 @@
 /**
- * One kit RPC per cluster on a failover transport (PLAN §2.1, S01 check 9, pre-mortem #11):
+ * One kit RPC per cluster on a failover transport:
  * Helius first, the public RPC when Helius fails over HTTP or the network. The same JSON-RPC payload
  * goes to both, so the cluster and commitment never change. A JSON-RPC error in a good response is
  * not a failover: it is the chain's answer. Every call is counted per provider and method, and a

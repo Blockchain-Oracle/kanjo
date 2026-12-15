@@ -14,7 +14,7 @@ import { useState } from 'react'
 
 import { imageUrl } from '@/lib/api'
 
-/** A Phosphor Regular icon (check 3), drawn in `currentColor`. Decorative unless given a `label`. */
+/** A Phosphor Regular icon, drawn in `currentColor`. Decorative unless given a `label`. */
 export function Icon({
   name,
   size,
@@ -78,7 +78,7 @@ const flagUrl = (code: FlagCode) => {
   return src
 }
 
-/** A round circle-flags flag for a display currency (check 4). */
+/** A round circle-flags flag for a display currency. */
 export function Flag({
   currency,
   className = 'flag',
@@ -124,7 +124,7 @@ export function Logo({
   )
 }
 
-/** Payment acceptance marks on their white tiles, only where a payment method is chosen (DESIGN.md). */
+/** Payment acceptance marks on their white tiles, only where a payment method is chosen. */
 export function PayMarks({ names }: { names: PayMarkName[] }) {
   return (
     <span className="pay-marks">

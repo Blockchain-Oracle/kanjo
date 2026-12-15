@@ -1,4 +1,4 @@
-/** The board's stroke icons and Kanjo mark, with flags and fallback icons from @kanjo/tokens. */
+/** The design's stroke icons and Kanjo mark, with flags and fallback icons from @kanjo/tokens. */
 import {
   FLAG_SVGS,
   ICON_PATHS,
@@ -172,7 +172,7 @@ export function KanjoMark({
 
 /**
  * Payment acceptance marks on their white tiles (34 × 22, radius 5, a hairline edge), only where a
- * payment method is chosen (DESIGN.md). Apple Pay brings its own outline and fills its tile.
+ * payment method is chosen. Apple Pay brings its own outline and fills its tile.
  */
 export function PayMarks({ names }: { names: PayMarkName[] }) {
   return (
@@ -216,7 +216,7 @@ export function PayMarks({ names }: { names: PayMarkName[] }) {
   )
 }
 
-// sol-disc.svg from the board's local marks.
+// sol-disc.svg from the design's local marks.
 export function SolanaMark({ size = 40 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 160 160">

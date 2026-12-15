@@ -1,6 +1,6 @@
 /**
- * The sheet (S02 check 12): a drawer that swipes down below 810 px, a centred 480 px dialog above,
- * both drawn with the board's `.sheet` and `.scrim`. Base UI traps focus, closes on Esc and a scrim
+ * The sheet: a drawer that swipes down below 810 px, a centred 480 px dialog above,
+ * both drawn with the design's `.sheet` and `.scrim`. Base UI traps focus, closes on Esc and a scrim
  * press, announces the title and returns focus to what opened it. A `locked` sheet (waiting on a
  * wallet) closes only through its own Cancel, so nothing in flight is dropped by a stray press.
  */

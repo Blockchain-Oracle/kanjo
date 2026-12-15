@@ -1,6 +1,5 @@
 /**
- * The shared components (S02 check 14), built on the board's CSS so markup and class names match
- * `preview/app`. Each takes plain props; navigation uses real links, so open-in-new-tab works.
+ * The shared components, built on the CSS in `styles/`. Each takes plain props; navigation uses real links, so open-in-new-tab works.
  */
 import gecko from '@kanjo/tokens/coingecko.png'
 import {
@@ -91,7 +90,7 @@ export function Figure({ text }: { text: string }) {
   )
 }
 
-// The board's fluid size: the amount fills its column without wrapping (ui.js `amount`).
+// The design's fluid size: the amount fills its column without wrapping (ui.js `amount`).
 function fit(width: number, whole: number, symbol: string, decimals: string) {
   const em = whole * 0.56 + (symbol ? symbol.length * 0.36 + 0.06 : 0) + decimals.length * 0.28
   const gutter = width <= 374 ? 16 : width >= 1200 ? 48 : width >= 810 ? 32 : 20
@@ -200,7 +199,7 @@ export function StatusBlock({
   title: string
   children?: ReactNode
   extra?: ReactNode
-  /** Inside a card above its button: the board's tighter padding for that placement. */
+  /** Inside a card above its button: the design's tighter padding for that placement. */
   inCard?: boolean
 }) {
   return (
@@ -215,7 +214,7 @@ export function StatusBlock({
   )
 }
 
-/** A problem notice; `warning-circle` for the board's wrong-network notice, which blocks nothing yet. */
+/** A problem notice; `warning-circle` for the design's wrong-network notice, which blocks nothing yet. */
 export function Problem({ children, glyph = 'x-circle' }: { children: ReactNode; glyph?: IconName }) {
   return (
     <div className="problem" role="alert">
@@ -288,7 +287,7 @@ export function GeckoLink() {
   )
 }
 
-/** "Prices by CoinGecko · 2 minutes ago" (S02 check 15, R4). */
+/** "Prices by CoinGecko · 2 minutes ago". */
 export function PriceCredit({
   at,
   stale = false,
@@ -364,7 +363,7 @@ export function Switch({
   on: boolean
   label: string
   onChange: (next: boolean) => void
-  /** A setting whose job lands in a later build: shown off, and its row says so (check 17). */
+  /** A setting whose job lands in a later build: shown off, and its row says so. */
   disabled?: boolean
 }) {
   return (
@@ -476,7 +475,7 @@ export function Group({ title, children }: { title?: string; children: ReactNode
   )
 }
 
-/** A way to go somewhere, drawn as an option with its facts and payment marks (the board's `option()`). */
+/** A way to go somewhere, drawn as an option with its facts and payment marks (the design's `option()`). */
 export function WayLink({
   link,
   glyph,

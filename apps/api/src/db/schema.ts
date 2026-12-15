@@ -1,5 +1,5 @@
 /**
- * Kanjo's tables. Rules that hold for every money row (PLAN §2.1–2.2, S01 pre-mortem #1):
+ * Kanjo's tables. Rules that hold for every money row:
  * - every money row carries `cluster`, and a child row references its parent by `(id, cluster)`,
  *   so a Devnet attempt can never point at a Mainnet request;
  * - token amounts are `numeric(20,0)` read as bigint (a u64 never passes through a float);
@@ -50,7 +50,7 @@ function oneOf(column: AnyPgColumn, values: readonly string[]): SQL {
 
 export const cluster = pgEnum('cluster', CLUSTER_IDS)
 
-// ---------- Identity (PLAN §2.6) ----------
+// ---------- Identity ----------
 
 /** The wallet is the identity: owner data hangs on the address, so it outlives any session. */
 export const wallets = pgTable('wallets', {
@@ -90,7 +90,7 @@ export const sessionWallets = pgTable(
 
 /**
  * The exact SIWS input the server issued. Sign-in verifies against this copy and deletes it in the
- * same transaction that creates the session, so a nonce works once (pre-mortem #5).
+ * same transaction that creates the session, so a nonce works once.
  */
 export const signInNonces = pgTable(
   'sign_in_nonces',
@@ -106,7 +106,7 @@ export const signInNonces = pgTable(
   (t) => [index('sign_in_nonces_expires_at').on(t.expiresAt)],
 )
 
-// ---------- Requests and payments (PLAN §2.2) ----------
+// ---------- Requests and payments ----------
 
 /**
  * A request for money, person to person or a shop charge (one shape for both). Amount, rate and
@@ -384,7 +384,7 @@ export const refunds = pgTable(
   ],
 )
 
-// ---------- Fee cover (PLAN §2.3; S04 reserves atomically) ----------
+// ---------- Fee cover ----------
 
 /** One covered payment: lamports reserved when Kora is asked, then spent or released. */
 export const coverUses = pgTable(
@@ -482,7 +482,7 @@ export const charges = pgTable(
   ],
 )
 
-/** A card purchase through the cluster's provider (PLAN §2.4); `order:<id>` on the hub. */
+/** A card purchase through the cluster's provider; `order:<id>` on the hub. */
 export const cardOrders = pgTable(
   'card_orders',
   {
@@ -523,7 +523,7 @@ export const cardOrders = pgTable(
 /**
  * A watch on a price, a pool's liquidity, top-10 holders or a loan's health. The last sample and
  * which side of the threshold it was on live here, so a restart neither misses nor repeats a
- * crossing (pre-mortem #13).
+ * crossing.
  */
 export const alerts = pgTable(
   'alerts',
@@ -618,11 +618,11 @@ export const baskets = pgTable(
   (t) => [index('baskets_owner').on(t.ownerWallet), unique('basket_intent').on(t.cluster, t.ownerWallet, t.intent)],
 )
 
-// ---------- Market data and budget (PLAN §2.5) ----------
+// ---------- Market data and budget ----------
 
 /**
- * The last good answer for each market-data key, so a restart serves warm. Three times kept apart
- * (pre-mortem #8): the source's own time, our fetch time (`updated_at`), and when it goes stale.
+ * The last good answer for each market-data key, so a restart serves warm. Three times kept apart:
+ * the source's own time, our fetch time (`updated_at`), and when it goes stale.
  */
 export const marketSnapshots = pgTable('market_snapshots', {
   key: text('key').primaryKey(),

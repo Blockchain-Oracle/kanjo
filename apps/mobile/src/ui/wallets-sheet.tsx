@@ -1,5 +1,5 @@
 /**
- * The wallets sheet (S02 check 23), as on web and the board: every wallet added on this phone with
+ * The wallets sheet, as on web and the design: every wallet added on this phone with
  * what it holds on the current cluster and its value, a check on the active one, and "Add a
  * wallet". Choosing one switches every screen to it at once.
  */

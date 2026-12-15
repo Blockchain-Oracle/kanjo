@@ -1,6 +1,6 @@
 /**
- * The app's root: the persisted query cache (S02 check 8), the Ember theme from You (System, Dark or
- * Light), Privy for new wallets, and one stack whose screens draw their own bars, as on the board.
+ * The app's root: the persisted query cache, the Ember theme from You (System, Dark or
+ * Light), Privy for new wallets, and one stack whose screens draw their own bars, as designed.
  */
 import '../global.css'
 

@@ -1,5 +1,5 @@
 /**
- * Connect a wallet (S02 checks 22, 26), one drawer over the page that asked: the browser's wallets by
+ * Connect a wallet, one drawer over the page that asked: the browser's wallets by
  * name and icon, a phone wallet by QR, a Seeker, or a new wallet from Google. Its contents change from
  * choosing to approving to connected; it never opens a second drawer. Connecting signs in with SIWS in
  * the same approval where the wallet can, then goes on to `next`, or leaves the person where they were.
@@ -94,7 +94,7 @@ function Ways({
   const attempt = useRef(0)
   const handoff = usePhoneHandoff()
   const problem = useRouterState({ select: (state) => state.location.state.problem })
-  // Which sign-ins Privy has on: Google while it is off is shown with why, never offered (plan §11.1).
+  // Which sign-ins Privy has on: Google while it is off is shown with why, never offered.
   const signIns = useQuery(queries.signInMethods())
   const available = signIns.isError ? null : signIns.data?.google
   const google = providerOption('google', available, signIns.isFetching)
@@ -345,8 +345,8 @@ function WayButton({
 }
 
 /**
- * Waiting on the wallet: closes only through Cancel, which ends the attempt (check 12). A phone wallet
- * on desktop adds DESIGN.md's phone handoff card, with the QR the wallet scans.
+ * Waiting on the wallet: closes only through Cancel, which ends the attempt. A phone wallet
+ * on desktop adds the phone handoff card, with the QR the wallet scans.
  */
 function Waiting({ cluster, qr, onCancel }: { cluster: ClusterId; qr: string | null; onCancel: () => void }) {
   return (

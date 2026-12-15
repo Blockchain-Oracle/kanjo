@@ -1,7 +1,7 @@
 /**
- * iOS's wallets (plan D2): Mobile Wallet Adapter doesn't exist here, so "Wallet app" opens Phantom,
+ * iOS's wallets: Mobile Wallet Adapter doesn't exist here, so "Wallet app" opens Phantom,
  * Solflare or Backpack by deeplink, connects, then asks for the Sign In With Solana message. A
- * declined sign-in still connects (check 24b).
+ * declined sign-in still connects.
  */
 import { WalletProblem, fromBase58, signInOutput, type ClusterId } from '@kanjo/domain'
 import { createSignInMessageText } from '@solana/wallet-standard-util'

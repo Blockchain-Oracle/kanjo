@@ -1,5 +1,5 @@
 /**
- * Portfolio (S02 check 31): the total, the 24-hour move from price changes, the allocation bar with
+ * Portfolio: the total, the 24-hour move from price changes, the allocation bar with
  * a text legend, every holding with its share, and stats.
  */
 import { CLUSTERS, costBasis, dayMove, isTestWallet, money, percent, share, summarizeWallet } from '@kanjo/domain'
@@ -89,7 +89,7 @@ function Portfolio() {
   const empty = !lines.length && !summary.unnamed
   const move = dayMove(lines)
   const priced = lines.filter((line) => line.share != null)
-  // Three tones on the bar (DESIGN.md): the two largest, then everything else together.
+  // Three tones on the bar: the two largest, then everything else together.
   const parts =
     priced.length <= 3
       ? priced.map((line) => ({ key: line.mint, name: line.symbol, share: line.share! }))
@@ -127,7 +127,7 @@ function Portfolio() {
             ) : null}
             {move ? (
               <p className={`value-sm ${up ? 'up' : 'down'}`}>
-                {/* As on the board, the arrow and the sign carry the direction; the word is for screen readers. */}
+                {/* By design, the arrow and the sign carry the direction; the word is for screen readers. */}
                 <Icon name={up ? 'trend-up' : 'trend-down'} size="sm" />{' '}
                 <span className="sr-only">{up ? 'Up' : 'Down'} </span>
                 {view.hidden ? '••••' : money(Math.abs(move.value), view.currency, view.locale)} ·{' '}

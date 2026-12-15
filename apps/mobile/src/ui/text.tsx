@@ -16,8 +16,8 @@ export const UNSEEN = '#00000001'
 
 type Tone = 'fg' | 'fg2' | 'fg3' | 'ember' | 'up' | 'down' | 'fail' | 'emberInk' | 'voltInk' | 'testInk'
 
-// The board sets Google Sans Flex with its optical sizes, which open small text up. These static faces
-// carry none, so each size gets the spacing that gives the board's measured width.
+// The design sets Google Sans Flex with its optical sizes, which open small text up. These static faces
+// carry none, so each size gets the spacing that gives the design's measured width.
 const ROLES = {
   label: { fontFamily: FACE[500], fontSize: 13, lineHeight: 18, letterSpacing: 0.42 },
   mono: { fontFamily: FACE.mono, fontSize: 13, lineHeight: 18 },
@@ -43,7 +43,7 @@ const ROLES = {
 
 export type Role = keyof typeof ROLES
 
-/** Each role's colour as the board gives it. */
+/** Each role's colour as the design gives it. */
 const ROLE_TONE: Partial<Record<Role, Tone>> = {
   label: 'fg3',
   mono: 'fg2',

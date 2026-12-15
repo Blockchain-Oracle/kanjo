@@ -1,8 +1,8 @@
-/* Ported as written from the board (preview/app/public/css/platform.css): the web shell (top bar from 810 px, the phone
+/* The web shell (top bar from 810 px, the phone
    bar below it), the app bars, the dock and the desktop layouts. */
 
 /* Platform chrome. Tokens and components stay the same; navigation, titles, back,
-   sheets and system surfaces follow each platform (DESIGN.md, Layout → Platforms). */
+   sheets and system surfaces follow each platform. */
 
 [data-platform='android'] {
   --status-h: 32px;

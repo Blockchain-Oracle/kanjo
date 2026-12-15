@@ -1,5 +1,5 @@
 /**
- * Request and attempt states (PLAN §2.2), shared so every screen and the API read one truth.
+ * Request and attempt states, shared so every screen and the API read one truth.
  *
  * A request is what was asked; an attempt is one built transaction offered to one payer. A request
  * has at most one unresolved attempt at a time (the `one_live_attempt` index), and it is renewed

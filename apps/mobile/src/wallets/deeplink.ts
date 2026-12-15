@@ -1,5 +1,5 @@
 /**
- * iOS wallets by deeplink (plan D2, §2.8): Phantom, Solflare and Backpack share the `/ul/v1/`
+ * iOS wallets by deeplink: Phantom, Solflare and Backpack share the `/ul/v1/`
  * protocol (docs.phantom.com/phantom-deeplinks, docs.solflare.com deeplinks, docs.backpack.app
  * deeplinks). Each connect makes a fresh x25519 key pair; the wallet answers on `kanjo://wallet-reply`
  * with its own public key, a nonce and the encrypted data, and later requests are encrypted with
@@ -22,7 +22,7 @@ const toBase58 = (bytes: Uint8Array) => getBase58Decoder().decode(bytes)
 
 /**
  * `store` is the App Store listing, for when the wallet isn't installed: its universal link then
- * opens the wallet's website instead of the app, and no answer comes back (check 20).
+ * opens the wallet's website instead of the app, and no answer comes back.
  */
 export const WALLET_APPS: Record<WalletAppId, { name: string; base: string; clusters: readonly ClusterId[]; store: string }> = {
   phantom: {

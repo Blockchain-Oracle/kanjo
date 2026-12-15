@@ -17,7 +17,7 @@ export type CardProvider = 'coinbase-onramp' | 'moonpay-test'
 export interface ClusterInfo {
   id: ClusterId
   chain: ChainId
-  /** Shown to people exactly like this; never paraphrased (AGENTS.md). */
+  /** Shown to people exactly like this; never paraphrased. */
   label: 'Mainnet' | 'Devnet'
   /** Native USDC mint on this cluster (Circle). */
   usdcMint: string

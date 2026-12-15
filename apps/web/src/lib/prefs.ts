@@ -1,5 +1,5 @@
 /**
- * What this browser remembers (S02 check 8): the cluster, display currency, theme, hidden
+ * What this browser remembers: the cluster, display currency, theme, hidden
  * balances, whether the welcome was seen, and the wallets added here with the active one. Applied
  * before the first paint by the inline script in index.html, which reads the same key.
  */
@@ -26,7 +26,7 @@ export interface DeviceWallet {
   via: WalletVia
   /** The wallet app's name as it registered ("Phantom"); null for Privy. */
   name: string | null
-  /** The cluster it was last authorized on; it signs only there (check 24). */
+  /** The cluster it was last authorized on; it signs only there. */
   cluster: ClusterId
   addedAt: string
 }
@@ -39,7 +39,7 @@ export interface Prefs {
   welcomed: boolean
   active: string | null
   wallets: DeviceWallet[]
-  /** Notification choices from You, kept until S09's notifications read them (on by default, as on the board). */
+  /** Notification choices from You, on by default. */
   notifyPayments: boolean
   /** Suggestions on Home the person has put away. */
   putAway: string[]

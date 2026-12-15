@@ -1,5 +1,5 @@
 /**
- * Continue with Google and, on iOS, Apple (S02 check 21). Privy
+ * Continue with Google and, on iOS, Apple. Privy
  * signs the person in, Kanjo creates their Solana wallet when they have none (or recovers it on a
  * new phone), shows the address to confirm, then signs the SIWS message with it. The same sign-in
  * recovers the same address on any device.
@@ -88,7 +88,7 @@ export function usePrivyCreate(provider: SignInProvider, cluster: ClusterId) {
     return { step: 'creating' }
   }
 
-  /** Adds the wallet; a declined sign-in still keeps it (check 24b). */
+  /** Adds the wallet; a declined sign-in still keeps it. */
   const confirm = async (): Promise<{ address: string; signedIn: boolean }> => {
     if (!wallet) throw new Error('No wallet yet')
     const address = wallet.address

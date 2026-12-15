@@ -1,10 +1,10 @@
 /* Kanjo web styles. Tailwind contributes its theme and utilities only: no preflight, because the
-   board's CSS (ported in styles/) was written without a reset, and preflight's `svg { display: block }`
-   would break the inline icons. Utilities carry the `tw:` prefix: the board's own class names
+   design's CSS (in styles/) was written without a reset, and preflight's `svg { display: block }`
+   would break the inline icons. Utilities carry the `tw:` prefix: the design's own class names
    (`inline`, `static`, `hidden`) are also Tailwind utilities, and an unprefixed utility layer
    overrode them (the You screen's Connect button lost its flex layout, 12 Dec). The tokens come
-   from DESIGN.md through packages/tokens, in their own layer below the board's CSS: unlayered, they
-   beat every layered rule, so the board's per-width overrides (the 16 px and 48 px gutters, the
+   from packages/tokens, in their own layer below the design's CSS: unlayered, they
+   beat every layered rule, so the design's per-width overrides (the 16 px and 48 px gutters, the
    desktop glow from the bottom left) never applied (12 Dec). */
 @layer theme, tokens, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme) prefix(tw);

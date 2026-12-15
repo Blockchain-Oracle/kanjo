@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { createMMKV } from 'react-native-mmkv'
 
-/** Kanjo's on-device store: preferences, the wallets on this device, the session and the query cache (S02 check 8). */
+/** Kanjo's on-device store: preferences, the wallets on this device, the session and the query cache. */
 export const storage = createMMKV({ id: 'kanjo' })
 
 /**

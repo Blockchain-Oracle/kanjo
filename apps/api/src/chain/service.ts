@@ -1,10 +1,10 @@
 /**
- * What the chain says, per cluster, through our RPC (clients never call a keyed RPC). Ported from the
- * board's providers (`preview/app/providers.mjs`) with the S01 rules:
+ * What the chain says, per cluster, through our RPC (clients never call a keyed RPC).
+ * Rules:
  * - a mint's raw config is cached and its multiplier applied at read time, never a cached derived
- *   multiplier; a config that can't be read is unknown, never 1 (pre-mortem #9);
- * - an RPC failure is an error (502), never an empty wallet (pre-mortem #11);
- * - the send check reads the destination's own associated token account (pre-mortem #12).
+ *   multiplier; a config that can't be read is unknown, never 1;
+ * - an RPC failure is an error (502), never an empty wallet;
+ * - the send check reads the destination's own associated token account.
  */
 import { CACHE_TTL_MS, CLUSTERS, usdcNetwork, type ClusterId, type Fresh } from '@kanjo/domain'
 import { effectiveMultiplier, multiplierChangesAt, type ScaledUiAmountConfig } from '@kanjo/solana'
@@ -219,7 +219,7 @@ export class Chain {
   /**
    * Before sending USDC: the destination's own associated token account for the cluster's USDC
    * (not "any USDC account the owner has"), the rent to open it if missing, and the base fee,
-   * labelled an estimate (S06 prices the compiled message).
+   * labelled an estimate.
    */
   sendCheck(cluster: ClusterId, to: string) {
     return this.cache.get(cacheKey('send-check', cluster, COMMITMENT, to), {

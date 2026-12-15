@@ -1,5 +1,5 @@
 /**
- * How numbers, money, times and addresses read on every screen (DESIGN.md, Voice & Content). The web
+ * How numbers, money, times and addresses read on every screen. The web
  * and native apps import these, so a value reads the same on Android, iOS and the web.
  *
  * Locale-aware through `Intl`. Hermes (React Native) lacks some Intl APIs on some builds
@@ -40,8 +40,8 @@ const finite = (value: number | null | undefined): value is number => value != n
 
 /**
  * A locale prints its own dollar as a bare `$` (en-US for USD, en-CA for CAD, en-AU for AUD; Hermes
- * on an en-US Android phone too). DESIGN.md: a dollar is never ambiguous, so it always carries its
- * country (S02 You review #3).
+ * on an en-US Android phone too). A dollar is never ambiguous, so it always carries its
+ * country.
  */
 const DOLLAR_SIGN: Partial<Record<FiatCurrency, string>> = { USD: 'US$', CAD: 'CA$', AUD: 'A$' }
 /** Android's formatter knows no narrow sign for these and prints the code instead (`NGN 500`). */
@@ -165,7 +165,7 @@ export function tokenAmount(
   return numberFormat(locale, { maximumFractionDigits: most, minimumFractionDigits: Math.min(min, most) }).format(value)
 }
 
-/** The parts of a light amount: the sign at .62em, the whole, and the decimals at half size (DESIGN.md, Typography). */
+/** The parts of a light amount: the sign at .62em, the whole, and the decimals at half size. */
 export interface AmountParts {
   symbol: string
   whole: string
@@ -318,7 +318,7 @@ export function localeRegion(locale: string): string | null {
   return match?.[1]?.toUpperCase() ?? null
 }
 
-/** The display currency a person in this region most likely wants (DESIGN.md: "from the locale's region"). */
+/** The display currency a person in this region most likely wants. */
 export function regionCurrency(region: string | null | undefined): FiatCurrency {
   if (!region) return 'USD'
   const code = region.toUpperCase()

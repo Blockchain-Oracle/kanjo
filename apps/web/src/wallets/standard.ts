@@ -1,5 +1,5 @@
 /**
- * Wallet Standard wallets in the browser (S02 checks 22, 24, 24a, 24b): listing them, connecting with
+ * Wallet Standard wallets in the browser: listing them, connecting with
  * Sign In With Solana in one approval where the wallet offers `solana:signIn`, otherwise connecting and
  * then signing the SIWS text, and adapting a connected account to Kanjo's one wallet interface.
  */
@@ -88,7 +88,7 @@ function isMissingSignInResult(error: unknown): boolean {
 
 export interface Connected {
   account: WalletAccount
-  /** The signed SIWS output, or null when the person connected but declined to sign in (check 24b). */
+  /** The signed SIWS output, or null when the person connected but declined to sign in. */
   output: SignInOutput | null
 }
 
@@ -164,7 +164,7 @@ export async function signInWithAccount(
   })
 }
 
-/** Kanjo's wallet interface over a connected Wallet Standard account (check 24a). */
+/** Kanjo's wallet interface over a connected Wallet Standard account. */
 export function standardWallet(wallet: Wallet, account: WalletAccount, cluster: ClusterId): KanjoWallet {
   const chain = CLUSTERS[cluster].chain
   const features = wallet.features as Partial<

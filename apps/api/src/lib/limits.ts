@@ -24,7 +24,7 @@ export function clientIp(c: Context): string {
 /**
  * A token bucket per key plus one for everyone. Used on cache misses only: a lookup that is
  * already cached costs nothing and is never limited, so browsing stays free while a script
- * cycling through random mints can't spend the CoinGecko budget (pre-mortem #4).
+ * cycling through random mints can't spend the CoinGecko budget.
  */
 export class MissLimiter {
   private buckets = new Map<string, { tokens: number; at: number }>()

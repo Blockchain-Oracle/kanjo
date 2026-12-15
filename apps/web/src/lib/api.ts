@@ -1,7 +1,7 @@
 /**
  * Kanjo's API from the browser: the typed client, the shared query options (`packages/api-client`)
  * and the query cache. Public reads (balances, prices, rates, markets) persist in `localStorage`
- * per cluster and owner, so a launch offline shows the last figures with their age (check 7). No
+ * per cluster and owner, so a launch offline shows the last figures with their age. No
  * key reaches the browser: every provider call goes through the API.
  */
 import { createApiClient, createQueries, shouldRetry } from '@kanjo/api-client'
@@ -20,7 +20,7 @@ export const api = createApiClient(API_URL, {
 })
 export const queries = createQueries(api)
 
-/** A token or coin logo, served through our image proxy (check 5); never hotlinked. */
+/** A token or coin logo, served through our image proxy; never hotlinked. */
 export const imageUrl = (src: string | null | undefined) =>
   src ? `${API_URL}/v1/img?src=${encodeURIComponent(src)}` : null
 

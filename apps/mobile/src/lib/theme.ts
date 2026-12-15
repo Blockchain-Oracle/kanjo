@@ -1,6 +1,6 @@
 /**
- * Ember on native: the palette for the theme showing now, from the tokens DESIGN.md generates
- * (`@kanjo/tokens`), plus the colour mixes the board's CSS writes with `color-mix`.
+ * The palette for the theme showing now, from the generated tokens
+ * (`@kanjo/tokens`), plus the colour mixes the design's CSS writes with `color-mix`.
  */
 import { fixed, themes, type ThemeName } from '@kanjo/tokens'
 import { createContext, useContext } from 'react'

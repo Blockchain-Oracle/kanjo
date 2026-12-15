@@ -16,7 +16,7 @@ import { Connected, Opening } from '@/ui/connect-sheet'
 
 const PrivyCreate = lazy(() => import('@/wallets/privy'))
 
-/** An internal path to return to, never another origin (check 26). */
+/** An internal path to return to, never another origin. */
 const internalPath = z.string().refine(isInternalPath).optional().catch(undefined)
 
 export const Route = createFileRoute('/connect')({

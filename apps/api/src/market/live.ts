@@ -1,6 +1,6 @@
 /**
  * Live coin prices: one CoinGecko WebSocket for the whole server (channel C1, CGSimplePrice), shared
- * by every viewer through our hub (PLAN §2.7, S01 check 12). Ported from the board's `live.mjs`.
+ * by every viewer through our hub.
  *
  * - It streams only coins someone has open, at most `LIVE_PRICE_TOKEN_CAP`. Slots are given one coin
  *   at a time as viewers arrive; past the cap a coin waits and gets 30 s REST prices (`live: false`)

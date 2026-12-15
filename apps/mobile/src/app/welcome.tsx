@@ -21,7 +21,7 @@ import { T } from '@/ui/text'
 import { useTestWallet } from '@/wallets/use-test-wallet'
 import { marks } from '@/widgets/art'
 
-// Positions are percentages of the board’s 335 × 230 illustration. All artwork ships with the app.
+// Positions are percentages of the design’s 335 × 230 illustration. All artwork ships with the app.
 const clusterArt = [
   ['EUR', 25, 15, 23],
   ['NGN', 23, 62, 48],

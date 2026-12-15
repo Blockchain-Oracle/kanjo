@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /**
- * What a scanned, pasted, photographed or tapped code is (acceptance S03 check 18). Pure parsing:
+ * What a scanned, pasted, photographed or tapped code is. Pure parsing:
  * whether a bare key is a wallet or a token mint needs RPC, so it comes back as `key` and the
  * screen asks `GET /v1/accounts/:address`.
  *

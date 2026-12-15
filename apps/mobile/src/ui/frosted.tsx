@@ -1,5 +1,5 @@
 /**
- * The board's frosted bars (`backdrop-filter: blur(…)` over a translucent fill): the Android
+ * The design's frosted bars (`backdrop-filter: blur(…)` over a translucent fill): the Android
  * navigation bar, the iOS tab pill and the app bar once the page scrolls. iOS blurs whatever is
  * behind; Android blurs a named BlurTargetView, so the screen content sits in one (`blurTarget`).
  */
@@ -20,9 +20,9 @@ export function Frosted({
 }: {
   /** Android: the BlurTargetView behind this surface. */
   target: FrostTarget
-  /** The translucent fill over the blur (the board's color-mix). */
+  /** The translucent fill over the blur (the design's color-mix). */
   fill: string
-  /** The board's blur radius in px. */
+  /** The design's blur radius in px. */
   radius?: number
   style?: StyleProp<ViewStyle>
   children?: ReactNode
@@ -33,7 +33,7 @@ export function Frosted({
       <BlurView
         blurTarget={target}
         blurMethod="dimezisBlurViewSdk31Plus"
-        // Android divides the intensity by 4 for the blur radius, so this is the board's radius there.
+        // Android divides the intensity by 4 for the blur radius, so this is the design's radius there.
         intensity={Math.min(100, radius * 4)}
         tint={p.name === 'light' ? 'light' : 'dark'}
         style={StyleSheet.absoluteFill}

@@ -1,5 +1,5 @@
 /**
- * `/internal/*`, behind `INTERNAL_STATUS_TOKEN` (S01 check 17). Not for the apps: it shows what the
+ * `/internal/*`, behind `INTERNAL_STATUS_TOKEN`. Not for the apps: it shows what the
  * server spends and holds, so the budget can be watched and the walk can prove the checks.
  */
 import { ChannelSchema } from '@kanjo/domain'
@@ -39,7 +39,7 @@ export function internalRoutes(s: Services) {
     )
     /**
      * Sends one outbox event inside a transaction, committed or rolled back, so the walk can prove a
-     * committed change reaches a subscribed socket and a rolled-back one sends nothing (check 4).
+     * committed change reaches a subscribed socket and a rolled-back one sends nothing.
      */
     .post('/outbox/probe', valid('json', z.object({ channel: ChannelSchema, rollback: z.boolean().default(false) })), async (c) => {
       const { channel, rollback } = c.req.valid('json')

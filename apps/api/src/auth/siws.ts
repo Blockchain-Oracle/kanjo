@@ -1,5 +1,5 @@
 /**
- * Sign In With Solana and bearer sessions (PLAN §2.6, S01 check 14, pre-mortem #5).
+ * Sign In With Solana and bearer sessions.
  *
  * - The server issues the SIWS input and stores it under its nonce. Sign-in verifies the wallet's
  *   signed message against that stored copy (`verifySignIn` compares every field and checks the

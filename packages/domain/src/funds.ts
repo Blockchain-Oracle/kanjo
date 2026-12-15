@@ -1,5 +1,5 @@
 /**
- * What the Devnet faucet may say about each token (S02 check 27, plan §11.1), from reads alone:
+ * What the Devnet faucet may say about each token, from reads alone:
  * - an amount already in the wallet is **available**, never "arrived";
  * - **arrived** needs a later read that holds more than the first read this screen made;
  * - SOL below one payment's fee and the payee's new token account is **short**: a payer owes both
@@ -55,7 +55,7 @@ export function fundLine(held: bigint | null, first: bigint | null, need: bigint
 }
 
 /**
- * A path inside this app to return to (`then=`), never another origin or scheme (S02 check 26). It
+ * A path inside this app to return to (`then=`), never another origin or scheme. It
  * may carry one encoded query, so a screen that sends the person on keeps its own task:
  * `/test-funds?then=%2Fr%2F…` comes back to Test funds, which then returns to the request.
  */

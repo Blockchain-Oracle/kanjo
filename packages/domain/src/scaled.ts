@@ -8,7 +8,7 @@ export function positiveMultiplier(value: Decimal): Decimal {
 /**
  * Base units → the amount a wallet shows, exactly as Solana's RPC computes `uiAmountString`:
  * the scaled amount is truncated to a whole base unit, then shifted by the decimals.
- * Checked on 12 Dec against three NVDAx accounts at slot 480,379,279 (core test).
+ * Checked on 12 Dec against three NVDAx accounts at slot 480,379,279.
  */
 export function rawToShown(raw: bigint, decimals: number, multiplier: string = '1'): string {
   if (raw < 0n) throw new RangeError('Negative amount')

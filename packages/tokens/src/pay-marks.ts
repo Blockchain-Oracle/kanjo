@@ -1,6 +1,6 @@
 /**
- * Payment acceptance marks, shown only where a payment method is chosen (DESIGN.md, Acceptance marks),
- * copied from the board (preview/app/public/js/marks.js). Visa, Apple Pay, Google Pay and Coinbase are
+ * Payment acceptance marks, shown only where a payment method is chosen.
+ * Visa, Apple Pay, Google Pay and Coinbase are
  * Simple Icons 16.37 paths (CC0; the marks remain their owners'). Mastercard is its two circles in its
  * own colours. Each viewBox is cropped to its mark, so the mark fills its white tile.
  */

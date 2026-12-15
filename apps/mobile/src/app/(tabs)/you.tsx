@@ -1,6 +1,6 @@
 import { NetworkSheet, CurrencySheet } from '@/ui/preferences'
 /**
- * You (S02 checks 33–35), behind Kanjo's mark on every tab: the wallets on this phone, then one page of
+ * You, behind Kanjo's mark on every tab: the wallets on this phone, then one page of
  * settings in four groups. Android adds Tap to pay, Seed Vault and the Seeker check; iOS adds Lock
  * Screen amounts. Help holds only help: shops live in Get paid, and exports in Activity. Every change
  * applies at once and survives a restart.
@@ -81,7 +81,7 @@ export default function You() {
     setProblem(null)
     try {
       await disconnectWallet(wallet.address)
-      // As on the board: with no wallet left, Home's guest view; otherwise the next wallet's Home.
+      // By design: with no wallet left, Home's guest view; otherwise the next wallet's Home.
       router.dismissTo('/')
     } catch (error) {
       setProblem(`Couldn't disconnect. ${sayProblem(error, 'Try again.')}`)

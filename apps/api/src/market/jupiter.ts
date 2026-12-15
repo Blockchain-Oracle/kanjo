@@ -1,5 +1,5 @@
 /**
- * Jupiter (PLAN §2.5, S01 check 13, pre-mortem #10). The free plan allows 1 request a second for the
+ * Jupiter. The free plan allows 1 request a second for the
  * whole organisation, so every call waits in one bounded queue: a person's quote goes ahead of the
  * route sweep, and a full queue refuses with a plain error instead of growing.
  *

@@ -154,7 +154,7 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
   const p = useEmber()
   const mainnet = view.cluster === 'mainnet'
   const holdings = useQuery(queries.holdings(view.cluster, wallet.address))
-  // As on the board: Android shows the Seeker label on Mainnet (DESIGN.md, Seeker).
+  // By design: Android shows the Seeker label on Mainnet.
   const seeker = useQuery({ ...queries.seeker(wallet.address), enabled: mainnet && Platform.OS === 'android' })
   const online = useOnline()
   useNow()

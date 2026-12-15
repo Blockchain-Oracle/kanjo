@@ -498,7 +498,7 @@ export function Logo({ src, symbol, size = 40 }: { src: string | null | undefine
 
 // ---------- buttons ----------
 
-/** `plain` is the board's second action under a button: text only, at full width. */
+/** `plain` is the design's second action under a button: text only, at full width. */
 type ButtonKind = 'primary' | 'secondary' | 'tonal' | 'plain'
 
 export function Button({
@@ -749,7 +749,7 @@ export function Banner({
   )
 }
 
-/** A problem notice; `warning-circle` for the board's wrong-network notice, which blocks nothing yet. */
+/** A problem notice; `warning-circle` for the design's wrong-network notice, which blocks nothing yet. */
 export function Problem({ children, glyph = 'x-circle' }: { children: ReactNode; glyph?: IconName }) {
   const p = useEmber()
   return (
@@ -908,7 +908,7 @@ export function CreditLink({ url, children }: { url: string; children: string })
   )
 }
 
-/** The page's credit block: one line per source, as the board writes them. */
+/** The page's credit block: one line per source, as the design writes them. */
 export function Credits({ children, flush = false }: { children: ReactNode; flush?: boolean }) {
   return <View style={{ paddingTop: 4, paddingHorizontal: flush ? 0 : 4 }}>{children}</View>
 }
@@ -918,7 +918,7 @@ function age(at: string | number | null | undefined, locale: string, prefix = ''
   return at == null ? '' : ` · ${`${prefix}${ago(at, locale)}`.replace(/ /g, ' ')}`
 }
 
-/** "Price data provided by CoinGecko · 2 minutes ago" (S02 check 15, R4). */
+/** "Price data provided by CoinGecko · 2 minutes ago". */
 export function PriceCredit({
   at,
   stale = false,
@@ -1199,7 +1199,7 @@ export function Switch({
   on: boolean
   label: string
   onChange: (next: boolean) => void
-  /** A setting whose job lands in a later build: shown off, and its row says so (check 17). */
+  /** A setting whose job lands in a later build: shown off, and its row says so. */
   disabled?: boolean
 }) {
   const p = useEmber()

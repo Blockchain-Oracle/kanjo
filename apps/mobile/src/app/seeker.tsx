@@ -1,8 +1,8 @@
 /**
- * Seeker (Android, the board's `seeker` screen): whether the active wallet holds a Seeker Genesis
+ * Seeker (Android, the design's `seeker` screen): whether the active wallet holds a Seeker Genesis
  * Token on Solana Mainnet. Kanjo reads it itself (a wallet's tokens are public), so there is nothing
  * to sign or switch on; when found, Kanjo's fee payer covers the network fee and a new USDC
- * account's rent on Mainnet payments, up to 20 a day (DESIGN.md, Seeker).
+ * account's rent on Mainnet payments, up to 20 a day.
  */
 import { ago, shortAddress } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
@@ -121,7 +121,7 @@ function Check({ address }: { address: string }) {
   )
 }
 
-/** The board's receipt rows: "Name" labels against right-aligned values on an inset block. */
+/** The design's receipt rows: "Name" labels against right-aligned values on an inset block. */
 function ReceiptRows({ rows }: { rows: [string, React.ReactNode][] }) {
   const p = useEmber()
   return (

@@ -1,5 +1,5 @@
 /**
- * Connect wallet (S02 checks 21, 22, 26), as the board draws it per platform: on Android a wallet
+ * Connect wallet, as the design draws it per platform: on Android a wallet
  * on this phone (MWA), Seed Vault (Seeker Connect) or a new wallet from Google; on iOS a wallet app
  * by deeplink, or a new wallet from Apple or Google. Connecting signs in with SIWS in the same
  * approval where the wallet can. Returns to the screen that asked (`then`, an internal path only).
@@ -65,7 +65,7 @@ export default function Connect() {
   // Making a wallet is its own component, so going there and back must not slide the sheet in again.
   const [settled, setSettled] = useState(false)
   const attempt = useRef(0)
-  // Which sign-ins Privy has on: one that is off is shown with why, never offered (plan §11.1).
+  // Which sign-ins Privy has on: one that is off is shown with why, never offered.
   const signIns = useQuery(queries.signInMethods())
   const theme = useEmber()
   const availability = (id: SignInProvider) =>
@@ -288,9 +288,9 @@ function WalletApps({ cluster, onPick }: { cluster: ClusterId; onPick: (app: Wal
 }
 
 /**
- * Waiting on the wallet: closes only through Cancel, which ends the attempt (check 12). When a
+ * Waiting on the wallet: closes only through Cancel, which ends the attempt. When a
  * deeplink wallet hands back to Kanjo without an answer, it most likely isn't installed (its link
- * opened the website): say so and offer its App Store page (check 20).
+ * opened the website): say so and offer its App Store page.
  */
 function Connecting({
   active,
@@ -398,7 +398,7 @@ function Connecting({
 }
 
 /**
- * As on the board: "Create one with Google" (or Apple) goes straight to the sign-in, and the one
+ * By design: "Create one with Google" (or Apple) goes straight to the sign-in, and the one
  * Kanjo screen is "Your new wallet" with the address to confirm. Until then only a short wait shows.
  */
 function CreateWallet({

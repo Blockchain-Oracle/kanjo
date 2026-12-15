@@ -1,5 +1,5 @@
 /**
- * The signed-in session (S02 check 23): one bearer token for every wallet linked on this device.
+ * The signed-in session: one bearer token for every wallet linked on this device.
  * Reading balances never needs it; owner actions (requests, alerts, from S03) do. Kept in MMKV.
  */
 import { stored } from './stored'

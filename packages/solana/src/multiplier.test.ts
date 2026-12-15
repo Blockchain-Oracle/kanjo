@@ -1,4 +1,4 @@
-// Core test 6 (PLAN §13): Token-2022 scaled UI amounts. The fixtures are three NVDAx token
+// Core test 6: Token-2022 scaled UI amounts. The fixtures are three NVDAx token
 // accounts read from Mainnet RPC on 12 Dec (slot 480,379,279): raw amount, decimals 8, multiplier
 // 1.0028200945446666, and the uiAmountString RPC returned.
 import { describe, expect, it } from 'vitest'

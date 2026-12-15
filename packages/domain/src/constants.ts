@@ -1,5 +1,5 @@
 /**
- * Every product number in one place (plan §5). Never inline these elsewhere.
+ * Every product number in one place. Never inline these elsewhere.
  */
 
 import { CLUSTERS } from './clusters'
@@ -45,7 +45,7 @@ export const HEALTH_WARN = 0.35
 export const HEALTH_DANGER = 0.15
 export const LOAN_ALERT_BUFFERS_PCT = [20, 10, 5] as const
 
-// Market data (context/06-seeker-research/performance-research.md § "Server TTLs matched to CoinGecko's cache").
+// Market data: server TTLs matched to CoinGecko's cache.
 // Never faster than CoinGecko refreshes; each value is how long our copy counts as fresh.
 export const CACHE_TTL_MS = {
   /** `/simple/price`, coins in USD and the 8 currencies (CoinGecko: 20 s). */
@@ -140,7 +140,7 @@ export const GECKOTERMINAL_CREDIT_URL = 'https://www.geckoterminal.com/?utm_sour
 /** Wrapped SOL's mint; the API reports native SOL under it. */
 export const SOL_MINT = 'So11111111111111111111111111111111111111112'
 
-/** Devnet test funds (S02 check 27): Solana's faucet for SOL, Circle's for Devnet USDC. */
+/** Devnet test funds: Solana's faucet for SOL, Circle's for Devnet USDC. */
 export const FAUCETS = {
   sol: 'https://faucet.solana.com/',
   usdc: 'https://faucet.circle.com/',

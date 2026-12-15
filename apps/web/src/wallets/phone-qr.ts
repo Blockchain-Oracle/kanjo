@@ -1,6 +1,6 @@
 /**
  * The QR for "Wallet on your phone" shows in our own connecting sheet, not in the wallet library's
- * modal (S02 checks 12, 22, 26).
+ * modal.
  *
  * wallet-standard-mobile 0.7.2 draws its remote modal as the custom element
  * `mobile-wallet-adapter-remote-connection-modal`, and defines that tag only when nothing has defined

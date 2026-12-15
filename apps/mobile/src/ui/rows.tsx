@@ -1,6 +1,6 @@
 /**
- * Rows that show tokens and coins (S02 check 14) and the blocks Home and Portfolio share: the
- * holding row, the market row and stock tile, the PnL strip (check 30) and the watchlist.
+ * Rows that show tokens and coins and the blocks Home and Portfolio share: the
+ * holding row, the market row and stock tile, the PnL strip and the watchlist.
  * Values arrive already in the display currency; a missing price reads "No price".
  */
 import {
@@ -202,7 +202,7 @@ function Figure({ usd, view }: { usd: number | null; view: ViewState }) {
   )
 }
 
-/** Profit and loss on Solana Mainnet, from CoinGecko's on-chain trades. The sign carries direction, as on the board. */
+/** Profit and loss on Solana Mainnet, from CoinGecko's on-chain trades. The sign carries direction, as designed. */
 export function PnlStrip({ pnl, failed, view }: { pnl: Pnl | undefined; failed: boolean; view: ViewState }) {
   const p = useEmber()
   if (failed && !pnl) return <T role="bodySm">{gecko("Profit and loss didn't load from CoinGecko.")}</T>
@@ -218,7 +218,7 @@ export function PnlStrip({ pnl, failed, view }: { pnl: Pnl | undefined; failed: 
       </T>
     )
   }
-  // The board's strip: figures over the tokens with a buy on record; left-out tokens are said once in the note.
+  // The design's strip: figures over the tokens with a buy on record; left-out tokens are said once in the note.
   const partial = state.kind === 'partial'
   return (
     <>

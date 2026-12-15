@@ -1,5 +1,5 @@
 /**
- * Cache keys are canonical and complete (S01 check 20, pre-mortem #8): parts are joined in a fixed
+ * Cache keys are canonical and complete: parts are joined in a fixed
  * order, lists are de-duplicated and sorted, and a key too long to read ends in a hash of the whole
  * key, never a truncation that two different batches could share.
  */

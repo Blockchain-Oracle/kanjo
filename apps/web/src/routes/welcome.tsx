@@ -24,7 +24,7 @@ export const Route = createFileRoute('/welcome')({
   component: Welcome,
 })
 
-// The board's 335 × 230 illustration: image, then diameter, left and top in percent.
+// The design's 335 × 230 illustration: image, then diameter, left and top in percent.
 const flag = (currency: keyof typeof CURRENCY_FLAG) =>
   'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(FLAG_SVGS[CURRENCY_FLAG[currency] as FlagCode])
 const ART = [

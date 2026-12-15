@@ -1,5 +1,5 @@
 /**
- * Sign In With Solana against Kanjo's API (S02 check 23), as on web: the server issues the input,
+ * Sign In With Solana against Kanjo's API, as on web: the server issues the input,
  * the wallet signs it, the server verifies and starts a session or links the wallet to the one this
  * phone holds. Disconnecting is in ./disconnect.
  */

@@ -222,7 +222,7 @@ function Panel({
   )
 }
 
-/** A selectable row in a sheet list (currency, wallets): the board's `.holding` radio row. */
+/** A selectable row in a sheet list (currency, wallets): the design's `.holding` radio row. */
 export function SheetRadioRow({
   checked,
   lead,

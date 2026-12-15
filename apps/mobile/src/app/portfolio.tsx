@@ -1,5 +1,5 @@
 /**
- * Portfolio (S02 check 31), as on web: the total, the 24-hour move from price changes, the
+ * Portfolio, as on web: the total, the 24-hour move from price changes, the
  * allocation bar with a text legend, every holding with its share, and stats.
  */
 import { CLUSTERS, costBasis, dayMove, isTestWallet, money, percent, share, summarizeWallet } from '@kanjo/domain'
@@ -92,7 +92,7 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
   const lines = summary.lines.filter((line) => line.shown !== '0')
   const move = dayMove(lines)
   const priced = lines.filter((line) => line.share != null)
-  // Three tones on the bar (DESIGN.md): the two largest, then everything else together.
+  // Three tones on the bar: the two largest, then everything else together.
   const parts =
     priced.length <= 3
       ? priced.map((line) => ({ key: line.mint, name: line.symbol, share: line.share! }))
@@ -104,7 +104,7 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
             share: priced.slice(2).reduce((sum, line) => sum + line.share!, 0),
           },
         ]
-  // DESIGN.md's steps: 100%, 72%, 48% of the text colour.
+  // Steps: 100%, 72%, 48% of the text colour.
   const tones = [1, 0.72, 0.48]
   const pnlValue = pnl.data?.value
   const up = (move?.value ?? 0) >= 0
@@ -140,7 +140,7 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
             </T>
           ) : null}
           {view.hidden ? null : move ? (
-            // As on the board, the arrow carries the direction; the word is in the label screen readers read.
+            // By design, the arrow carries the direction; the word is in the label screen readers read.
             <View
               accessible
               accessibilityLabel={`${up ? 'Up' : 'Down'} ${view.hidden ? 'hidden' : money(Math.abs(move.value), view.currency, view.locale)}, ${percent(Math.abs(move.percent), view.locale)} in 24 hours, from price moves`}
@@ -178,7 +178,7 @@ function Body({ wallet }: { wallet: DeviceWallet }) {
                 </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 8 }}>
                   {parts.map((part, index) => (
-                    // As on the board: swatch, name and figure are three items 8 apart.
+                    // By design: swatch, name and figure are three items 8 apart.
                     <View key={part.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <View
                         style={{

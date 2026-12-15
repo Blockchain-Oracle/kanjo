@@ -1,6 +1,5 @@
 /**
- * CoinGecko market data for every screen, ported from the board (`preview/app/providers.mjs`) with
- * its hard-won fixes kept:
+ * CoinGecko market data for every screen. Rules worth keeping:
  * - on-chain prices count raw units, so each is divided by its mint's multiplier, applied when the
  *   answer is read, not when it was cached;
  * - 50 addresses per `tokens/multi` call (the Analyst plan; 30 before February 2025);
@@ -82,7 +81,7 @@ export interface RateCoin {
 export interface Rates {
   coins: Record<string, RateCoin>
   currencies: readonly FiatCurrency[]
-  /** Fiat per 1 USDC, the exact decimal CoinGecko returned: what prices a request (PLAN §2.2). */
+  /** Fiat per 1 USDC, the exact decimal CoinGecko returned: what prices a request. */
   usdc: Record<FiatCurrency, string | null>
   usdcUpdatedAt: string | null
 }
@@ -804,7 +803,7 @@ export class Market {
    * tokens that arrived another way (a transfer, an airdrop) as free, so realised PnL here counts only
    * what was both bought and sold: matched amount × (average sell − average buy). Tokens never bought
    * are left out and counted, unknown values stay null (never 0), and `complete` says whether every
-   * page and every figure was there (pre-mortem #15).
+   * page and every figure was there.
    */
   pnl(owner: string, gate?: () => void) {
     return this.read(cacheKey('cg', 'pnl', 'v4', owner), {

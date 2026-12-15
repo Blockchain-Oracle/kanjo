@@ -1,5 +1,5 @@
 /**
- * What this device remembers (S02 check 8): the cluster, display currency, theme, hidden balances,
+ * What this device remembers: the cluster, display currency, theme, hidden balances,
  * whether the welcome was seen, and the wallets added here with the active one. The same shape as
  * the web app's, kept in MMKV and read synchronously, so the first frame already has them.
  */
@@ -25,7 +25,7 @@ export interface DeviceWallet {
   via: WalletVia
   /** The wallet app's name as it registered ("Phantom"); null for Privy. */
   name: string | null
-  /** The cluster it was last authorized on; it signs only there (check 24). */
+  /** The cluster it was last authorized on; it signs only there. */
   cluster: ClusterId
   addedAt: string
 }
@@ -38,12 +38,12 @@ export interface Prefs {
   welcomed: boolean
   active: string | null
   wallets: DeviceWallet[]
-  /** Notification choices from You, kept until S09's notifications read them (on by default, as on the board). */
+  /** Notification choices from You, on by default. */
   notifyPayments: boolean
   /** Suggestions on Home the person has put away. */
   putAway: string[]
   notifyDigest: boolean
-  /** Android: present a request by NFC (the board's "Tap to pay"); used from S04. */
+  /** Android: present a request by NFC ("Tap to pay"). */
   tapToPay: boolean
 }
 

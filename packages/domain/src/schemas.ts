@@ -27,7 +27,7 @@ export const BaseUnitsSchema = z.string().regex(/^[1-9]\d{0,19}$/, 'Not an amoun
 // ---------- Market answers ----------
 
 /**
- * Every market and chain answer carries where it came from and how old it is (AGENTS.md: screens
+ * Every market and chain answer carries where it came from and how old it is (screens
  * show age, never invented values).
  */
 export interface Fresh<T> {
@@ -82,7 +82,7 @@ export const SignInSubmitSchema = z.object({
 // ---------- Realtime ----------
 
 /**
- * Channels on our WebSocket (PLAN §2.7):
+ * Channels on our WebSocket:
  * - `price:<coinId>`: live coin price (public);
  * - `request:<id>`: a payment's public status, seen by both screens (public, public fields only);
  * - `order:<id>`: a card order's status (only the session whose wallet owns it).

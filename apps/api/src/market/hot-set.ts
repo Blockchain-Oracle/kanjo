@@ -1,9 +1,9 @@
 /**
- * Keeps the keys people are looking at warm (PLAN §2.5): a key someone asked for in the last
+ * Keeps the keys people are looking at warm: a key someone asked for in the last
  * `HOT_SET_IDLE_MS` is refreshed a little before its TTL runs out, so viewers hit the cache, not
  * CoinGecko. With nobody asking, it pauses; the next request resumes it. Timers stretch with the
  * budget. A "pinned" key stays warm without viewers: S09's alert engine pins what active alerts
- * read, so evaluation never depends on someone having the screen open (pre-mortem #13).
+ * read, so evaluation never depends on someone having the screen open.
  *
  * In-process timers rather than pg-boss cron: the intervals pause and stretch with demand and budget.
  */

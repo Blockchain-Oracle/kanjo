@@ -1,5 +1,5 @@
 /**
- * One connect, start to finish (S02 checks 22–24b): the server issues a SIWS input for the cluster,
+ * One connect, start to finish: the server issues a SIWS input for the cluster,
  * the wallet connects and signs it (one approval where it can), the server starts or extends the
  * session, and the wallet joins this browser's list as the active one. A declined sign-in still
  * connects: reading balances needs no session.

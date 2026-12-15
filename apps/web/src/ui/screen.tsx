@@ -1,5 +1,5 @@
 /**
- * The web shell around one screen, composed like the v3 board (context/design/kanjo-v3/app.html): from 810 px a
+ * The web shell around one screen: from 810 px a
  * left navigation and a header row with the page title; below it the phone app bar, a large page title that
  * scrolls with the content, the dock and the navigation bar with the Pay disc. A screen says what
  * it is (root tab, pushed page or bare) and the shell draws the rest.
@@ -18,7 +18,7 @@ const testName = (wallet: DeviceWallet | null) => (isTestWallet(wallet) ? wallet
 
 export type Glow = 'none' | 'soft' | 'full'
 
-/** The screen's dock, for `DockSlot` to place inside the screen's own column (the board's `<!--dock-->`). */
+/** The screen's dock, for `DockSlot` to place inside the screen's own column (the design's `<!--dock-->`). */
 const DockContext = createContext<ReactNode>(null)
 
 /**
@@ -91,7 +91,7 @@ export function Screen({
   pinned?: ReactNode
   /** On the title's row, at its end. */
   titleEnd?: ReactNode
-  /** The phone layout names the page in its bar only, as on the board's bill screens. */
+  /** The phone layout names the page in its bar only, as on the design's bill screens. */
   quiet?: boolean
   /** The warm page behind a bill or receipt card, on phones. */
   paper?: boolean
@@ -112,7 +112,7 @@ export function Screen({
     document.body.dataset.paper = paper ? 'true' : ''
   }, [glow, narrow, paper])
 
-  // The content pads itself by the bars' measured heights (the board's --top-h and --bottom-h).
+  // The content pads itself by the bars' measured heights (the design's --top-h and --bottom-h).
   useLayoutEffect(() => {
     const root = document.documentElement
     const measure = () => {
@@ -249,7 +249,7 @@ function NavBar({ tab }: { tab?: Tab | 'pay' }) {
   )
 }
 
-/** From 810 px: the board's persistent left navigation, with Shop, Alerts and You under the tabs. */
+/** From 810 px: the design's persistent left navigation, with Shop, Alerts and You under the tabs. */
 function WebSide({ tab, address }: { tab?: Tab | 'pay'; address: string | null }) {
   const extra = (to: LinkProps['to'], glyph: Glyph, text: string) => (
     <Link className="side-extra" to={to}>
@@ -356,7 +356,7 @@ function WebBar({
   )
 }
 
-/** A screen whose job lands in a later build: its title and one line (S02 check 17). */
+/** A screen whose job lands in a later build: its title and one line. */
 export function Later({
   title,
   tab,

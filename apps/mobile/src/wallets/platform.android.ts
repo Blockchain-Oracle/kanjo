@@ -1,11 +1,11 @@
 /**
- * Android's wallets (S02 check 22): Mobile Wallet Adapter for "Wallet on this phone" (Phantom,
+ * Android's wallets: Mobile Wallet Adapter for "Wallet on this phone" (Phantom,
  * Solflare, Fake Wallet on the emulator) and Seeker Connect for "Seed Vault". Both ask for the
  * connection and the Sign In With Solana message in one approval when the wallet supports it, and
  * fall back to a signed message in the same session when it doesn't.
  *
  * Only this file and other `.android` files import the wallet libraries: their native modules exist
- * only on Android (AGENTS.md).
+ * only on Android.
  */
 import {
   CLUSTERS,
@@ -47,7 +47,7 @@ const declined = (error: unknown) =>
   (error instanceof SolanaMobileWalletAdapterProtocolError && MWA_REFUSALS.includes(error.code)) || isRejection(error)
 const base58 = (bytes: Uint8Array) => getAddressDecoder().decode(bytes) as string
 
-/** Where this phone keeps a wallet's MWA authorization, so later payments reuse it (S03). */
+/** Where this phone keeps a wallet's MWA authorization, so later payments reuse it. */
 const authKey = (cluster: ClusterId, address: string) => `kanjo.mwa.${cluster}.${address}`
 
 const METHODS: readonly Method[] = [
@@ -69,7 +69,7 @@ const METHODS: readonly Method[] = [
 
 /**
  * Seed Vault is offered only where `walletAvailability()` says a connection would reach the Seeker's
- * certified wallet (check 19); a Pixel with Fake Wallet or Phantom answers 'other'. It launches
+ * certified wallet; a Pixel with Fake Wallet or Phantom answers 'other'. It launches
  * nothing, and the answer holds for the launch.
  */
 let reachable: Promise<readonly Method[]> | null = null
@@ -86,7 +86,7 @@ function available() {
   return reachable
 }
 
-/** Signs in when the wallet returned an output; a declined sign-in still connects (check 24b). */
+/** Signs in when the wallet returned an output; a declined sign-in still connects. */
 async function finish(
   cluster: ClusterId,
   issued: Awaited<ReturnType<typeof issueSignIn>>,
@@ -111,7 +111,7 @@ async function connectPhone(cluster: ClusterId): Promise<Connected> {
   const chain = CLUSTERS[cluster].chain
   const result = await transact(async (wallet) => {
     // One approval where the wallet signs in itself. Elsewhere the sign-in is a second step after the
-    // connection, which the person can decline and stay connected (check 24b). The protocol library
+    // connection, which the person can decline and stay connected. The protocol library
     // signs the message inside `authorize` for a wallet that skips sign-in, and a "no" to that message
     // would undo the approved connection, so only a wallet that lists sign-in gets the payload.
     const capabilities = await wallet.getCapabilities().catch(() => null)
@@ -208,7 +208,7 @@ async function connectSeedVault(cluster: ClusterId): Promise<Connected> {
       throw new WalletProblem('No Seed Vault wallet on this phone. Seed Vault comes with a Seeker.', { cause: error })
     }
     if (!declined(error)) throw error
-    // Declined the sign-in after connecting: keep the connection without a session (check 24b).
+    // Declined the sign-in after connecting: keep the connection without a session.
     const held = await SeekerConnect.restore().catch(() => null)
     const account = held?.accounts[0]
     if (!account) throw new Declined()

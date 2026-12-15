@@ -1,5 +1,5 @@
 /**
- * Kanjo's web server (plan D10): serves the Vite build, and the two files phones read to
+ * Kanjo's web server: serves the Vite build, and the two files phones read to
  * open Kanjo links in the app. This is `app.<domain>`, the one host for share links
  * (`/r`, `/c`, `/t`, `/s`, `/b`), so both files must come from here, as JSON, never
  * swallowed by the single-page fallback.

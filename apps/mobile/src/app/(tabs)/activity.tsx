@@ -86,7 +86,7 @@ function Filters({
   const p = useEmber()
   const compact = useWindowDimensions().width < 360
   const gutter = useGutter()
-  // As on the board: the common ones in a row, and the chosen one alone beside All.
+  // By design: the common ones in a row, and the chosen one alone beside All.
   const choices: readonly (Filter | 'Filters')[] =
     active === 'All'
       ? [...filters.filter((f) => f !== 'Received' && f !== 'Pending'), 'Filters']

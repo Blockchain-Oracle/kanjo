@@ -1,5 +1,5 @@
 /**
- * Continue with Google (S02 check 21). Loaded only when chosen, so Privy's SDK stays out of the
+ * Continue with Google. Loaded only when chosen, so Privy's SDK stays out of the
  * first paint. Privy signs the person in with Google; Kanjo creates their Solana wallet (headless
  * OAuth skips Privy's create-on-login), shows the address to confirm, then signs the SIWS message
  * with it. The same Google account recovers the same address on any device.
@@ -69,7 +69,7 @@ export default function PrivyCreate(props: CreateProps) {
 interface CreateProps {
   cluster: ClusterId
   onConfirmed: (address: string, signedIn: boolean) => void
-  /** Back to the ways to connect; a problem shows there, as the board's rejected notice does. */
+  /** Back to the ways to connect; a problem shows there, as the design's rejected notice does. */
   onCancel: (problem: string | null) => void
 }
 
@@ -150,7 +150,7 @@ function CreateFlow({ cluster, onConfirmed, onCancel }: CreateProps) {
         )
         signedIn = true
       } catch (error) {
-        // Declining the sign-in still keeps the wallet (check 24b); anything else is shown.
+        // Declining the sign-in still keeps the wallet; anything else is shown.
         if (!isRejection(error)) throw error
       }
       addWallet({ address, via: 'privy', name: 'Google', cluster })

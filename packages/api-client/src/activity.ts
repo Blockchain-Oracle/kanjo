@@ -7,7 +7,7 @@ import { useState, useEffect } from 'react'
 import { timeOnly, formatUnits, shortAddress, statusText, usdcAmount, type ClusterId, CLUSTERS } from '@kanjo/domain'
 import type { ApiClient } from './index'
 
-/** The board’s order: the four a person uses most, then the rest. */
+/** The design’s order: the four a person uses most, then the rest. */
 export const ACTIVITY_FILTERS = ['All', 'Bills', 'Shop', 'Sent', 'Swaps', 'Received', 'Pending'] as const
 export const EXPORT_RANGES = ['7 days', '30 days', 'All time'] as const
 type Filter = (typeof ACTIVITY_FILTERS)[number]

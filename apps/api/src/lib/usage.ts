@@ -1,5 +1,5 @@
 /**
- * Counts every outbound provider call per UTC day and endpoint (S01 check 10), flushes the counts to
+ * Counts every outbound provider call per UTC day and endpoint, flushes the counts to
  * `call_counts` every minute, and keeps a minute-by-minute window so the budget can see the pace.
  * CoinGecko socket messages count as credits (0.1 each), not calls.
  */

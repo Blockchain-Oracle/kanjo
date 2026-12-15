@@ -17,7 +17,7 @@ function Explore() {
     <Screen kind="root" tab="explore" title="Markets">
       <div className="explore-page markets-split">
         <Discover key={category} category={category} />
-        {/* From 1200 px, the board's Markets keeps the watchlist beside the market lists. */}
+        {/* From 1200 px, the design's Markets keeps the watchlist beside the market lists. */}
         <aside className="markets-side" aria-label="Watchlist">
           <Watchlist view={view} seeAll={false} />
         </aside>

@@ -1,5 +1,5 @@
 /**
- * Receipt verification (PLAN §2.2 step 6, core tests 3 and 4).
+ * Receipt verification.
  *
  * `readCredit` reads what a finalized transaction did to one wallet's USDC, from RPC's
  * `getTransaction(…, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 })`. It looks at

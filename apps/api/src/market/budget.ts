@@ -1,5 +1,5 @@
 /**
- * Keeps CoinGecko use inside the plan (PLAN §2.5, S01 check 10, pre-mortem #4):
+ * Keeps CoinGecko use inside the plan:
  * - reads `/key` hourly for the month's remaining credits;
  * - the day's allowance is the remaining credits over the days left in the month, capped at
  *   `DAILY_CALL_TARGET`;

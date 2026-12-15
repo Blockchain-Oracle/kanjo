@@ -1,7 +1,7 @@
 /**
- * The one wallet interface every platform's wallet kinds sit behind (S02 check 24a): MWA and Seeker
+ * The one wallet interface every platform's wallet kinds sit behind: MWA and Seeker
  * Connect on Android, the wallet deeplinks on iOS, Wallet Standard on the web, and Privy everywhere.
- * Screens and the payment flow (S03 on) talk only to this; each platform adapts its wallets to it.
+ * Screens and the payment flow talk only to this; each platform adapts its wallets to it.
  */
 import type { ClusterId } from './clusters'
 import type { SignInInput, SignInOutput } from './schemas'
@@ -41,7 +41,7 @@ export interface WalletCapabilities {
 
 export interface KanjoWallet {
   address: string
-  /** The cluster this wallet was authorized on; it never signs for the other one (check 24). */
+  /** The cluster this wallet was authorized on; it never signs for the other one. */
   cluster: ClusterId
   via: WalletVia
   /** The wallet app's own name ("Phantom"), or null when it isn't known. */
@@ -134,7 +134,7 @@ export function fromBase58(text: string): Uint8Array {
 }
 
 /**
- * A signature as a wallet returned it, normalised to bytes (check 24b): wallets hand back raw bytes,
+ * A signature as a wallet returned it, normalised to bytes: wallets hand back raw bytes,
  * base64 or base58, and an Ed25519 signature is always 64 bytes, which tells the encodings apart.
  */
 export function signatureBytes(signature: Uint8Array | string): Uint8Array {

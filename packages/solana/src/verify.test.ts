@@ -1,5 +1,5 @@
 /// <reference types="node" />
-// Core tests 3 and 4 (PLAN §13): receipt verification and paid-twice / underpaid classification,
+// Core tests 3 and 4: receipt verification and paid-twice / underpaid classification,
 // against real finalized transactions recorded from public RPC on 12 Dec:
 // - Devnet, the 9 Dec phone walk: two 1 USDC payments from 9dBw…FK4 to Em87…eqAg under one
 //   reference, 80 s apart (3VQf…, 3CKq…); a payment whose fee a separate fee payer signed for
