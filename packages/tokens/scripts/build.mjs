@@ -113,7 +113,7 @@ function theme(name) {
     fail: c.fail,
     test: c.test,
     testInk: c['test-ink'],
-    state: stateLayer(c.fg, name === 'dark' ? 0.08 : 0.06),
+    state: stateLayer(c.fg, name === 'dark' ? 0.09 : 0.07),
     glowEmber: NO_GLOW,
     glowVolt: NO_GLOW,
     glowOpacity: 0,

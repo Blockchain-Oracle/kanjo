@@ -20,22 +20,22 @@
   :root {
     @variant dark {
       --color-surface: #111110;
-      --color-raised: #1A1917;
-      --color-inset: #24231F;
-      --color-line: #2B2A26;
-      --color-fg: #F4F2EC;
-      --color-fg-2: #C9C6BD;
-      --color-fg-3: #A3A097;
-      --color-ember: #F4F2EC;
+      --color-raised: #21211F;
+      --color-inset: #30302E;
+      --color-line: #3B3B37;
+      --color-fg: #FFFFFF;
+      --color-fg-2: #D9D7D0;
+      --color-fg-3: #BFBBB4;
+      --color-ember: #FFFFFF;
       --color-ember-ink: #131311;
-      --color-volt: #10261B;
-      --color-volt-ink: #7FCCA2;
-      --color-test: #2B2416;
-      --color-test-ink: #E9C98F;
-      --color-up: #7FCCA2;
-      --color-down: #F59585;
-      --color-fail: #F59585;
-      --color-state: rgba(244, 242, 236, 0.08);
+      --color-volt: #143422;
+      --color-volt-ink: #99DFB6;
+      --color-test: #302819;
+      --color-test-ink: #EAD09C;
+      --color-up: #FFFFFF;
+      --color-down: #BFBBB4;
+      --color-fail: #D9D7D0;
+      --color-state: rgba(255, 255, 255, 0.09);
     }
     @variant light {
       --color-surface: #FFFFFF;
@@ -43,7 +43,7 @@
       --color-inset: #F5F4F0;
       --color-line: #E6E5DF;
       --color-fg: #131311;
-      --color-fg-2: #55534A;
+      --color-fg-2: #494842;
       --color-fg-3: #686761;
       --color-ember: #131311;
       --color-ember-ink: #FFFFFF;
@@ -51,10 +51,10 @@
       --color-volt-ink: #116843;
       --color-test: #F4EBD8;
       --color-test-ink: #7A4A08;
-      --color-up: #116843;
-      --color-down: #B42318;
-      --color-fail: #B42318;
-      --color-state: rgba(19, 19, 17, 0.06);
+      --color-up: #131311;
+      --color-down: #686761;
+      --color-fail: #494842;
+      --color-state: rgba(19, 19, 17, 0.07);
     }
   }
 }
