@@ -135,8 +135,8 @@ export function Amount({
   const { width } = useWindowDimensions()
   const gutter = width <= 374 ? 16 : 20
   const column = Math.min(width, 560) - gutter * 2 - 4
-  const size = (em: number) => Math.min(Math.max(64, Math.min(width * 0.19, 84)), Math.floor(column / Math.max(em, 1)))
-  const base = { fontFamily: FACE[300], letterSpacing: 0 } as const
+  const size = (em: number) => Math.min(Math.max(56, Math.min(width * 0.16, 72)), Math.floor(column / Math.max(em, 1)))
+  const base = { fontFamily: FACE[500], letterSpacing: 0 } as const
 
   if (hidden) {
     const s = size(4 * 0.56)

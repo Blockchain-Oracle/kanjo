@@ -236,9 +236,9 @@
   background: color-mix(in srgb, var(--raised) 70%, transparent);
   cursor: pointer;
   font:
-    400 13px/18px 'JetBrains Mono',
-    ui-monospace,
-    monospace;
+    500 13px/18px 'Google Sans Flex',
+    ui-sans-serif,
+    sans-serif;
   color: var(--text);
   max-width: 100%;
 }

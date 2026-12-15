@@ -43,7 +43,7 @@
   padding: 18px;
   border-radius: var(--radius-card);
   border: 1px solid var(--line);
-  background: radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--ember) 15%, transparent), transparent 57%), var(--raised);
+  background: var(--raised);
   box-shadow: var(--card-shadow);
 }
 .guest-card .icon-button {

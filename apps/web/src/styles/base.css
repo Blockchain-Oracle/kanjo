@@ -159,13 +159,12 @@ p {
 
 /* Type roles */
 
+/* v3: labels are sentence case in the sans, never uppercase mono. */
 .label {
   font:
-    400 11px/14px 'JetBrains Mono',
-    ui-monospace,
-    monospace;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+    500 13px/18px 'Google Sans Flex',
+    ui-sans-serif,
+    sans-serif;
   color: var(--text-3);
 }
 .keep-case {
@@ -251,10 +250,10 @@ p {
   display: flex;
   align-items: baseline;
   flex-wrap: nowrap;
-  font-weight: 300;
-  font-size: min(clamp(64px, 19vw, 84px), var(--fit, 84px));
-  line-height: 0.92;
-  letter-spacing: -0.05em;
+  font-weight: 500;
+  font-size: min(clamp(56px, 16vw, 72px), var(--fit, 72px));
+  line-height: 1;
+  letter-spacing: -0.035em;
   white-space: nowrap;
 }
 .amount-dec {

@@ -2,8 +2,10 @@ import { View } from 'react-native'
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { useEmber } from '@/lib/theme'
 
+/** Ember's corner glow. v3 has no glows, so it draws nothing while the theme's glow opacity is 0. */
 export function EmberCorner({ top = false }: { top?: boolean }) {
   const p = useEmber()
+  if (p.glowOpacity === 0) return null
   return (
     <View
       pointerEvents="none"

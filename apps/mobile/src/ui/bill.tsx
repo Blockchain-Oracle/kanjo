@@ -193,7 +193,7 @@ export function BillEntry({ kind }: { kind: BillKind }) {
           onChangeText={(amount) => b.edit({ amount })}
           style={{
             color: p.fg,
-            fontFamily: FACE[300],
+            fontFamily: FACE[500],
             fontSize: amount.length > 10 ? 28 : amount.length > 7 ? 38 : 54,
             letterSpacing: -1,
             minHeight: 52,
@@ -272,7 +272,7 @@ export function BillEntry({ kind }: { kind: BillKind }) {
                     backgroundColor: pressed ? p.inset : 'transparent',
                   })}
                 >
-                  <T style={{ fontFamily: FACE[300], fontSize: 27, lineHeight: 34 }}>{n}</T>
+                  <T style={{ fontFamily: FACE[500], fontSize: 27, lineHeight: 34 }}>{n}</T>
                 </Pressable>
               ))}
             </View>

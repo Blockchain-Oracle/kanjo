@@ -111,9 +111,9 @@
   border-radius: 999px;
   background: var(--inset);
   font:
-    400 12px/16px 'JetBrains Mono',
-    ui-monospace,
-    monospace;
+    500 12px/16px 'Google Sans Flex',
+    ui-sans-serif,
+    sans-serif;
   color: var(--text-2);
   white-space: nowrap;
 }
@@ -826,7 +826,7 @@
   border-radius: var(--radius-row);
   background: transparent;
   font-size: 28px;
-  font-weight: 300;
+  font-weight: 500;
   letter-spacing: -0.02em;
   cursor: pointer;
   display: grid;
@@ -960,11 +960,9 @@
 }
 .row-kind {
   font:
-    400 11px/14px 'JetBrains Mono',
-    ui-monospace,
-    monospace;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+    500 12px/16px 'Google Sans Flex',
+    ui-sans-serif,
+    sans-serif;
   color: var(--text-3);
   display: flex;
   align-items: center;
@@ -1640,10 +1638,10 @@
   position: relative;
   min-height: 100dvh;
   padding: calc(var(--status-h, 32px) + 24px) 16px 120px;
-  background: radial-gradient(120% 70% at 10% 0%, #2a1408 0%, #0b0b0b 60%), #0b0b0b;
+  background: radial-gradient(120% 70% at 10% 0%, #2b2a26 0%, #111110 60%), #111110;
 }
 [data-theme='light'] .launcher {
-  background: radial-gradient(120% 70% at 10% 0%, #ffd9c2 0%, #efece5 60%), #efece5;
+  background: radial-gradient(120% 70% at 10% 0%, #ffffff 0%, #e6e5df 60%), #e6e5df;
 }
 .launcher-grid {
   display: grid;
@@ -1685,8 +1683,8 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(125% 90% at 100% -10%, #ff6a12 0%, #c4240b 30%, #6e1007 50%, transparent 74%);
-  opacity: 0.9;
+  background: none;
+  opacity: 0;
 }
 .widget > * {
   position: relative;
@@ -1695,7 +1693,7 @@
   color: rgba(245, 243, 236, 0.62);
 }
 .widget .w-value {
-  font-weight: 300;
+  font-weight: 500;
   font-size: 40px;
   line-height: 1;
   letter-spacing: -0.05em;
@@ -2317,21 +2315,21 @@
 .lock {
   min-height: 100dvh;
   padding: calc(var(--status-h, 0px) + 16px) 12px 40px;
-  background: radial-gradient(120% 70% at 10% 0%, #2a1408 0%, #0b0b0b 60%), #0b0b0b;
+  background: radial-gradient(120% 70% at 10% 0%, #2b2a26 0%, #111110 60%), #111110;
   color: #f5f3ec;
   position: relative;
   z-index: 1;
 }
 [data-theme='light'] .shade-screen,
 [data-theme='light'] .lock {
-  background: radial-gradient(120% 70% at 10% 0%, #ffd9c2 0%, #efece5 60%), #efece5;
+  background: radial-gradient(120% 70% at 10% 0%, #ffffff 0%, #e6e5df 60%), #e6e5df;
   color: #0b0b0b;
 }
 .shade-head {
   padding: 12px 12px 20px;
 }
 .lock-time {
-  font-weight: 300;
+  font-weight: 500;
   font-size: 88px;
   line-height: 1;
   letter-spacing: -0.04em;
@@ -2466,7 +2464,7 @@
   color: rgba(245, 243, 236, 0.62);
 }
 .live-activity .la-amount {
-  font-weight: 300;
+  font-weight: 500;
   font-size: 40px;
   line-height: 1;
   letter-spacing: -0.04em;

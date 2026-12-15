@@ -54,7 +54,7 @@ const PHONE_GLOW = (() => {
 
 export function GlowLayer({ glow }: { glow: Glow }) {
   const p = useEmber()
-  if (glow === 'none') return null
+  if (glow === 'none' || p.glowOpacity === 0) return null
   const opacity = p.glowOpacity * (glow === 'soft' ? 0.55 : 1)
   return (
     <View
