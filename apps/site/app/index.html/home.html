@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="https://kanjo.84.46.247.92.sslip.io/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://kanjo.84.46.247.92.sslip.io/" />
+    <meta property="og:title" content="Kanjo — A Solana wallet for payments and investing" />
+    <meta
+      property="og:description"
+      content="Kanjo is a Solana wallet for payments and investing. Track markets and make payment requests in your currency."
+    />
+    <meta property="og:image" content="https://kanjo.84.46.247.92.sslip.io/icon-512.png" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="theme-color" content="#111110" />
+    <title>Kanjo — A Solana wallet for payments and investing</title>
+    <meta
+      name="description"
+      content="Kanjo is a Solana wallet for payments and investing. Track markets and make payment requests in your currency."
+    />
+    <link rel="preload" href="/fonts/google-sans-flex-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/landing/assets/selector.webp" as="image" />
+    <link rel="stylesheet" href="/landing/fonts.css" />
+    <link rel="stylesheet" href="/landing/home.css" />
+    <script defer src="/landing/currency.js"></script>
+    <script defer src="/landing/prices.js"></script>
+    <script defer src="/landing/home.js"></script>
+    <link rel="stylesheet" href="/landing/currency.css" />
+  </head>
+  <body id="top">
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="disc" viewBox="0 0 24 24">
+        <path fill="currentColor" stroke="none" d="M10.8 2a10 10 0 0 0 0 20zM13.2 2a10 10 0 0 1 0 20z" />
+      </symbol>
+      <symbol id="open" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13" /></symbol>
+      <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></symbol>
+      <symbol id="play" viewBox="0 0 24 24">
+        <path
+          d="M6 4.6q0-2.2 1.9-1.1l12.2 7.4q1.8 1.1 0 2.2L7.9 20.5Q6 21.6 6 19.4z"
+          fill="currentColor"
+          stroke="none"
+        />
+      </symbol>
+      <symbol id="up" viewBox="0 0 24 24"><path d="M12 21V3M4 11l8-8 8 8" /></symbol>
+      <symbol id="scan" viewBox="0 0 24 24">
+        <path d="M4 4h5v5H4zm11 0h5v5h-5zM4 15h5v5H4zm11 0h2v2h-2zm5-1v3m-6 3h2m3 0h1" />
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5" /></symbol>
+    </svg>
+    <a class="skip" href="#headline">Skip to wallet</a>
+    <main>
+      <section class="cover dark" aria-labelledby="headline">
+        <header class="wrap">
+          <a class="brand" href="#top" aria-label="Kanjo home"
+            ><svg aria-hidden="true"><use href="#disc" /></svg>Kanjo</a
+          >
+          <nav id="nav" aria-label="Main">
+            <a href="#markets">Markets</a><a href="#payments">Payments</a><a href="#wallet">Walkthrough</a
+            >
+          </nav>
+          <div class="head-actions">
+            <a class="pill small" href="{{wallet}}" target="_blank" rel="noopener"
+              >Open Kanjo <svg aria-hidden="true"><use href="#open" /></svg
+            ></a>
+            <button class="hamb" aria-controls="nav" aria-expanded="false" aria-label="Menu">
+              <span></span><span></span>
+            </button>
+          </div>
+        </header>
+        <div class="hero wrap">
+          <div class="lead enter">
+            <h1 id="headline">I think<br />in <span id="unit">naira.</span></h1>
+            <p>Kanjo is a Solana wallet for payments and investing. Turn the dial to pick your currency.</p>
+            <a class="pill watch" href="#recording"
+              ><svg aria-hidden="true"><use href="#play" /></svg>Watch demo</a
+            >
+          </div>
+          <div class="instrument enter">
+            <div
+              id="dial"
+              role="slider"
+              tabindex="0"
+              aria-label="Display currency"
+              aria-describedby="instructions"
+              aria-valuemin="1"
+              aria-valuemax="8"
+              aria-valuenow="1"
+              aria-valuetext="Nigerian naira"
+            >
+              <img
+                src="/landing/assets/selector.webp"
+                width="1580"
+                height="1580"
+                alt=""
+                draggable="false"
+                fetchpriority="high"
+              />
+              <svg class="engraving" viewBox="0 0 1000 1000" aria-hidden="true">
+                <g transform="matrix(.993254 .136706 -.172164 .788689 500 464.215)">
+                  <g id="rotate"></g>
+                </g>
+              </svg>
+            </div>
+            <p class="sr" id="instructions">
+              Turn the dial, tap a currency or use the arrow keys. The price strip, chart and example request follow
+              your selection.
+            </p>
+            <div class="dial-controls">
+              <button class="round prev" aria-label="Previous currency">
+                <svg aria-hidden="true"><use href="#next" /></svg>
+              </button>
+              <button type="button" class="select-unit" data-currency="Choose display currency">
+                <img src="/landing/assets/ng.svg" alt="" width="23" height="23" class="flag" /><span class="code"
+                  >NGN</span
+                ><svg aria-hidden="true"><use href="#next" /></svg>
+              </button>
+              <button class="round next" aria-label="Next currency">
+                <svg aria-hidden="true"><use href="#next" /></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="ticker wrap">
+          <div class="quotes" aria-label="Token prices">
+            <div>
+              <img src="/landing/assets/sol-disc.svg" alt="" /><span>SOL</span><b data-token="SOL">₦75,284.90</b>
+            </div>
+            <div>
+              <img src="/landing/assets/usdc.png" alt="" /><span>USDC</span><b data-token="USDC">₦1,368.41</b>
+            </div>
+            <div><img src="/landing/assets/skr.png" alt="" /><span>SKR</span><b data-token="SKR">₦11.62</b></div>
+            <div><img src="/landing/assets/jup.png" alt="" /><span>JUP</span><b data-token="JUP">₦248.27</b></div>
+          </div>
+          <a
+            class="credit"
+            href="https://www.coingecko.com/?utm_source=kanjo&amp;utm_medium=referral"
+            target="_blank"
+            rel="noopener"
+            ><span><img src="/landing/assets/gecko.png" alt="" />Prices by CoinGecko</span
+            ><time datetime="2026-12-15T08:32:18Z">15 Dec 2026 · 08:32 UTC</time></a
+          >
+        </div>
+        <noscript>Turn on JavaScript to change currency, inspect the chart and try the payment example.</noscript>
+      </section>
+      <section id="markets" class="chapter paper">
+        <div class="wrap two">
+          <div class="text reveal">
+            <h2>So do<br />my charts.</h2>
+            <p>
+              Track SOL, SKR and stock tokens in <span class="in-unit">naira</span>. Drag the chart to see past
+              prices.
+            </p>
+            <button type="button" class="quiet-choice" data-currency="Chart currency">
+              <img class="flag" src="/landing/assets/ng.svg" alt="" /><span class="long-name">Nigerian naira</span
+              ><svg aria-hidden="true"><use href="#next" /></svg>
+            </button>
+          </div>
+          <div class="market-desk reveal">
+            <article class="terminal dark" aria-label="Nvidia token price history">
+              <div class="asset">
+                <img src="/landing/assets/nvda.png" width="48" height="48" alt="" />
+                <div>
+                  <h3>Nvidia</h3>
+                  <span>NVDAx · xStocks</span>
+                </div>
+              </div>
+              <div id="price"></div>
+              <div class="change"><span id="change"></span><time id="chart-time"></time></div>
+              <div
+                class="plot"
+                id="plot"
+                role="slider"
+                aria-label="Explore price history"
+                tabindex="0"
+                aria-valuemin="1"
+              >
+                <svg viewBox="0 0 500 190" preserveAspectRatio="none" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="white" stop-opacity=".2" />
+                      <stop offset="1" stop-color="white" stop-opacity="0" />
+                    </linearGradient>
+                  </defs>
+                  <path d="M0 9H500M0 94H500M0 181H500" class="grid" />
+                  <path id="area" fill="url(#fill)" stroke="none" />
+                  <path id="line" />
+                </svg>
+                <i class="guide"></i><i class="point"></i>
+              </div>
+              <div class="range" role="group" aria-label="Chart period">
+                <button data-period="1">1D</button><button data-period="7" aria-pressed="true">7D</button
+                ><button data-period="30">1M</button><button data-period="365">1Y</button>
+              </div>
+            </article>
+            <div class="source">
+              <span>Token prices in <span class="code">NGN</span></span
+              ><a href="https://www.coingecko.com/en/coins/nvidia-xstock" target="_blank" rel="noopener"
+                ><img src="/landing/assets/gecko.png" alt="" />CoinGecko
+                <svg aria-hidden="true"><use href="#open" /></svg
+              ></a>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="payments" class="chapter dark">
+        <div class="wrap two">
+          <div class="text reveal">
+            <h2>And my<br />requests.</h2>
+            <p>Ask in <span class="in-unit">naira</span>. They pay with a token they hold. You get USDC.</p>
+            <button type="button" class="quiet-choice" data-currency="Request currency">
+              <img class="flag" src="/landing/assets/ng.svg" alt="" /><span class="long-name">Nigerian naira</span
+              ><svg aria-hidden="true"><use href="#next" /></svg>
+            </button>
+          </div>
+          <div class="request reveal">
+            <img class="sculpt" src="/landing/assets/naira.webp" width="1210" height="1210" loading="lazy" alt="" />
+            <div class="slip">
+              <div class="ask-line">
+                <label for="amount"
+                  >Request amount
+                  <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="m4 15 12-12 5 5L9 20l-6 1zm9-9 5 5" /></svg></label
+                ><span class="code">NGN</span>
+              </div>
+              <div class="typing">
+                <span id="symbol">₦</span
+                ><input
+                  type="text"
+                  inputmode="decimal"
+                  id="amount"
+                  maxlength="15"
+                  value="10,000.00"
+                  aria-describedby="estimate"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </div>
+              <div id="estimate" role="status"></div>
+            </div>
+            <div class="source">
+              <span>Example · 15 Dec 2026</span
+              ><a href="https://www.coingecko.com/en/coins/usd-coin" target="_blank" rel="noopener"
+                ><img src="/landing/assets/gecko.png" alt="" />CoinGecko
+                <svg aria-hidden="true"><use href="#open" /></svg
+              ></a>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="wallet" class="chapter cinema">
+        <div class="wrap two">
+          <div class="text reveal">
+            <h2>Inside<br />Kanjo.</h2>
+            <p id="story">From a seven-day chart to a ₦10,000 request, all in the same wallet.</p>
+            <div class="clips" role="group" aria-label="Choose a recording">
+              <button data-movie="0" aria-pressed="true">
+                <svg aria-hidden="true"><use href="#play" /></svg>Chart to payment request <small>0:16</small>
+              </button>
+              <button data-movie="1" aria-pressed="false">
+                <svg aria-hidden="true"><use href="#play" /></svg>Check a token address <small>0:10</small>
+              </button>
+            </div>
+            <small class="note">Web recordings in naira · 15 Dec 2026</small>
+            <a href="/explore.html" class="tour-link"
+              >Explore all features <svg aria-hidden="true"><use href="#open" /></svg
+            ></a>
+          </div>
+          <div class="screen-stage reveal">
+            <img class="sheets" src="/landing/assets/paper.webp" width="1200" height="1200" alt="" loading="lazy" />
+            <div class="screen" id="recording">
+              <video
+                playsinline
+                muted
+                preload="metadata"
+                poster="/landing/assets/crypto.jpg"
+                src="/landing/assets/Kanjo-markets-to-request.mp4"
+                aria-label="Markets and a payment request"
+                aria-describedby="story"
+                controls
+              ></video>
+              <button class="replay" aria-label="Play wallet recording">
+                <svg aria-hidden="true"><use href="#play" /></svg>
+              </button>
+            </div>
+            <div class="failed" hidden role="status">This recording couldn’t load. <button>Try again</button></div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="dark">
+      <div class="wrap finish" id="start">
+        <h2>A Solana wallet for <br />payments and investing.</h2>
+        <div class="offers">
+          <a class="pill" href="{{wallet}}" target="_blank" rel="noopener"
+            >Open Kanjo <svg aria-hidden="true"><use href="#open" /></svg
+          ></a>
+          <!-- public-qr --><button class="qr" aria-haspopup="dialog">
+            <svg aria-hidden="true"><use href="#scan" /></svg>Open on phone</button
+          ><!-- end-qr -->
+        </div>
+      </div>
+      <div class="wrap foot">
+        <a class="brand" href="#top" aria-label="Kanjo home"
+          ><svg aria-hidden="true"><use href="#disc" /></svg>Kanjo</a
+        >
+        <a class="top" href="#top"
+          >Back to top <svg aria-hidden="true"><use href="#up" /></svg
+        ></a>
+      </div>
+      <div class="wrap resources" role="navigation" aria-label="More from Kanjo">
+        <a href="/explore.html">Product tour</a>
+        <a href="/explore.html#payments">Payments</a>
+        <a href="/explore.html#markets">Markets</a>
+        <a href="/explore.html#wallet">Wallet</a>
+        <a id="shop" href="/explore.html#shop">Shop</a>
+      </div>
+    </footer>
+    <!-- public-qr -->
+    <dialog aria-labelledby="qrTitle">
+      <button class="round close" aria-label="Close">
+        <svg aria-hidden="true"><use href="#close" /></svg>
+      </button>
+      <h2 id="qrTitle">Open on phone</h2>
+      <p>Scan to open the Kanjo web app.</p>
+      <img src="/open-kanjo.svg" width="230" height="230" alt="QR code to open Kanjo" />
+      <a class="pill" href="{{wallet}}" target="_blank" rel="noopener"
+        >Open Kanjo <svg aria-hidden="true"><use href="#open" /></svg
+      ></a>
+    </dialog>
+    <!-- end-qr -->
+  </body>
+</html>

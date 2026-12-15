@@ -17,3 +17,6 @@ export function getPageImageUrl(page: { slugs: string[]; locale?: string }) {
 
   return { segments, url: getImageUrl(segments, page.locale) };
 }
+
+export const publicApp = 'https://app.kanjo.84.46.247.92.sslip.io';
+export const appUrl = process.env.NEXT_PUBLIC_KANJO_APP_URL || publicApp;
