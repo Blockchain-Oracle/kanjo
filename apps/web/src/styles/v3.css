@@ -383,6 +383,10 @@
   }
 }
 /* An empty address field reads as a prompt in the body font; the address itself stays mono. */
+#send-to {
+  border: 0;
+  padding: 14px 16px;
+}
 #send-to::placeholder {
   font-family: var(--font-sans, 'Google Sans Flex'), system-ui, sans-serif;
   letter-spacing: 0;

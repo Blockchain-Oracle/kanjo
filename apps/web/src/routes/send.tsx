@@ -79,7 +79,7 @@ function Send() {
         </div>
         <textarea
           rows={2}
-          style={{ resize: 'vertical', overflowWrap: 'anywhere' }}
+          style={{ resize: 'none', overflowWrap: 'anywhere' }}
           id="send-to"
           className="bill-note"
           disabled={s.busy}
