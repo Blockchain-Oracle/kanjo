@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://kanjo.84.46.247.92.sslip.io">
+  <a href="https://kanjopay.xyz">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
       <img src=".github/assets/banner-light.png" alt="Kanjo, a Solana wallet for payments and investing. Crypto markets, NVDAx chart and a naira payment request." width="100%">
@@ -10,8 +10,8 @@
 <h1 align="center">Kanjo · 勘定</h1>
 <p align="center">
   <a href="https://app.kanjo.84.46.247.92.sslip.io"><b>Open web app</b></a> ·
-  <a href="https://kanjo.84.46.247.92.sslip.io"><b>Website</b></a> ·
-  <a href="https://kanjo.84.46.247.92.sslip.io/docs"><b>Docs</b></a> ·
+  <a href="https://kanjopay.xyz"><b>Website</b></a> ·
+  <a href="https://kanjopay.xyz/docs"><b>Docs</b></a> ·
   <a href=".github/devnet.md"><b>Transaction records</b></a> ·
   <a href="#run-locally"><b>Setup</b></a> ·
   <a href="https://github.com/Blockchain-Oracle/kanjo/releases/download/long-tail-2026/Kanjo-1.0.0-arm64.apk"><b>Download Android APK</b></a> ·
@@ -40,7 +40,7 @@ Built for **Long Tail · CoinGecko API × Superteam Solana · Seeker Mobile Apps
 | **Proof** | [The APK's own payment, 23 earlier finalized transfers and a refund](.github/devnet.md), each linked to Solana Explorer. |
 | **Size** | About 60,000 lines of TypeScript with tests, started on 11 December 2026 from the official Solana Mobile templates. |
 
-**Reviewing with an AI assistant?** Give it this README and [the whole guide as one text file](https://kanjo.84.46.247.92.sslip.io/llms-full.txt). Every claim below links to the code behind it. [Everything Kanjo does](#everything-kanjo-does) and [Under the hood](#under-the-hood) are the full reference, and the [code map](#code-map) says where each part lives.
+**Reviewing with an AI assistant?** Give it this README and [the whole guide as one text file](https://kanjopay.xyz/llms-full.txt). Every claim below links to the code behind it. [Everything Kanjo does](#everything-kanjo-does) and [Under the hood](#under-the-hood) are the full reference, and the [code map](#code-map) says where each part lives.
 
 ## The problem
 
@@ -103,7 +103,7 @@ At 12:39:45 UTC, the recorded [CoinGecko rate](apps/site/content/docs/build/data
 
 On December 15, 2026 at 22:33:12 UTC the [Long Tail APK](https://github.com/Blockchain-Oracle/kanjo/releases/tag/long-tail-2026) paid a US$0.01 request using the hosted API. On an Android 16 emulator, Fake Wallet handled sign-in and a separate Mobile Wallet Adapter transaction. [Solana Devnet finalized the transfer](https://explorer.solana.com/tx/5VEaJnyw2iR75vxtEtnKsgMrhxo53gKpfkErpP9BfWT1GxT4yW1CyGiiwyUqBzjrRURuPxmgTjQRZp3a6QzKRBpx?cluster=devnet). The Android payer and the web recipient show the same **0.010005 test USDC** and **0.00001 SOL** network fee. Both wallets were created for testing. No real funds moved.
 
-The [payment records](.github/devnet.md) link to the finalized transactions. For a breakdown of the buyer’s costs and the shop’s receipt, open [the recorded checkout](https://kanjo.84.46.247.92.sslip.io/demo). The December 12 payment used a local API and Solana Devnet. Signing in to the wallet is a separate step from authorizing a payment.
+The [payment records](.github/devnet.md) link to the finalized transactions. For a breakdown of the buyer’s costs and the shop’s receipt, open [the recorded checkout](https://kanjopay.xyz/demo). The December 12 payment used a local API and Solana Devnet. Signing in to the wallet is a separate step from authorizing a payment.
 
 ## How Coingecko API is used
 
