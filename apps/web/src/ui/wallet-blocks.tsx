@@ -77,11 +77,11 @@ export function PnlStrip({ pnl, failed, view }: { pnl: Pnl | undefined; failed: 
 
 /** CoinGecko's watchlist with sparklines, credited right under it. */
 /** `credit={false}` where the page's one credit block follows it and names CoinGecko already (connected Home). */
-export function Watchlist({ view, credit = true }: { view: View; credit?: boolean }) {
+export function Watchlist({ view, credit = true, seeAll = true }: { view: View; credit?: boolean; seeAll?: boolean }) {
   const watch = useQuery(queries.watch([]))
   return (
     <section>
-      <SectionHead title="Watchlist" action={<SeeAll to="/explore" text="Explore" />} />
+      <SectionHead title="Watchlist" action={seeAll ? <SeeAll to="/explore" text="Markets" /> : undefined} />
       {watch.data ? (
         <div className="list">
           {watch.data.value.map((coin) => (
