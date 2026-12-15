@@ -49,7 +49,7 @@ Fix the USDC amount once when the seller creates the request. Give the buyer a s
   <tr><td>Start as a guest</td><td>Check a paid shop charge</td><td>Trade a stock token</td></tr>
 </table>
 
-Development screens from 12 December 2026. [Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral).
+Development screens from 15 December 2026. [Price data by CoinGecko](https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral).
 
 ### A one-cent shop charge
 
@@ -112,7 +112,7 @@ The server builds transactions for the selected cluster. The [settlement worker]
 
 | Surface | Implementation |
 |---|---|
-| [Explore](apps/site/content/docs/markets/index.mdx) | Tokens, pools, charts, permissions, concentration, holder history and issuer-aware search. |
+| [Markets](apps/site/content/docs/markets/index.mdx) | Tokens, pools, charts, permissions, concentration, holder history and issuer-aware search. |
 | [Stocks](apps/site/content/docs/markets/stocks.mdx) | Buy, sell and swap stock tokens, set price alerts, share baskets and manage collateral and repayments. |
 | [Alerts and widgets](apps/site/content/docs/markets/alerts.mdx) | Wallet-specific rules, trigger history, native widget snapshots and waiting-payment Live Activity integration. |
 
@@ -196,7 +196,7 @@ Use **Devnet** and two separate wallets for [the payment walkthrough](apps/site/
 | [packages/domain](packages/domain) | Shared rules, money and network identity |
 | [packages/solana](packages/solana) | Token quantities and transaction evidence |
 | [packages/api-client](packages/api-client) | Client-side queries and typed contracts |
-| [packages/tokens](packages/tokens) | Shared Ember design tokens |
+| [packages/tokens](packages/tokens) | Shared design tokens, generated from the design spec |
 | [infra/kora](infra/kora) | Isolated fee sponsor configuration |
 
 From the root, run `npm test`, `npm run typecheck` and `npm run lint`. These checks complement a device walk with a real wallet.
