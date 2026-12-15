@@ -1,15 +1,10 @@
+/** Kanjo's mark (v3): one bill split into two halves, the two sides of every payment. */
 export function Brand() {
   return (
     <span className="kj-brand">
-      <svg viewBox="0 0 40 18" width="37" height="18" aria-hidden="true">
-        <defs>
-          <linearGradient id="kj-tail">
-            <stop stopColor="#ff6a12" stopOpacity="0" />
-            <stop offset="1" stopColor="#ff6a12" />
-          </linearGradient>
-        </defs>
-        <path d="M0 9 32 5.5v7L0 9Z" fill="url(#kj-tail)" />
-        <circle cx="32" cy="9" r="7" fill="#ff6a12" />
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="currentColor">
+        <path d="M10.8 2a10 10 0 0 0 0 20z" />
+        <path d="M13.2 2a10 10 0 0 1 0 20z" />
       </svg>
       Kanjo
     </span>

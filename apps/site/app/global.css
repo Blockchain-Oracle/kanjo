@@ -12,15 +12,15 @@ html > body[data-scroll-locked] {
 }
 
 @font-face {
-  font-family: Geist;
-  src: url(/fonts/geist-latin.woff2) format('woff2');
-  font-weight: 100 900;
+  font-family: 'Google Sans Flex';
+  src: url(/fonts/google-sans-flex-latin.woff2) format('woff2');
+  font-weight: 1 1000;
   font-display: swap;
 }
 @font-face {
-  font-family: Geist;
-  src: url(/fonts/geist-latin-ext.woff2) format('woff2');
-  font-weight: 100 900;
+  font-family: 'Google Sans Flex';
+  src: url(/fonts/google-sans-flex-latin-ext.woff2) format('woff2');
+  font-weight: 1 1000;
   font-display: swap;
   unicode-range: U+0100-024F, U+1E00-1EFF, U+20A0-20BF;
 }
@@ -31,24 +31,24 @@ html > body[data-scroll-locked] {
   font-display: swap;
 }
 :root {
-  --kj-page: #fafaf7;
-  --kj-fg: #0b0b0b;
-  --kj-muted: #565550;
-  --kj-inset: #f2f1ec;
+  --kj-page: #fff;
+  --kj-fg: #131311;
+  --kj-muted: #686761;
+  --kj-inset: #f5f4f0;
   --kj-raised: #fff;
-  --kj-line: #17150f1c;
-  --kj-accent: #ae3c00;
-  --font-sans: Geist, Arial, sans-serif;
+  --kj-line: #e6e5df;
+  --kj-accent: #131311;
+  --font-sans: 'Google Sans Flex', 'Helvetica Neue', Arial, sans-serif;
   --font-mono: JetBrains, monospace;
 }
 .dark {
-  --kj-page: #050505;
-  --kj-fg: #f5f3ec;
-  --kj-muted: #b4b2ac;
-  --kj-inset: #1a1a1a;
-  --kj-raised: #111;
-  --kj-line: #fff2;
-  --kj-accent: #ff8844;
+  --kj-page: #111110;
+  --kj-fg: #f4f2ec;
+  --kj-muted: #a3a097;
+  --kj-inset: #24231f;
+  --kj-raised: #1a1917;
+  --kj-line: #2b2a26;
+  --kj-accent: #f4f2ec;
 }
 :root,
 .dark {

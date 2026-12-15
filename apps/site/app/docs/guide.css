@@ -1,7 +1,7 @@
 .guide {
   --gutter: clamp(20px, 3vw, 54px);
   --paper: #fff;
-  --tint: #fff1e8;
+  --tint: #f5f4f0;
   --track: minmax(0, 226px);
   background: var(--paper);
   min-height: 100vh;
@@ -9,8 +9,8 @@
   -webkit-font-smoothing: antialiased;
 }
 .dark .guide {
-  --paper: #0d0d0c;
-  --tint: #3a2115;
+  --paper: #111110;
+  --tint: #24231f;
 }
 .guide svg {
   flex: none;
@@ -120,16 +120,13 @@
 .guide-intro {
   text-align: center;
   padding: clamp(58px, 6vw, 105px) var(--gutter) clamp(70px, 7.5vw, 124px);
-  background: radial-gradient(ellipse 97% 82% at 50% 106%, #ff6200 4%, #ff8737 29%, #ffc29588 60%, transparent 100%);
-}
-.dark .guide-intro {
-  background: radial-gradient(ellipse 97% 84% at 50% 108%, #d24e00, #8c3804 35%, transparent 100%);
+  background: var(--tint);
 }
 .guide-intro h1 {
   font-size: clamp(38px, 4.45vw, 69px);
   line-height: 1.08;
-  letter-spacing: -0.06em;
-  font-weight: 525;
+  letter-spacing: -0.035em;
+  font-weight: 500;
 }
 .guide-main-search {
   max-width: 770px;
