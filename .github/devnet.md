@@ -1,5 +1,11 @@
 # Devnet transfer record
 
+## Release build
+
+On December 15, 2026 at 22:33:12 UTC the [Long Tail APK](https://github.com/Blockchain-Oracle/kanjo/releases/tag/long-tail-2026) paid a US$0.01 request using the hosted API. On an Android 16 emulator, Fake Wallet handled sign-in and a separate Mobile Wallet Adapter transaction. [Solana Devnet finalized the transfer](https://explorer.solana.com/tx/5VEaJnyw2iR75vxtEtnKsgMrhxo53gKpfkErpP9BfWT1GxT4yW1CyGiiwyUqBzjrRURuPxmgTjQRZp3a6QzKRBpx?cluster=devnet). The Android payer and the web recipient show the same **0.010005 test USDC** and **0.00001 SOL** network fee. Both wallets were created for testing. No real funds moved.
+
+## December 12 development build
+
 The local verification run recorded 23 finalized transfers and one separate confirmed refund. They yielded 19 payment receipts across 12 requests, six shop charges and one direct Send. Four partial credits settled two bills. The two extra payments were reviewed individually. The rows link to public Devnet records. Test tokens have no monetary value.
 
 | Block time in UTC | Transfer | Signature | Recipient |

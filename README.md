@@ -41,7 +41,7 @@ Captured in the local web app on 15 December 2026. Prices are historical. The re
 
 | | What you can check |
 |---|---|
-| Android build | [Signed arm64 APK and checksum](https://github.com/Blockchain-Oracle/kanjo/releases/tag/long-tail-2026). Wallet sign-in tested on Android 16 with Fake Wallet through Mobile Wallet Adapter. |
+| Android build | [Signed arm64 APK and checksum](https://github.com/Blockchain-Oracle/kanjo/releases/tag/long-tail-2026). Sign-in and a payment tested on Android 16 with Fake Wallet through Mobile Wallet Adapter. |
 | Native clients | Expo and React Native on Android and iOS. Android handles Mobile Wallet Adapter and Seeker Connect. |
 | Networks | Each network keeps its own balances, requests and receipts. Mainnet uses real assets. See [setup](apps/site/content/docs/setup.mdx) to practice safely. |
 | Local evidence | [Inspect 23 finalized transfers, 19 receipts and one separate refund from the development run](.github/devnet.md). |
@@ -53,7 +53,7 @@ Captured in the local web app on 15 December 2026. Prices are historical. The re
 
 A shop wants USDC. Its customer wants to spend SOL. Kanjo uses the CoinGecko rate to fix the USDC amount when the shop creates the request. The customer sees a separate, shorter-lived quote for the swap. Kanjo issues the receipt after verifying the recipient’s finalized USDC credit.
 
-### A one-cent shop charge
+### A one-cent shop charge on December 12
 
 At 12:39:45 UTC, the recorded [CoinGecko rate](apps/site/content/docs/build/data.mdx) was USD 0.9998728274032971 per USDC. USD 0.01 rounded up to 10,002 base units of USDC. The buyer approved a Raydium swap through a wallet on Android. On Devnet at 12:44:18 UTC the shop received exactly **0.010002 USDC**.
 
@@ -72,6 +72,8 @@ At 12:39:45 UTC, the recorded [CoinGecko rate](apps/site/content/docs/build/data
 </picture>
 
 ### Demo
+
+On December 15, 2026 at 22:33:12 UTC the [Long Tail APK](https://github.com/Blockchain-Oracle/kanjo/releases/tag/long-tail-2026) paid a US$0.01 request using the hosted API. On an Android 16 emulator, Fake Wallet handled sign-in and a separate Mobile Wallet Adapter transaction. [Solana Devnet finalized the transfer](https://explorer.solana.com/tx/5VEaJnyw2iR75vxtEtnKsgMrhxo53gKpfkErpP9BfWT1GxT4yW1CyGiiwyUqBzjrRURuPxmgTjQRZp3a6QzKRBpx?cluster=devnet). The Android payer and the web recipient show the same **0.010005 test USDC** and **0.00001 SOL** network fee. Both wallets were created for testing. No real funds moved.
 
 The [payment records](.github/devnet.md) link to the finalized transactions. For a breakdown of the buyer’s costs and the shop’s receipt, run the site locally and open [the recorded checkout](http://localhost:3000/demo). The December 12 payment used a local API and Solana Devnet. Signing in to the wallet is a separate step from authorizing a payment.
 
