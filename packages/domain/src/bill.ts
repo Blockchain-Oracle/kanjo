@@ -48,8 +48,8 @@ export const statusText: Record<string, string> = {
   checking: 'Checking payment',
   paid: 'Payment received',
   underpaid: 'Partial payment received',
-  expired: 'This request expired',
-  cancelled: 'Request cancelled',
+  expired: 'Expired',
+  cancelled: 'Cancelled',
 }
 export const usdcAmount = (raw: string) => formatUnits(BigInt(raw), 6) + ' USDC'
 

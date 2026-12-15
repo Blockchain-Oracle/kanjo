@@ -647,7 +647,7 @@ export const callCounts = pgTable(
   (t) => [primaryKey({ columns: [t.day, t.provider, t.endpoint] })],
 )
 
-/** Mainnet trades have a single-use approval and their own finalized balance proof. */
+/** A trade has a single-use approval and its own finalized balance proof: Jupiter on Mainnet, the test desk on Devnet. */
 export const trades = pgTable('trades', {
   id: uuid('id').primaryKey(),
   cluster: cluster('cluster').notNull(),
@@ -669,12 +669,25 @@ export const trades = pgTable('trades', {
   unique('trade_intent').on(t.cluster, t.wallet, t.intent),
   unique('trade_signature').on(t.cluster, t.signature),
   unique('trade_reference').on(t.cluster, t.reference),
-  check('trade_mainnet', sql`${t.cluster} = 'mainnet'`),
   check('trade_stage', oneOf(t.status, ['quoted','approving','sent','confirmed','expired','failed','checking'])),
   check('trade_receipt', sql`(${t.status} = 'confirmed') = (${t.receipt} is not null)`),
   uniqueIndex('one_wallet_trade').on(t.cluster,t.wallet).where(sql`${t.status} in ('approving','sent','checking')`),
   index('trade_wallet_history').on(t.cluster,t.wallet,t.createdAt)
 ])
+
+/** The test stocks and SOL a wallet got from the Devnet test desk when it first came, once per wallet. */
+export const deskGifts = pgTable('desk_gifts', {
+  wallet: text('wallet')
+    .primaryKey()
+    .references(() => wallets.address),
+  signature: text('signature').unique(),
+  items: jsonb('items')
+    .$type<{ mint: string; symbol: string; image: string | null; amount: string; usd: number }[]>()
+    .notNull(),
+  /** The same welcome as a Kanjo payment in test USDC, when the desk had some to send. */
+  requestId: text('request_id'),
+  createdAt: createdAt(),
+})
 
 export const basketOrders = pgTable('basket_orders', {
   id: uuid('id').primaryKey().defaultRandom(),

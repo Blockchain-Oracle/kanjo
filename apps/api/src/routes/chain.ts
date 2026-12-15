@@ -23,7 +23,7 @@ export function chainRoutes(s: Services) {
     })
     .get('/wallets/:owner/holdings', valid('param', z.object({ owner: AddressSchema })), valid('query', Cluster), async (c) => {
       spend(c)
-      return c.json(await readHoldings(s.chain, s.market, c.req.valid('query').cluster, c.req.valid('param').owner))
+      return c.json(await readHoldings(s, c.req.valid('query').cluster, c.req.valid('param').owner))
     })
     .get('/accounts/:address', valid('param', z.object({ address: AddressSchema })), valid('query', Cluster), async (c) => {
       spend(c)

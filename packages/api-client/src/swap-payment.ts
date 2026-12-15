@@ -7,6 +7,7 @@ import type { Bill } from './bills'
 import type { Queries } from './queries'
 import { deliverSigned, type SignPayment } from './payments'
 import { sayProblem } from './problems'
+import { apiProblem } from './queries'
 
 const sol = (value: bigint | string) => formatUnits(BigInt(value), 9) + ' SOL'
 
@@ -101,8 +102,18 @@ export function useSwapPayment(
       check()
       const a =
         bill.cluster === 'mainnet'
-          ? await parseResponse(endpoint['swap-approval'].$post({ param, json: { ...mainnet, quoteId: q.quoteId } }))
-          : await parseResponse(endpoint['sol-approval'].$post({ param, json: { ...devnet, quoteId: q.quoteId } }))
+          ? await parseResponse(
+              endpoint['swap-approval'].$post({
+                param,
+                json: { ...mainnet, quoteId: q.quoteId },
+              }),
+            )
+          : await parseResponse(
+              endpoint['sol-approval'].$post({
+                param,
+                json: { ...devnet, quoteId: q.quoteId },
+              }),
+            )
       const wire = fromBase64(a.transaction)
       // Only the reviewed message and its new reference signature may reach the wallet.
       if (
@@ -126,7 +137,14 @@ export function useSwapPayment(
       setMessage('Submitting this payment…')
       await deliverSigned(
         api,
-        { param: { id: a.id }, json: { cluster: bill.cluster, requestId: bill.id, transaction: toBase64(bytes) } },
+        {
+          param: { id: a.id },
+          json: {
+            cluster: bill.cluster,
+            requestId: bill.id,
+            transaction: toBase64(bytes),
+          },
+        },
         check,
         () => setMessage('Rechecking the same signed payment…'),
       )
@@ -170,6 +188,8 @@ export function useSwapPayment(
     message:
       (quote.isError ? sayProblem(quote.error, 'Couldn’t verify the route. Check again.') : message) ||
       (quote.isFetching ? 'Checking the swap and fees…' : ''),
+    /** The wallet can't cover the swap and its fees: more SOL is the next step, not another quote. */
+    needsSol: quote.isError && !quote.isFetching && apiProblem(quote.error).code === 'need-sol',
     refresh: () => {
       setMessage('')
       void quote.refetch()

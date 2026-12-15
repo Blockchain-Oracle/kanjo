@@ -36,7 +36,10 @@ export interface RefundPart {
 }
 const load = (api: ApiClient, bill: Bill, address: string, part: RefundPart) =>
   parseResponse(
-    api.v1.requests[':id'].refunds.quote.$post({ param: { id: bill.id }, json: { creditId: part.id, address, cluster: bill.cluster } }),
+    api.v1.requests[':id'].refunds.quote.$post({
+      param: { id: bill.id },
+      json: { creditId: part.id, address, cluster: bill.cluster },
+    }),
   )
 const sol = (amount: string) => formatUnits(BigInt(amount), 9) + ' SOL'
 export function useRefund(api: ApiClient, bill: Bill, address: string, part: RefundPart) {
@@ -79,7 +82,17 @@ export function useRefund(api: ApiClient, bill: Bill, address: string, part: Ref
       const { feeLamports, rentLamports } = q.costs
       const attempt = await parseResponse(
         endpoint.$post(
-          { param, json: { ...scope, usdcBase: part.raw, recipient: part.payer, feeLamports, rentLamports, note: reviewNote.trim() } },
+          {
+            param,
+            json: {
+              ...scope,
+              usdcBase: part.raw,
+              recipient: part.payer,
+              feeLamports,
+              rentLamports,
+              note: reviewNote.trim(),
+            },
+          },
           { headers: { 'Idempotency-Key': key } },
         ),
       )
@@ -96,12 +109,22 @@ export function useRefund(api: ApiClient, bill: Bill, address: string, part: Ref
       )
         throw new WalletProblem('Refund details changed. Review the transfer again.')
       const bytes = fromBase64(attempt.prepared.transaction)
-      checkDirectTransfer(bytes, { ...attempt, reference: attempt.prepared.reference })
+      checkDirectTransfer(bytes, {
+        ...attempt,
+        reference: attempt.prepared.reference,
+      })
       check()
       const signed = await sign(bytes)
       check()
       const response = await parseResponse(
-        endpoint.signed.$post({ param, json: { ...scope, refundId: attempt.prepared.id, transaction: toBase64(signed) } }),
+        endpoint.signed.$post({
+          param,
+          json: {
+            ...scope,
+            refundId: attempt.prepared.id,
+            transaction: toBase64(signed),
+          },
+        }),
       )
       if (response.id !== attempt.prepared.id) throw new WalletProblem('Check your refund status before trying again.')
       setOpen(false)
@@ -110,7 +133,9 @@ export function useRefund(api: ApiClient, bill: Bill, address: string, part: Ref
       setKey(billKey())
       void quote.refetch()
     } finally {
-      await client.invalidateQueries({ queryKey: ['credit-review', bill.cluster, address, bill.id] })
+      await client.invalidateQueries({
+        queryKey: ['credit-review', bill.cluster, address, bill.id],
+      })
       setBusy(false)
       submitting.current = false
     }
@@ -185,18 +210,29 @@ export function refundDetails(r: NonNullable<ReturnType<typeof useRefundReceipt>
   const party = incoming ? 'From' : 'To'
   const self = incoming ? r.recipient : r.payer
   const rows: { label: string; value: string; copy?: string }[] = [
-    { label: incoming ? 'Received by' : 'Sent from', value: shortAddress(self), copy: self },
-    { label: 'Date', value: dateTime(r.blockTime ?? r.finalizedAt, locale) },
+    {
+      label: incoming ? 'Into' : 'Sent from',
+      value: shortAddress(self),
+      copy: self,
+    },
     { label: 'Network fee', value: sol(r.feeLamports) },
-    { label: 'Fee payer', value: r.payer === address ? 'You' : shortAddress(r.payer), copy: r.payer },
+    {
+      label: 'Finalized',
+      value: CLUSTERS[r.cluster].label + ' · ' + dateTime(r.blockTime ?? r.finalizedAt, locale),
+    },
   ]
   return {
     primary,
+    type: 'Refund',
     other: incoming ? r.payer : r.recipient,
     party,
     rows,
     proof: [
-      { label: 'Original transfer', value: shortAddress(r.originalSignature), copy: r.originalSignature },
+      {
+        label: 'Original transfer',
+        value: shortAddress(r.originalSignature),
+        copy: r.originalSignature,
+      },
       { label: 'Refund', value: shortAddress(r.signature), copy: r.signature },
     ],
     incoming,

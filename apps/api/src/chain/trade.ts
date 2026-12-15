@@ -1,6 +1,16 @@
 import { getCreateAccountInstruction, getCreateAccountWithSeedInstruction } from '@solana-program/system'
 import { randomUUID } from 'node:crypto'
-import { divCeil, formatDecimal, parseDecimal, shownToRawAtLeast, CLUSTERS, QUOTE_TTL_MS, SLIPPAGE_BPS, usdcNetwork } from '@kanjo/domain'
+import {
+  divCeil,
+  formatDecimal,
+  parseDecimal,
+  shownToRawAtLeast,
+  CLUSTERS,
+  QUOTE_TTL_MS,
+  SLIPPAGE_BPS,
+  usdcNetwork,
+  type ClusterId,
+} from '@kanjo/domain'
 import { rawToShown, shownToRaw } from '@kanjo/solana'
 import {
   getCloseAccountInstruction,
@@ -50,9 +60,9 @@ export const changed = () => new ApiError(409, 'trade-changed', 'The market or a
 const insufficient = (symbol: string) =>
   new ApiError(409, 'trade-balance', 'Not enough ' + symbol + ' in this wallet. Check the balance and leave SOL for fees.')
 const tradeId = (id: string) => 'trade:' + id
-export const tradeIntent = (r: { id: string; reference: string }) => ({
+export const tradeIntent = (r: { id: string; cluster: ClusterId; reference: string }) => ({
   id: tradeId(r.id),
-  cluster: 'mainnet' as const,
+  cluster: r.cluster,
   reference: r.reference,
 })
 async function tradingMint(s: Services, mint: string) {
@@ -171,7 +181,9 @@ type Ticket = TradeInput & {
   symbol: string
 }
 export type TradeReview = Ticket & {
-  cluster: 'mainnet'
+  cluster: ClusterId
+  /** On Devnet: the test desk's own mints behind this pair, and what the swap was worth (chain/desk.ts). */
+  desk?: { input: string; output: string; usd: string }
   issuer: string | null
   pay: string
   receive: string

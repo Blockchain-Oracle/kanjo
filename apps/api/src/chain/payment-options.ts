@@ -38,7 +38,7 @@ export async function paymentCosts(s: Services, id: string, payer: string, clust
 
 type Method = 'direct' | 'raydium' | 'jupiter' | 'unsupported' | 'other-account' | 'unverified'
 export async function paymentOptions(s: Services, id: string, payer: string, cluster: ClusterId) {
-  const [costs, snapshot] = await Promise.all([paymentCosts(s, id, payer, cluster, true), readHoldings(s.chain, s.market, cluster, payer)])
+  const [costs, snapshot] = await Promise.all([paymentCosts(s, id, payer, cluster, true), readHoldings(s, cluster, payer)])
   if (snapshot.stale || snapshot.value.owner !== payer || snapshot.value.cluster !== cluster)
     throw new ApiError(503, 'stale-balance', 'Couldn’t refresh this wallet. Check the balance again.')
   const rows = snapshot.value.holdings

@@ -1,4 +1,7 @@
 import { CLUSTERS, SOL_MINT, formatUnits, shortAddress, type FiatCurrency } from '@kanjo/domain'
+import { and, desc, eq, gte, isNotNull, lt } from 'drizzle-orm'
+import { DESK_NAME, deskAssets } from '../chain/desk'
+import { deskGifts, trades } from '../db/schema'
 import { address, isAddress, isSignature, signature } from '@solana/kit'
 import type { Services } from '../services'
 import { cacheKey } from '../lib/keys'
@@ -223,6 +226,101 @@ export async function walletTrades(
     stale: data.stale,
     fetchedAt: data.fetchedAt,
     partial: rows.length !== latest.length,
+    currency,
+    from,
+    to,
+  }
+}
+
+/**
+ * Devnet's swaps in the same shape: the ones the test desk settled for this wallet, and the stocks it
+ * gave when the wallet first came. CoinGecko follows Mainnet only, so these come from our own records.
+ */
+export async function deskTrades(s: Services, owner: string, currency: FiatCurrency, from: number, to: number, gate: Gate) {
+  const within = [new Date(from * 1000), new Date(to * 1000)] as const
+  const [rows, gifts, assets] = await Promise.all([
+    s.db
+      .select()
+      .from(trades)
+      .where(
+        and(
+          eq(trades.cluster, 'devnet'),
+          eq(trades.wallet, owner),
+          eq(trades.status, 'confirmed'),
+          gte(trades.createdAt, within[0]),
+          lt(trades.createdAt, within[1]),
+        ),
+      )
+      .orderBy(desc(trades.createdAt))
+      .limit(100),
+    s.db
+      .select()
+      .from(deskGifts)
+      .where(
+        and(
+          eq(deskGifts.wallet, owner),
+          isNotNull(deskGifts.signature),
+          gte(deskGifts.createdAt, within[0]),
+          lt(deskGifts.createdAt, within[1]),
+        ),
+      ),
+    deskAssets(s).catch(() => null),
+  ])
+  const prices = valuations(s, currency, gate)
+  const common = { dex: DESK_NAME, pool: '', fee: '0', feePayer: null }
+  const asset = (mint: string, amount: string, symbol: string) => ({
+    mint,
+    amount,
+    usd: null as string | null,
+    symbol,
+    image: assets?.get(mint)?.image ?? null,
+  })
+  const swaps = rows.flatMap((r) => {
+    const q = r.review,
+      fact = r.receipt
+    if (!fact) return []
+    const other = q.other?.symbol ?? 'USDC'
+    const [pay, receive] = q.side === 'buy' ? [other, q.symbol] : [q.symbol, other]
+    return [
+      {
+        ...common,
+        id: r.id,
+        at: fact.time ?? r.createdAt.toISOString(),
+        signature: fact.signature,
+        kind: q.side as string,
+        input: asset(q.input, q.pay, pay),
+        output: asset(q.output, fact.received, receive),
+        chainAt: fact.time,
+        usd: q.desk?.usd ?? null,
+      },
+    ]
+  })
+  const given = gifts.flatMap((gift) =>
+    gift.items.map((item) => ({
+      ...common,
+      id: gift.signature! + item.mint,
+      at: gift.createdAt.toISOString(),
+      signature: gift.signature!,
+      kind: 'gift',
+      input: asset('', '', DESK_NAME),
+      output: asset(item.mint, item.amount, item.symbol),
+      chainAt: gift.createdAt.toISOString() as string | null,
+      usd: String(item.usd) as string | null,
+    })),
+  )
+  const items = await Promise.all(
+    [...swaps, ...given].map(async ({ usd, ...item }) => ({
+      ...item,
+      observed: usd ? await prices(item.at, usd, 'usd') : { usd: null, value: null, priceAt: null, source: 'Trade value unavailable' },
+    })),
+  )
+  return {
+    items,
+    earliest: from as number | null,
+    next: null as string | null,
+    stale: false,
+    fetchedAt: new Date().toISOString(),
+    partial: false,
     currency,
     from,
     to,

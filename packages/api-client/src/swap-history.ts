@@ -1,4 +1,4 @@
-import { CLUSTERS, dateTime, money, shortAddress, WalletProblem, type FiatCurrency } from '@kanjo/domain'
+import { CLUSTERS, dateTime, money, shortAddress, tokenAmount, WalletProblem, type ClusterId, type FiatCurrency } from '@kanjo/domain'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
@@ -11,9 +11,18 @@ const start = (days: number): Window => {
   const to = Math.floor(Date.now() / 60000) * 60
   return { from: to - days * day, to }
 }
-const load = (api: ApiClient, address: string, currency: FiatCurrency, { from, to, cursor }: Window) =>
+const load = (api: ApiClient, cluster: ClusterId, address: string, currency: FiatCurrency, { from, to, cursor }: Window) =>
   parseResponse(
-    api.v1.activity.swaps.$get({ query: { address, currency, from: String(from), to: String(to), cluster: 'mainnet', cursor } }),
+    api.v1.activity.swaps.$get({
+      query: {
+        address,
+        currency,
+        from: String(from),
+        to: String(to),
+        cluster,
+        cursor,
+      },
+    }),
   )
 type Page = Awaited<ReturnType<typeof load>>
 type Fill = Page['items'][number]
@@ -28,35 +37,46 @@ export function groupFills(items: Fill[]) {
   for (const item of items) {
     if (seen.has(item.id)) continue
     seen.add(item.id)
-    const fills = result.get(item.signature) ?? []
+    // The starter stocks arrive in one transaction, and each is its own line.
+    const key = item.kind === 'gift' ? item.id : item.signature
+    const fills = result.get(key) ?? []
     fills.push(item)
-    result.set(item.signature, fills)
+    result.set(key, fills)
   }
   return [...result.values()].sort((a, b) => Date.parse(b[0]!.at) - Date.parse(a[0]!.at))
 }
-export async function* exportTrades(api: ApiClient, address: string, currency: FiatCurrency, days: number | null) {
+export async function* exportTrades(api: ApiClient, cluster: ClusterId, address: string, currency: FiatCurrency, days: number | null) {
   let window: Window | undefined = start(days ?? 30)
   const seen = new Set<string>()
   while (window) {
     const stamp = window.from + '-' + window.to + '-' + (window.cursor ?? '')
     if (seen.has(stamp)) throw new WalletProblem('Trade history repeated a page. Please retry the export.')
     seen.add(stamp)
-    const page = await load(api, address, currency, window)
+    const page = await load(api, cluster, address, currency, window)
     if (page.partial || page.stale) throw new WalletProblem('Trade history is incomplete. Refresh before exporting.')
     yield page.items
     window = page.next || !days ? older(page) : undefined
   }
 }
-export function useSwapHistory(api: ApiClient, address: string, currency: FiatCurrency, locale: string, hidden: boolean, term: string) {
+export function useSwapHistory(
+  api: ApiClient,
+  cluster: ClusterId,
+  address: string,
+  currency: FiatCurrency,
+  locale: string,
+  hidden: boolean,
+  term: string,
+) {
+  const mainnet = cluster === 'mainnet'
   const [selected, select] = useState('')
   const active = !!address
   const history = useInfiniteQuery({
-    queryKey: ['swap-history', address, currency],
+    queryKey: ['swap-history', cluster, address, currency],
     enabled: active,
     initialPageParam: start(7),
     staleTime: 60000,
     gcTime: 0,
-    queryFn: ({ pageParam }) => load(api, address, currency, pageParam),
+    queryFn: ({ pageParam }) => load(api, cluster, address, currency, pageParam),
     retry: false,
     getNextPageParam: (page, _, __, params) => {
       const next = older(page)
@@ -85,34 +105,51 @@ export function useSwapHistory(api: ApiClient, address: string, currency: FiatCu
     .filter((fills) => !term || fills.some(matches))
     .map((fills) => {
       const first = fills[0]!
-      const symbol = first.kind === 'buy' ? first.output : first.input
+      const gift = first.kind === 'gift'
+      const symbol = first.kind === 'buy' || gift ? first.output : first.input
       const multi = fills.length > 1
       const same = fills.every((f) => f.input.mint === first.input.mint && f.output.mint === first.output.mint)
       const available = fills.every((f) => f.observed.value != null)
       const value = available && same ? String(fills.reduce((total, f) => total + Number(f.observed.value), 0)) : null
-      const title = same ? first.input.symbol + ' → ' + first.output.symbol : 'Routed swap'
+      const title = gift ? 'Received ' + first.output.symbol : same ? first.input.symbol + ' → ' + first.output.symbol : 'Routed swap'
       const lines = fills.map((f) => ({
         id: f.id,
-        name: (hidden ? '' : f.input.amount + ' ') + f.input.symbol + ' → ' + (hidden ? '' : f.output.amount + ' ') + f.output.symbol,
-        mints: shortAddress(f.input.mint) + ' → ' + shortAddress(f.output.mint),
+        name:
+          (gift ? '' : (hidden ? '' : f.input.amount + ' ') + f.input.symbol + ' → ') +
+          (hidden ? '' : f.output.amount + ' ') +
+          f.output.symbol,
+        mints: (gift ? '' : shortAddress(f.input.mint) + ' → ') + shortAddress(f.output.mint),
         price: f.dex + ' · ' + price(f.observed.value),
         source: f.observed.source + (f.observed.priceAt ? ' · ' + dateTime(f.observed.priceAt, locale) : ''),
       }))
       return {
-        id: first.signature,
+        id: gift ? first.id : first.signature,
+        gift,
+        /** One swap's two sides, written as the same tokens are in Holdings. */
+        paid: hidden ? '••••' : tokenAmount(first.input.amount, locale, { min: 0 }),
+        got: hidden ? '••••' : tokenAmount(first.output.amount, locale, { min: 0 }),
+        into: first.output.symbol,
         symbol: symbol.symbol,
         image: symbol.image,
         title,
         time: dateTime(first.at, locale),
         amount: !same ? 'See fills' : price(value),
         lines,
-        evidence: first.fee ? 'Finalized on Mainnet' : 'Finality unavailable',
-        note: (multi ? fills.length + ' pool fills' : first.dex) + (value ? ' · estimated at trade time' : ''),
-        fee: !first.fee ? 'Fee unavailable' : hidden ? 'Fee hidden' : first.fee + ' SOL · ' + shortAddress(first.feePayer!),
-        url: CLUSTERS.mainnet.explorerTx(first.signature),
+        evidence: first.fee ? 'Finalized on ' + CLUSTERS[cluster].label : 'Finality unavailable',
+        note:
+          (gift ? 'Starter stocks' : multi ? fills.length + ' pool fills' : first.dex) +
+          (value && !gift ? ' · estimated at trade time' : ''),
+        fee: !first.fee
+          ? 'Fee unavailable'
+          : !first.feePayer
+            ? 'Paid by Kanjo'
+            : hidden
+              ? 'Fee hidden'
+              : first.fee + ' SOL · ' + shortAddress(first.feePayer),
+        url: CLUSTERS[cluster].explorerTx(first.signature),
       }
     })
-  const week = grouped.filter((items) => Date.parse(items[0]!.at) >= Date.now() - 7 * day * 1000)
+  const week = grouped.filter((items) => items[0]!.kind !== 'gift' && Date.parse(items[0]!.at) >= Date.now() - 7 * day * 1000)
   const buys = week.filter((f) => f.every((t) => t.kind === 'buy')).length,
     sells = week.filter((f) => f.every((t) => t.kind === 'sell')).length
   const mixed = week.length - buys - sells
@@ -124,7 +161,7 @@ export function useSwapHistory(api: ApiClient, address: string, currency: FiatCu
       : ''
   const pnl = useQuery({
     queryKey: ['pnl', 'mainnet', address],
-    enabled: active && !!summary,
+    enabled: mainnet && active && !!summary,
     queryFn: () => parseResponse(api.v1.wallets[':owner'].pnl.$get({ param: { owner: address } })),
     staleTime: 300000,
     retry: false,

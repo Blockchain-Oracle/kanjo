@@ -150,10 +150,15 @@ export const FAUCETS = {
 export const TEST_FUNDS_POLL_MS = 5 * SECOND_MS
 
 /** Mainnet mints that are coins in the rates feed. */
+export const JUP_MINT = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'
+/** Backed's stock tokens that start a test wallet (funding/welcome.ts). */
+export const NVDAX_MINT = 'Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh'
+export const SPYX_MINT = 'XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W'
+export const TSLAX_MINT = 'XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB'
 export const MAINNET_COINS: Readonly<Record<string, string>> = {
   [CLUSTERS.mainnet.usdcMint]: 'usd-coin',
   [SOL_MINT]: 'solana',
-  JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN: 'jupiter-exchange-solana',
+  [JUP_MINT]: 'jupiter-exchange-solana',
   DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263: 'bonk',
   [SKR_MINT]: 'seeker',
 }

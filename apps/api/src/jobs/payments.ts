@@ -78,6 +78,7 @@ async function advance(
       .set({ status, updatedAt: now, resolvedAt: resolved ? now : null, failure: status === 'failed' ? 'chain-failed' : null })
       .where(eq(attempts.id, a.id))
     if (status === 'submitted') return
+    for (const wallet of [a.payer, bill.recipient]) s.chain.recheck(bill.cluster, wallet)
     if (status === 'confirmed') {
       await tx.update(signatures).set({ commitment: 'confirmed', updatedAt: now }).where(eq(signatures.attemptId, a.id))
       if (bill.status === 'paying') await changeBill(s, tx, bill, 'checking')

@@ -10,6 +10,7 @@
 import { CACHE_TTL_MS, type ClusterId, type Period } from '@kanjo/domain'
 import { DetailedError, parseResponse } from 'hono/client'
 
+import { deskQuery } from './desk'
 import type { ApiClient } from './index'
 
 /** How soon to ask again while the server answers from an old copy. */
@@ -125,6 +126,7 @@ export function createQueries(api: ApiClient) {
       enabled: !!id,
       staleTime: CACHE_TTL_MS.chart1d,
     }),
+    desk: () => deskQuery(api),
     devnetFunding: () => ({
       queryKey: ['devnetFunding'] as const,
       queryFn: () => parseResponse(v1.devnet.funding.$get()),

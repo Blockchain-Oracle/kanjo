@@ -244,6 +244,11 @@ export function useLiveBill(api: ApiClient, apiUrl: string, id: string, now: num
       setBusy(false)
     }
   }
+  // Home and Activity are often the next screen, so they read again the moment it is paid.
+  const paid = bill?.status === 'paid'
+  useEffect(() => {
+    if (paid) for (const key of ['holdings', 'activity']) void client.invalidateQueries({ queryKey: [key] })
+  }, [client, paid])
   const remaining = bill ? Math.max(0, Date.parse(bill.expiresAt) - now) : 0
   const seconds = Math.ceil(remaining / 1000)
   const countdown = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')

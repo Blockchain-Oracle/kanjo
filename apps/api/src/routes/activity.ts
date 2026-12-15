@@ -9,13 +9,13 @@ import { valid } from '../lib/validate'
 import type { Services } from '../services'
 import type { Receipt } from '../jobs/payments'
 import { requireSession } from './auth'
-import { valuations, walletTrades } from '../market/history'
+import { deskTrades, valuations, walletTrades } from '../market/history'
 import { publicBill } from './requests'
 
 const query = z.object({
   address: AddressSchema,
   cluster: ClusterSchema,
-  filter: z.enum(['All', 'Requests', 'Received', 'Sent', 'Pending', 'Shop', 'Settled']).default('All'),
+  filter: z.enum(['All', 'Bills', 'Requests', 'Received', 'Sent', 'Pending', 'Shop', 'Settled']).default('All'),
   currency: z.enum(FIAT_CURRENCIES).optional(),
   q: z.string().trim().max(100).optional(),
   before: z.string().datetime().optional(),
@@ -33,7 +33,7 @@ export function activityRoutes(s: Services) {
         'query',
         z.object({
           address: AddressSchema,
-          cluster: z.literal('mainnet'),
+          cluster: ClusterSchema,
           currency: z.enum(FIAT_CURRENCIES),
           from: z.coerce.number().int(),
           to: z.coerce.number().int(),
@@ -41,12 +41,17 @@ export function activityRoutes(s: Services) {
         }),
       ),
       async (c) => {
-        const { address, currency, from, to, cursor } = c.req.valid('query')
+        const { address, cluster, currency, from, to, cursor } = c.req.valid('query')
         if (!c.var.session.wallets.includes(address))
           throw new ApiError(403, 'wallet-required', 'Sign in with this wallet to read its trades.')
         reads.take(clientIp(c))
         c.header('Cache-Control', 'private, no-store')
-        return c.json(await walletTrades(s, address, currency, from, to, cursor, () => reads.take(clientIp(c))))
+        const gate = () => reads.take(clientIp(c))
+        return c.json(
+          await (cluster === 'devnet'
+            ? deskTrades(s, address, currency, from, to, gate)
+            : walletTrades(s, address, currency, from, to, cursor, gate)),
+        )
       },
     )
     .get('/activity', requireSession(s), valid('query', query), async (c) => {
@@ -79,6 +84,8 @@ export function activityRoutes(s: Services) {
       )
       const filtering = {
         All: undefined,
+        /** Between people, asked or paid. A shop’s charges have their own filter. */
+        Bills: eq(requests.kind, 'request'),
         Requests: and(owner, inArray(requests.kind, ['charge', 'request'])),
         Received: and(eq(requests.recipient, address), paid),
         Sent: and(sender, paid),

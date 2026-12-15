@@ -274,7 +274,7 @@ export async function buildJupiter(s: Services, bill: Bill, payer: string, mint:
   if (bill.cluster !== 'mainnet' || payer === bill.recipient || mint === MAINNET_USDC || bill.status !== 'open') throw invalid()
   const native = mint === SOL_MINT
   const [snapshot, target, wrapped, ownUsdc] = await Promise.all([
-    readHoldings(s.chain, s.market, 'mainnet', payer),
+    readHoldings(s, 'mainnet', payer),
     s.chain.associatedTokenAccount(bill.recipient, MAINNET_USDC, TOKEN_PROGRAM),
     s.chain.associatedTokenAccount(payer, SOL_MINT, TOKEN_PROGRAM),
     s.chain.associatedTokenAccount(payer, MAINNET_USDC, TOKEN_PROGRAM),

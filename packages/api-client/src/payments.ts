@@ -31,7 +31,11 @@ export async function deliverSigned(
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 8500)
     try {
-      const response = await parseResponse(api.v1.attempts[':id'].signed.$post(payload, { init: { signal: controller.signal } }))
+      const response = await parseResponse(
+        api.v1.attempts[':id'].signed.$post(payload, {
+          init: { signal: controller.signal },
+        }),
+      )
       if (response.id !== payload.param.id || ['failed', 'expired'].includes(response.status))
         throw new WalletProblem('This attempt closed. Check the request before trying again.')
       return response
@@ -84,16 +88,16 @@ export function usePayment(api: ApiClient, bill: Bill, payer: string, hidden: bo
             : o.method === 'raydium'
               ? o.raw === '0'
                 ? 'No SOL available'
-                : 'Check Raydium quote'
+                : 'See what it costs'
               : o.method === 'jupiter'
                 ? o.raw === '0'
                   ? 'No balance'
-                  : 'Check Jupiter quote'
+                  : 'See what it costs'
                 : o.method === 'other-account'
                   ? 'Separate token account'
                   : o.method === 'unverified'
                     ? 'Amount unverified'
-                    : 'No Devnet route'
+                    : 'Can’t pay test bills'
         return {
           ...o,
           symbol,
@@ -126,7 +130,17 @@ export function usePayment(api: ApiClient, bill: Bill, payer: string, hidden: bo
       assertCurrent()
       const { feeLamports, rentLamports, sponsor } = quote
       const attempt = await parseResponse(
-        api.v1.requests[':id'].attempts.$post({ param: { id }, json: { payer, cluster, usdcBase, feeLamports, rentLamports, sponsor } }),
+        api.v1.requests[':id'].attempts.$post({
+          param: { id },
+          json: {
+            payer,
+            cluster,
+            usdcBase,
+            feeLamports,
+            rentLamports,
+            sponsor,
+          },
+        }),
       )
       assertCurrent()
       if (
@@ -147,7 +161,10 @@ export function usePayment(api: ApiClient, bill: Bill, payer: string, hidden: bo
       const signed = await sign(wire)
       assertCurrent()
       setMessage('Submitting your signed payment…')
-      const payload = { param: { id: attempt.id }, json: { transaction: toBase64(signed), cluster, requestId: id } }
+      const payload = {
+        param: { id: attempt.id },
+        json: { transaction: toBase64(signed), cluster, requestId: id },
+      }
       await deliverSigned(api, payload, assertCurrent, () => setMessage('Connection interrupted. Checking the same signed payment…'))
       setSubmitted(true)
       setMessage('Payment submitted. Waiting for Solana to verify it.')
@@ -217,22 +234,42 @@ export function useReceipt(api: ApiClient, bill: Bill) {
   })
 }
 
+/** What left the payer's wallet: the swapped token, or the bill's own USDC. */
+export function spent(r: ReturnType<typeof useReceipt>['data'], usdcBase: string): { symbol: string; amount: string } {
+  if (r?.jupiter)
+    return {
+      symbol: r.jupiter.symbol,
+      amount: r.jupiter.shown + ' ' + r.jupiter.symbol,
+    }
+  if (r?.paidSol)
+    return {
+      symbol: 'SOL',
+      amount: formatUnits(BigInt(r.paidSol), 9) + ' SOL',
+    }
+  return { symbol: 'USDC', amount: usdcAmount(usdcBase) }
+}
+
 export function receiptDetails(r: NonNullable<ReturnType<typeof useReceipt>['data']>, address: string | undefined, locale: string) {
   const incoming = address === r.recipient
   const outgoing = address === r.payer
   const primary = incoming ? 'You received' : outgoing ? (r.kind === 'send' ? 'You sent' : 'You paid') : 'Payment complete'
   const other = incoming ? r.payer : r.recipient
-  const type = r.kind === 'send' ? 'Direct transfer' : r.kind === 'charge' ? 'Shop charge' : 'Payment request'
+  const type = r.kind === 'send' ? 'Direct transfer' : r.kind === 'charge' ? 'Shop ticket' : 'Bill'
   const rows: { label: string; value: string; copy?: string }[] = [
-    { label: 'Type', value: type },
     {
-      label: incoming ? 'Received by' : 'Sent from',
+      label: incoming ? 'Into' : 'Sent from',
       value: shortAddress(incoming ? r.recipient : r.payer),
       copy: incoming ? r.recipient : r.payer,
     },
-    { label: 'Date', value: dateTime(r.blockTime ?? r.finalizedAt, locale) },
-    { label: 'Network fee', value: formatUnits(BigInt(r.feeLamports), 9) + ' SOL' },
-    { label: 'Fee payer', value: r.covered ? 'Kanjo' : address === r.feePayer ? 'You' : shortAddress(r.feePayer), copy: r.feePayer },
+    {
+      label: 'Network fee',
+      value: formatUnits(BigInt(r.feeLamports), 9) + ' SOL',
+    },
+    ...(r.covered ? [{ label: 'Fee paid by', value: 'Kanjo' }] : []),
+    {
+      label: 'Finalized',
+      value: CLUSTERS[r.cluster].label + ' · ' + dateTime(r.blockTime ?? r.finalizedAt, locale),
+    },
   ]
   if (r.jupiter) {
     const paid = r.jupiter
@@ -243,20 +280,36 @@ export function receiptDetails(r: NonNullable<ReturnType<typeof useReceipt>['dat
       { label: 'Swap', value: 'Jupiter' },
       { label: 'Mint', value: shortAddress(paid.mint), copy: paid.mint },
     )
-    if (paid.mode === 'ExactIn') rows.splice(2, 0, { label: 'Change to payer', value: usdcAmount(paid.change) })
+    if (paid.mode === 'ExactIn')
+      rows.splice(2, 0, {
+        label: 'Change to payer',
+        value: usdcAmount(paid.change),
+      })
     if (paid.issuer) rows.splice(2, 0, { label: 'Issuer', value: paid.issuer })
   } else if (r.paidSol)
     rows.splice(1, 0, { label: 'Paid with', value: formatUnits(BigInt(r.paidSol), 9) + ' SOL' }, { label: 'Swap', value: 'Raydium' })
   if (r.rentLamports && r.rentLamports !== '0')
-    rows.splice(rows.length - 1, 0, { label: 'Account setup', value: formatUnits(BigInt(r.rentLamports), 9) + ' SOL' })
+    rows.splice(rows.length - 1, 0, {
+      label: 'Account setup',
+      value: formatUnits(BigInt(r.rentLamports), 9) + ' SOL',
+    })
   if (r.acceptedByRecipient && r.creditedBase !== r.requestedBase)
     rows.splice(1, 0, { label: 'Requested', value: usdcAmount(r.requestedBase) }, { label: 'Accepted', value: usdcAmount(r.creditedBase) })
   const proof = [
-    { label: r.kind === 'send' ? 'Reference' : 'Request', value: shortAddress(r.reference), copy: r.reference },
-    { label: (r.parts?.length ?? 0) > 1 ? 'Last transfer' : 'Transaction', value: shortAddress(r.signature), copy: r.signature },
+    {
+      label: r.kind === 'send' ? 'Reference' : 'Request',
+      value: shortAddress(r.reference),
+      copy: r.reference,
+    },
+    {
+      label: (r.parts?.length ?? 0) > 1 ? 'Last transfer' : 'Transaction',
+      value: shortAddress(r.signature),
+      copy: r.signature,
+    },
   ]
   return {
     primary,
+    type,
     other,
     party: incoming ? 'From' : 'To',
     rows,

@@ -20,7 +20,7 @@ export function providerOption(provider: SignInProvider, available: boolean | nu
     return {
       title,
       disabled: false,
-      sub: 'Create or recover your Kanjo wallet',
+      sub: 'Create or recover a wallet',
     }
   if (available === false) return { title, disabled: true, sub: 'Not available in Kanjo yet' }
   return {

@@ -1,5 +1,7 @@
+import type { ClusterId } from '@kanjo/domain'
 import { getTransactionDecoder, signature, type Base64EncodedWireTransaction } from '@solana/kit'
 import { and, asc, eq, inArray, lt, sql } from 'drizzle-orm'
+import { deskSigner } from '../chain/desk'
 import { outputText, type TradeReceipt } from '../chain/trade'
 import { finalizedReferences } from '../chain/reference'
 import { SOL_MINT } from '../chain/service'
@@ -8,6 +10,9 @@ import type { Services } from '../services'
 
 type Trade = typeof trades.$inferSelect
 async function reconcile(s: Services, r: Trade) {
+  // Devnet swaps are paid for by the test desk; with the desk switched off they wait for it.
+  const desk = r.cluster === 'devnet' ? await deskSigner(s) : null
+  if (r.cluster === 'devnet' && !desk) return
   const finish = async (
     status: 'failed' | 'expired' | 'confirmed' | 'checking',
     id: string | null,
@@ -18,11 +23,30 @@ async function reconcile(s: Services, r: Trade) {
       .set({ status, receipt, signature: id, signedTransaction: null, updatedAt: new Date() })
       .where(and(eq(trades.id, r.id), eq(trades.status, r.status)))
   }
-  const proof = await verifySwap(s, r)
+  const proof = await verifySwap(s, r, desk?.address ?? r.wallet)
   if (!proof) return
   if ('outcome' in proof) return finish(proof.outcome, proof.sig)
   const { result, meta, sig, keys, pos, lamports, delta } = proof
   const q = r.review
+  if (desk) {
+    // The desk pays the fees, so the wallet's SOL moves by the swap alone.
+    const own = pos(r.wallet)
+    const moved = (mint: string, twin: string, account: string, opens: boolean) =>
+      mint === SOL_MINT ? (own < 0 ? null : lamports(own)) : delta(pos(account), twin, opens)
+    const debit = q.desk ? moved(q.input, q.desk.input, q.source, false) : null
+    const credit = q.desk ? moved(q.output, q.desk.output, q.target, true) : null
+    if (debit !== -BigInt(q.raw) || credit !== BigInt(q.minRaw)) return finish('checking', sig)
+    return finish('confirmed', sig, {
+      signature: sig,
+      slot: String(result.slot),
+      time: result.blockTime != null ? new Date(Number(result.blockTime) * 1000).toISOString() : null,
+      input: String(-debit),
+      output: String(credit),
+      received: outputText(q, credit),
+      fee: '0',
+      rent: '0',
+    })
+  }
   const source = pos(q.source),
     target = pos(q.target)
   if (
@@ -92,9 +116,13 @@ export function tradeSweep(s: Services) {
 
 export async function verifySwap(
   s: Services,
-  r: Pick<Trade, 'wallet' | 'message' | 'signature' | 'signedTransaction' | 'reference' | 'status' | 'lastValidBlockHeight'>,
+  r: Pick<Trade, 'wallet' | 'message' | 'signature' | 'signedTransaction' | 'reference' | 'status' | 'lastValidBlockHeight'> & {
+    cluster?: ClusterId
+  },
+  /** Who paid the network fee: the wallet itself, or the test desk on Devnet. */
+  feePayer: string = r.wallet,
 ) {
-  const rpc = s.chain.rpc('mainnet')
+  const rpc = s.chain.rpc(r.cluster ?? 'mainnet')
   const finish = (outcome: 'expired' | 'failed' | 'checking', sig: string | null) => ({ outcome, sig })
   const tip = await rpc.getLatestBlockhash({ commitment: 'finalized' }).send()
   const height = await rpc.getBlockHeight({ commitment: 'finalized', minContextSlot: tip.context.slot }).send()
@@ -153,7 +181,7 @@ export async function verifySwap(
 
   const keys = result.transaction.message.accountKeys
   const pos = (k: string) => keys.findIndex((key) => key.pubkey === k)
-  if (keys[0]?.pubkey !== r.wallet || !keys[0].signer || !keys.some((k) => k.pubkey === r.reference && k.signer))
+  if (keys[0]?.pubkey !== feePayer || !keys[0].signer || !keys.some((k) => k.pubkey === r.reference && k.signer))
     return finish('checking', sig)
   const delta = (index: number, mint: string, allowNew: boolean) => {
     const pre = meta.preTokenBalances?.find((a) => Number(a.accountIndex) === index)

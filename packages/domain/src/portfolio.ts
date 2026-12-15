@@ -20,6 +20,7 @@ export interface HoldingView {
   priceSource: 'coingecko' | 'coingecko-onchain' | null
   priceAt: string | null
   valueUsd: number | null
+  change24h?: number | null
   devnetToken: boolean
 }
 
@@ -29,6 +30,8 @@ export interface HoldingLine {
   name: string
   image: string | null
   coinId: string | null
+  /** CoinGecko's price change over 24 hours, in percent; null without one. */
+  change24h: number | null
   /** The amount as the wallet shows it, summed over every account of this mint. Null when RPC can't say. */
   shown: string | null
   /** In the display currency; null when the token has no price or the currency has no rate. */
@@ -105,6 +108,7 @@ export function summarizeWallet(holdings: readonly HoldingView[], fxRate: number
       name: first.name ?? first.symbol ?? 'Unnamed token',
       image: first.image,
       coinId: first.coinId,
+      change24h: first.change24h ?? null,
       shown: isZero(shown) ? '0' : shown,
       value: valueUsd == null || fxRate == null ? null : valueUsd * fxRate,
       priceUsd: first.priceUsd,
@@ -121,7 +125,10 @@ export function summarizeWallet(holdings: readonly HoldingView[], fxRate: number
   for (const line of priced) line.share = total ? (line.value! / total) * 100 : null
   lines.sort((a, b) => (b.value ?? -1) - (a.value ?? -1) || a.name.localeCompare(b.name))
 
-  const priceTimes = lines.map((line) => line.priceAt).filter((at): at is string => at != null).sort()
+  const priceTimes = lines
+    .map((line) => line.priceAt)
+    .filter((at): at is string => at != null)
+    .sort()
   return {
     lines,
     total,
@@ -138,14 +145,13 @@ export function summarizeWallet(holdings: readonly HoldingView[], fxRate: number
  * The 24-hour move in the display currency from each priced line's own 24-hour price change:
  * value now minus value a day ago at today's amounts. Null when no line has change data.
  */
-export function dayMove(lines: readonly HoldingLine[], change24h: (coinId: string) => number | null | undefined) {
+export function dayMove(lines: readonly HoldingLine[]) {
   let move = 0
   let base = 0
   let counted = 0
   for (const line of lines) {
-    if (line.value == null || line.coinId == null) continue
-    const pct = change24h(line.coinId)
-    if (pct == null || !Number.isFinite(pct)) continue
+    const pct = line.change24h
+    if (line.value == null || pct == null || !Number.isFinite(pct) || pct <= -100) continue
     const before = line.value / (1 + pct / 100)
     move += line.value - before
     base += before
@@ -178,7 +184,13 @@ export function pnlState(p: {
   if (p.complete && p.realizedUsd != null && p.unrealizedUsd != null) {
     return { kind: 'full', realizedUsd: p.realizedUsd, unrealizedUsd: p.unrealizedUsd, leftOut: p.neverBought > 0 || p.unmatched > 0 }
   }
-  return { kind: 'partial', realizedKnownUsd: p.realizedKnownUsd, unrealizedKnownUsd: p.unrealizedKnownUsd, counted: p.counted, traded: p.traded }
+  return {
+    kind: 'partial',
+    realizedKnownUsd: p.realizedKnownUsd,
+    unrealizedKnownUsd: p.unrealizedKnownUsd,
+    counted: p.counted,
+    traded: p.traded,
+  }
 }
 
 /**

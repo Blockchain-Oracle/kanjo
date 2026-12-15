@@ -26,6 +26,7 @@ export function useSend({
   verified,
   fiatCurrency,
   initial,
+  available,
   open,
   setup,
 }: {
@@ -37,6 +38,8 @@ export function useSend({
   verified: boolean
   fiatCurrency: FiatCurrency
   initial?: string
+  /** USDC this wallet can send, when its balance has loaded. */
+  available?: string | null
   open: (id: string) => void
   setup: () => void
 }) {
@@ -126,10 +129,11 @@ export function useSend({
                 : 'Confirm the full wallet address with the recipient.') +
           (!info.hasTokenAccount ? ' This transfer opens a USDC account. Review the rent before sending.' : ''))
   const units = transferBase(amount)
+  const short = !value.last && available != null && units > transferBase(available)
   const last = verified && value.last?.sender === sender ? value.last?.id : undefined
   // Choosing a wallet never waits for an address or amount: a guest can connect (or try a test wallet) first.
   const needsWallet = !last && (!sender || !verified)
-  const disabled = busy || (!last && !needsWallet && (!safe || !units))
+  const disabled = busy || (!last && !needsWallet && (!safe || !units || short))
   function edit(change: Partial<Pick<SendDraft, 'amount' | 'to'>>) {
     if (lock.current) return
     const current = draft.get()
@@ -222,7 +226,8 @@ export function useSend({
     disabled,
     valid: safe,
     reviewed: !!last,
-    amountError: amount && !units ? 'Enter a positive USDC amount with up to six decimal places.' : '',
+    amountError:
+      amount && !units ? 'Enter a positive USDC amount with up to six decimal places.' : short ? 'Not enough USDC in this wallet.' : '',
     exact: units ? usdcAmount(String(units)) : '',
     reset: () => {
       if (!lock.current) {

@@ -1,4 +1,4 @@
-import { CLUSTERS } from './clusters'
+import { CLUSTERS, usdcNetwork } from './clusters'
 import { MAINNET_COINS } from './constants'
 import { matchesAsset, primaryStockToken, stockMatch, type DiscoveryStock } from './discovery'
 import { holdingMoney, shortAddress, tokenAmount } from './format'
@@ -26,9 +26,16 @@ interface Picker {
   coins: SwapAsset[]
   stocks: DiscoveryStock[]
   markets: SwapAsset[]
-  holdings?: readonly (HoldingView & { tradeSource?: boolean; multiplier?: string | null })[]
+  holdings?: readonly (HoldingView & {
+    tradeSource?: boolean
+    multiplier?: string | null
+  })[]
   paying: boolean
   pricesStale: boolean
+  /** The network's USDC: the one that counts as cash here. */
+  cash?: string
+  /** On Devnet: only what the test desk swaps. */
+  only?: ReadonlySet<string>
 }
 
 /** Shorten passive swap figures only. Never reparse a label for a quote, Max or approval.
@@ -58,12 +65,19 @@ export function swapAssets({
   holdings = [],
   paying,
   pricesStale,
+  cash = CLUSTERS.mainnet.usdcMint,
+  only,
 }: Picker) {
   const blocked = new Set([source, MAINNET_COINS[source], sourceId])
   // The pay leg can only spend from the source account the trade builder uses.
   // Max separately deducts the SOL reserve for this particular pair.
   const eligible = holdings.filter(
-    (h) => !h.devnetToken && h.mint !== CLUSTERS.devnet.usdcMint && !blocked.has(h.mint) && (!paying || (h.tradeSource && h.multiplier)),
+    (h) =>
+      !h.devnetToken &&
+      (!usdcNetwork(h.mint) || h.mint === cash) &&
+      (!only || only.has(h.mint)) &&
+      !blocked.has(h.mint) &&
+      (!paying || (h.tradeSource && h.multiplier)),
   )
   const held = summarizeWallet(eligible, pricesStale ? null : 1).lines.filter(
     (line) => !line.rpcDisagrees && Number(line.shown) > 0 && isBase58Address(line.mint),
@@ -73,6 +87,7 @@ export function swapAssets({
   const byMint = new Map<string, SwapAsset>()
   const options = new Map<string, SwapAsset>()
   const add = (item: SwapAsset) => {
+    if (only && !(item.mint && only.has(item.mint))) return
     if (blocked.has(item.id) || options.has(item.id) || (item.mint && (blocked.has(item.mint) || byMint.has(item.mint)))) return
     if (item.mint) byMint.set(item.mint, item)
     options.set(item.id, item)
@@ -84,7 +99,8 @@ export function swapAssets({
   }
   coins.forEach(addCoin)
   const stockMints = new Set<string>()
-  for (const stock of stocks) {
+  for (const listed of stocks) {
+    const stock = only ? { ...listed, solana: listed.solana.filter((t) => only.has(t.mint)) } : listed
     for (const t of stock.solana) stockMints.add(t.mint)
     const { company, explicit } = stockMatch(stock, query)
     if (!explicit && stock.solana.some((t) => t.mint === source)) continue

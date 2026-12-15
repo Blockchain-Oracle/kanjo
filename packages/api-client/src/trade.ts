@@ -5,6 +5,7 @@ import {
   MAINNET_COINS,
   SOL_MINT,
   RATE_MAX_AGE_MS,
+  type ClusterId,
   type FiatCurrency,
   CLUSTERS,
   billKey,
@@ -21,6 +22,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import { useEffect, useRef, useState } from 'react'
 import { useMarketPrice } from './market-live'
+import { useSwapsHere } from './desk'
 import { useAssetBalance } from './discovery'
 import { apiProblem } from './queries'
 import type { ApiClient, Queries } from './index'
@@ -39,10 +41,24 @@ function usdCaption(amount: string, rate: number | null, locale: string, loading
 }
 
 export type Side = 'buy' | 'sell'
-type Draft = { target?: boolean; amount: string; side: Side; intent: string; last?: string }
-type Store = { get: () => Draft; use: () => Draft; set: (draft: Draft) => void }
+type Draft = {
+  target?: boolean
+  amount: string
+  side: Side
+  intent: string
+  last?: string
+}
+type Store = {
+  get: () => Draft
+  use: () => Draft
+  set: (draft: Draft) => void
+}
 const amountPattern = /^\d{0,20}(?:\.\d{0,18})?$/
-export const newTrade = (side: Side): Draft => ({ amount: '', side, intent: billKey() })
+export const newTrade = (side: Side): Draft => ({
+  amount: '',
+  side,
+  intent: billKey(),
+})
 export const parseTrade = (v: unknown): Draft | null => {
   const d = v as Draft
   return d &&
@@ -56,11 +72,11 @@ export const parseTrade = (v: unknown): Draft | null => {
     : null
 }
 const sol = (v: string) => formatUnits(BigInt(v), 9) + ' SOL'
-const prepare = (api: ApiClient, wallet: string, mint: string, d: Draft, payment: string, counter?: string) =>
+const prepare = (api: ApiClient, cluster: ClusterId, wallet: string, mint: string, d: Draft, payment: string, counter?: string) =>
   parseResponse(
     api.v1.trades.prepare.$post({
       json: {
-        cluster: 'mainnet',
+        cluster,
         wallet,
         mint,
         counter,
@@ -80,18 +96,32 @@ export function tradeDetails(order: Order, locale: string) {
   const pay = q.side === 'buy' ? other : q.symbol,
     receive = q.side === 'buy' ? q.symbol : other
   const closed = ['expired', 'failed', 'confirmed'].includes(order.status)
-  const rows: [string, string][] = [
-    ['You pay', q.pay + ' ' + pay],
-    ['Minimum received', q.minimum + ' ' + receive],
-    ['Network fee', sol(r?.fee ?? q.fee)],
-    ['Account rent', sol(r?.rent ?? q.rent)],
-    ['Price impact', q.priceImpactPct == null ? 'Unavailable' : percent(q.priceImpactPct * 100, locale, { digits: 4 })],
-    ['Wallet', shortAddress(order.wallet)],
-  ]
-  const details: [string, string][] = [
-    ['Slippage limit', percent(q.slippageBps / 100, locale)],
-    ['Route', q.venues.join(' → ')],
-  ]
+  const test = order.cluster === 'devnet'
+  // The test desk swaps at one price and pays the fee, so a test swap has fewer lines to read.
+  const rows: [string, string][] = test
+    ? [
+        ['You pay', q.pay + ' ' + pay],
+        ['You receive', q.minimum + ' ' + receive],
+        ['Network fee', 'Paid by Kanjo'],
+        ['Wallet', shortAddress(order.wallet)],
+      ]
+    : [
+        ['You pay', q.pay + ' ' + pay],
+        ['Minimum received', q.minimum + ' ' + receive],
+        ['Network fee', sol(r?.fee ?? q.fee)],
+        ['Account rent', sol(r?.rent ?? q.rent)],
+        ['Price impact', q.priceImpactPct == null ? 'Unavailable' : percent(q.priceImpactPct * 100, locale, { digits: 4 })],
+        ['Wallet', shortAddress(order.wallet)],
+      ]
+  const details: [string, string][] = test
+    ? [
+        ['Price', 'CoinGecko, no spread'],
+        ['Route', q.venues.join(' → ')],
+      ]
+    : [
+        ['Slippage limit', percent(q.slippageBps / 100, locale)],
+        ['Route', q.venues.join(' → ')],
+      ]
   if (q.issuer) details.push(['Issuer', q.issuer])
   if (q.multiplier !== '1') details.push(['Wallet multiplier', '× ' + q.multiplier])
   if (q.controls.length) details.push(['Issuer controls', q.controls.join(', ')])
@@ -101,29 +131,51 @@ export function tradeDetails(order: Order, locale: string) {
     if (q.other.controls.length) details.push([q.other.symbol + ' controls', q.other.controls.join(', ')])
   }
   if (r) details.push(['Finalized slot', r.slot])
+  // The same word the form and the approval button use.
+  const what = q.counter ? 'swap' : q.side === 'buy' ? 'buy' : 'sale'
+  const What = what[0]!.toUpperCase() + what.slice(1)
   const title = {
-    confirmed: 'Trade confirmed',
-    quoted: 'Review trade',
+    confirmed: What + ' confirmed',
+    quoted: 'Review ' + what,
     approving: 'Checking wallet approval',
-    sent: 'Waiting for finality',
-    failed: 'Trade failed',
-    expired: 'Trade expired',
+    sent: 'Checking with Solana',
+    failed: What + ' failed',
+    expired: What + ' expired',
     checking: 'Reviewing balance changes',
   }[order.status]
   const note = {
-    confirmed: 'The final amounts match the wallet changes on Solana Mainnet.',
-    quoted: 'Estimated amount received',
-    approving: 'If you closed the wallet, wait until the approval window closes. Kanjo checks for a transfer before another trade.',
+    confirmed: 'The final amounts match the wallet changes on Solana ' + CLUSTERS[order.cluster].label + '.',
+    quoted: test ? 'Test tokens at today’s real price. No real money moves.' : 'Estimated amount received',
+    approving:
+      'If you closed the wallet, wait until the approval window closes. Kanjo checks whether it went through before another order.',
     sent: 'No need to approve again. You can leave and come back here.',
-    failed: 'The transaction failed. Solana may still have charged a network fee.',
-    expired: 'This order closed without a confirmed trade. Request a new quote to try again.',
-    checking: 'An unexpected change needs verification. Do not repeat this trade.',
+    failed: test
+      ? 'The transaction failed and nothing moved. Try again.'
+      : 'The transaction failed. Solana may still have charged a network fee.',
+    expired: 'This order closed and nothing moved. Get a new quote to try again.',
+    checking: 'Something about this order needs another look. Please don’t repeat it.',
   }[order.status]
-  return { closed, title, note, rows, details, receive, pay, signature: order.signature, at: r?.time ?? order.updatedAt }
+  return {
+    closed,
+    title,
+    note,
+    rows,
+    details,
+    receive,
+    pay,
+    /** The tokens that really moved: on Devnet, the test desk's own. */
+    mints: {
+      pay: q.desk?.input ?? q.input,
+      receive: q.desk?.output ?? q.output,
+    },
+    url: order.signature ? CLUSTERS[order.cluster].explorerTx(order.signature) : null,
+    at: r?.time ?? order.updatedAt,
+  }
 }
 // The network prompt can resolve the same public pair as the ticket without
 // opening a wallet, fetching balances, starting a quote or changing networks.
-export function useTradeAssets(queries: Queries, mint: string, side: Side, counter?: string) {
+export function useTradeAssets(queries: Queries, cluster: ClusterId, mint: string, side: Side, counter?: string) {
+  const here = useSwapsHere(queries.desk(), cluster)
   const token = useQuery({
     ...queries.token(mint),
     refetchInterval: CACHE_TTL_MS.markets,
@@ -138,10 +190,11 @@ export function useTradeAssets(queries: Queries, mint: string, side: Side, count
   })
   function asset(key: string, market: typeof token) {
     const coin = rates.data?.value.coins[MAINNET_COINS[key] ?? '']
-    const known = market.data?.value.symbol || coin?.symbol || (key === SOL_MINT ? 'SOL' : '')
+    const listed = here.label(key)
+    const known = market.data?.value.symbol || coin?.symbol || listed?.symbol || (key === SOL_MINT ? 'SOL' : '')
     return {
       symbol: known || (market.isPending ? '…' : shortAddress(key)),
-      image: market.data?.value.image || coin?.image,
+      image: market.data?.value.image || coin?.image || listed?.image,
       identified: !!known,
     }
   }
@@ -160,6 +213,7 @@ export function useTradeAssets(queries: Queries, mint: string, side: Side, count
 export function useTrade(
   api: ApiClient,
   queries: Queries,
+  cluster: ClusterId,
   mint: string,
   wallet: string,
   store: Store,
@@ -173,16 +227,16 @@ export function useTrade(
   const d = store.use(),
     client = useQueryClient()
   const endpoint = api.v1.trades,
-    scope = { wallet, cluster: 'mainnet' as const }
+    scope = { wallet, cluster }
   const [message, say] = useState(''),
     [busy, working] = useState(false)
   const lock = useRef(false)
   const [local, setLocal] = useState<Order>()
-  const { token, rates, otherToken, primary, from: input, to: output } = useTradeAssets(queries, mint, d.side, counter)
-  const otherMint = counter ?? CLUSTERS.mainnet.usdcMint
+  const { token, rates, otherToken, primary, from: input, to: output } = useTradeAssets(queries, cluster, mint, d.side, counter)
+  const otherMint = counter ?? CLUSTERS[cluster].usdcMint
   const payMint = d.side === 'buy' ? otherMint : mint
   const receiveMint = d.side === 'buy' ? mint : otherMint
-  const { available, portion, reserve } = useAssetBalance(queries, 'mainnet', balanceOwner, payMint, receiveMint)
+  const { available, portion, reserve } = useAssetBalance(queries, cluster, balanceOwner, payMint, receiveMint)
   const symbol = primary.symbol
   const pay = input.symbol,
     receive = output.symbol
@@ -195,10 +249,10 @@ export function useTrade(
     return () => clearTimeout(t)
   }, [amount])
   const quote = useQuery({
-    queryKey: ['trade-estimate', mint, otherMint, d.side, amount, !!d.target, d.intent],
+    queryKey: ['trade-estimate', cluster, mint, otherMint, d.side, amount, !!d.target, d.intent],
     enabled: !!mint && valid && debounced === amount && !d.last,
     queryFn: async () => {
-      const json = { cluster: 'mainnet' as const, side: d.side, mint, counter, amount }
+      const json = { cluster, side: d.side, mint, counter, amount }
       const q = await (d.target ? parseResponse(endpoint.target.$post({ json })) : parseResponse(endpoint.estimate.$post({ json })))
       if (q.inputMint !== payMint || q.outputMint !== receiveMint || q.side !== d.side || q.mint !== mint)
         throw new WalletProblem('Check the selected assets and refresh your quote.')
@@ -222,13 +276,13 @@ export function useTrade(
       const item = (await parseResponse(endpoint.history.$get({ query: { ...scope, id: activeId! } }))).items[0]
       if (
         !item ||
-        item.cluster !== 'mainnet' ||
+        item.cluster !== cluster ||
         item.wallet !== wallet ||
         item.mint !== mint ||
         item.review.counter !== counter ||
         item.id !== activeId
       )
-        throw new WalletProblem('This trade does not match this market or wallet.')
+        throw new WalletProblem('This order doesn’t match this token or wallet.')
       return item
     },
     gcTime: 0,
@@ -236,7 +290,7 @@ export function useTrade(
     refetchInterval: (q) => (['sent', 'approving', 'checking'].includes(q.state.data?.status ?? '') ? 4000 : false),
   })
   const history = useQuery({
-    queryKey: ['trade-history', wallet],
+    queryKey: ['trade-history', cluster, wallet],
     enabled: !!wallet && !activeId,
     queryFn: async () => (await parseResponse(endpoint.history.$get({ query: scope }))).items,
     staleTime: 0,
@@ -249,15 +303,20 @@ export function useTrade(
   const status = order?.status
   useEffect(() => {
     if (status !== 'confirmed') return
-    void client.invalidateQueries({ queryKey: ['holdings', 'mainnet', wallet] })
-    void client.invalidateQueries({ queryKey: ['pnl', 'mainnet', wallet] })
-    void client.invalidateQueries({ queryKey: ['trade-history', wallet] })
-  }, [client, wallet, status])
+    void client.invalidateQueries({ queryKey: ['holdings', cluster, wallet] })
+    void client.invalidateQueries({ queryKey: ['pnl', cluster, wallet] })
+    void client.invalidateQueries({
+      queryKey: ['trade-history', cluster, wallet],
+    })
+    void client.invalidateQueries({
+      queryKey: ['swap-history', cluster, wallet],
+    })
+  }, [client, cluster, wallet, status])
   const summary = order ? tradeDetails(order, locale) : undefined
   const estimate = valid && !activeId && debounced === amount ? quote.data : undefined
   const price = order?.review ?? estimate
   const seconds = price ? Math.max(0, Math.ceil((Date.parse(price.expiresAt) - Math.max(Date.now(), now)) / 1000)) : 0
-  const approveLabel = 'Approve ' + (counter ? 'swap' : d.side === 'buy' ? 'buy' : 'sale') + ' in wallet'
+  const approveLabel = 'Approve ' + (counter ? 'swap' : d.side === 'buy' ? 'buy' : 'sale')
   const commit = (next: Draft) => {
     say('')
     setLocal(undefined)
@@ -268,7 +327,12 @@ export function useTrade(
     if (!lock.current && amountPattern.test(v)) commit({ ...newTrade(d.side), amount: v, target })
   }
   function restart(keep = false) {
-    if (!lock.current) commit({ ...newTrade(d.side), target: keep && d.target, amount: keep ? d.amount : '' })
+    if (!lock.current)
+      commit({
+        ...newTrade(d.side),
+        target: keep && d.target,
+        amount: keep ? d.amount : '',
+      })
   }
   const quoted = estimate && seconds > 0 && !quote.isError && !quote.isFetching ? estimate : undefined
   const payValue = d.target ? (quoted?.amount ?? '') : amount
@@ -293,7 +357,11 @@ export function useTrade(
     if (useRate) return { rate, loading: false, at: rateAt }
     const stale = asset.data?.value.priceStale ?? asset.data?.stale
     const value = !asset.isError && !stale && priceAt && now - Date.parse(priceAt) <= CACHE_TTL_MS.token ? asset.data?.value.price : null
-    return { rate: value != null && value > 0 ? value : null, loading: tracked ? rates.isLoading : asset.isLoading, at: priceAt }
+    return {
+      rate: value != null && value > 0 ? value : null,
+      loading: tracked ? rates.isLoading : asset.isLoading,
+      at: priceAt,
+    }
   }
   const from = reference(payMint),
     to = reference(receiveMint)
@@ -313,7 +381,9 @@ export function useTrade(
         ' ' +
         receive
       : null
-  const canReview = !!(valid && payment && (order || quoted))
+  // Said while typing, before Review asks the server. The SOL kept back for fees counts as held here: the server decides that.
+  const short = !order && valid && available != null && Number(payValue) > Number(available) + Number(reserve ?? 0)
+  const canReview = !!(valid && payment && (order || quoted) && !short)
   async function review() {
     if (!canReview || !wallet || lock.current || open) return
     working(true)
@@ -323,12 +393,12 @@ export function useTrade(
       check()
       const next = d.last ? { ...newTrade(d.side), amount: d.amount, target: d.target } : d
       if (d.last) store.set(next)
-      const item = await prepare(api, wallet, mint, next, payment, counter)
+      const item = await prepare(api, cluster, wallet, mint, next, payment, counter)
       check()
       if (
         store.get().intent !== next.intent ||
         item.wallet !== wallet ||
-        item.cluster !== 'mainnet' ||
+        item.cluster !== cluster ||
         item.mint !== mint ||
         item.review.counter !== counter ||
         item.review.input !== payMint ||
@@ -337,11 +407,11 @@ export function useTrade(
         item.review.minimumReceive !== (d.target ? d.amount : undefined) ||
         item.review.side !== d.side
       )
-        throw new WalletProblem('Your trade changed. Request a new quote.')
+        throw new WalletProblem('This order changed. Get a new quote.')
       setLocal(item)
       store.set({ ...next, last: item.id })
     } catch (e) {
-      say(sayProblem(e, 'The trade could not be prepared. Check the quote and wallet.'))
+      say(sayProblem(e, 'That order couldn’t be prepared. Check the amount and wallet.'))
     } finally {
       working(false)
       lock.current = false
@@ -359,7 +429,7 @@ export function useTrade(
       q.output !== receiveMint ||
       (d.target ? q.minimumReceive !== amount : q.minimumReceive != null || q.amount !== amount)
     ) {
-      say('Your trade changed. Request a new quote.')
+      say('This order changed. Get a new quote.')
       return
     }
     working(true)
@@ -368,7 +438,18 @@ export function useTrade(
     try {
       check()
       const response = await parseResponse(
-        endpoint.approve.$post({ json: { ...scope, id, mint, counter, raw: q.raw, minRaw: q.minRaw, fee: q.fee, rent: q.rent } }),
+        endpoint.approve.$post({
+          json: {
+            ...scope,
+            id,
+            mint,
+            counter,
+            raw: q.raw,
+            minRaw: q.minRaw,
+            fee: q.fee,
+            rent: q.rent,
+          },
+        }),
       )
       if (
         id !== response.id ||
@@ -376,13 +457,17 @@ export function useTrade(
         JSON.stringify(q) !== JSON.stringify(response.review) ||
         store.get().last !== id
       )
-        throw new WalletProblem('Review the updated trade before continuing.')
+        throw new WalletProblem('Review the updated order before continuing.')
       check()
       const signed = toBase64(await sign(fromBase64(response.transaction)))
       for (let pass = 0; ; pass++) {
         check()
         try {
-          await parseResponse(endpoint.signed.$post({ json: { ...scope, id, transaction: signed } }))
+          await parseResponse(
+            endpoint.signed.$post({
+              json: { ...scope, id, transaction: signed },
+            }),
+          )
           break
         } catch (e) {
           if (pass || !(e instanceof Unreachable)) throw e
@@ -400,23 +485,33 @@ export function useTrade(
   const estimateRows: [string, string][] = quoted
     ? [
         ['You pay', quoted.amount + ' ' + pay],
-        ['Estimated receive', quoted.receive + ' ' + receive],
-        ['Minimum received', quoted.minimum + ' ' + receive],
-        ['Quote', 'Jupiter · ' + seconds + 's'],
-        ['Slippage limit', percent(quoted.slippageBps / 100, locale)],
-        ['Price impact', quoted.priceImpactPct == null ? 'Unavailable' : percent(quoted.priceImpactPct * 100, locale, { digits: 4 })],
+        ...(cluster === 'devnet'
+          ? ([
+              ['You receive', quoted.receive + ' ' + receive],
+              ['Quote', seconds + 's'],
+              ['Network fee', 'Paid by Kanjo'],
+            ] as [string, string][])
+          : ([
+              ['Estimated receive', quoted.receive + ' ' + receive],
+              ['Minimum received', quoted.minimum + ' ' + receive],
+              ['Quote', 'Jupiter · ' + seconds + 's'],
+              ['Slippage limit', percent(quoted.slippageBps / 100, locale)],
+              ['Price impact', quoted.priceImpactPct == null ? 'Unavailable' : percent(quoted.priceImpactPct * 100, locale, { digits: 4 })],
+            ] as [string, string][])),
         ['Route', quoted.venues.join(' → ')],
       ]
     : []
   const error =
     message ||
     (orderQuery.error
-      ? sayProblem(orderQuery.error, 'Trade status unavailable.')
-      : quote.error && !activeId
-        ? sayProblem(quote.error, 'Quote unavailable.')
-        : amount && !valid
-          ? 'Enter a positive amount' + (spendingCash ? ' with up to six decimal places.' : '.')
-          : '')
+      ? sayProblem(orderQuery.error, 'The status didn’t load.')
+      : short
+        ? 'Not enough ' + pay + ' in this wallet.'
+        : quote.error && !activeId
+          ? sayProblem(quote.error, 'Quote unavailable.')
+          : amount && !valid
+            ? 'Enter a positive amount' + (spendingCash ? ' with up to six decimal places.' : '.')
+            : '')
   return {
     d,
     busy,

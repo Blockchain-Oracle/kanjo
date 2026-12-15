@@ -183,9 +183,10 @@ export async function buildDevnetSwap(s: Services, bill: Bill, payer: string) {
   const rpc = s.chain.rpc('devnet')
   const amount = String(bill.usdcBase)
   const params = new URLSearchParams({ inputMint: SOL_MINT, outputMint: mint, amount, slippageBps: '50', txVersion: 'V0' })
-  const [source, target] = await Promise.all([
+  const [source, target, own] = await Promise.all([
     read('/compute/swap-base-out?' + params),
     s.chain.associatedTokenAccount(bill.recipient, mint, TOKEN_PROGRAM),
+    s.chain.associatedTokenAccount(payer, mint, TOKEN_PROGRAM),
   ])
   const answer = schema.safeParse(source)
   if (!answer.success || answer.data.data.outputAmount !== amount) throw unavailable()
@@ -208,7 +209,9 @@ export async function buildDevnetSwap(s: Services, bill: Bill, payer: string) {
   const built = build.safeParse(
     await read('/transaction/swap-base-out', {
       swapResponse: source,
-      outputAccount: target,
+      // Raydium refuses an output account that belongs to anyone but the wallet. The recipient's
+      // account takes this one's place below, before the route is verified and simulated.
+      outputAccount: own,
       computeUnitPriceMicroLamports: '1000',
       txVersion: 'V0',
       wallet: payer,
@@ -224,7 +227,11 @@ export async function buildDevnetSwap(s: Services, bill: Bill, payer: string) {
     decompileTransactionMessageFetchingLookupTables(compiled, rpc),
     rpc.getLatestBlockhash({ commitment: 'confirmed' }).send(),
   ])
-  const [priority, limit, ...route] = full.instructions
+  const [priority, limit, ...steps] = full.instructions
+  const route = steps.map((ix) => ({
+    ...ix,
+    accounts: [...(ix.accounts ?? [])].map((x) => (String(x.address) === own ? { address: address(target), role: x.role } : x)),
+  }))
   if (priority?.programAddress !== compute || limit?.programAddress !== compute || priority.data?.[0] !== 3 || limit.data?.[0] !== 2)
     throw unavailable()
   const expiresAt = new Date(Math.min(Date.now() + 30000, bill.expiresAt.getTime()))

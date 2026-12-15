@@ -27,16 +27,16 @@ const HELIUS_RPC: Record<ClusterId, string> = {
 }
 const TIMEOUT_MS = 10_000
 
-export function createRpc(cluster: ClusterId, heliusKey: string | undefined, usage: Usage) {
-  return createSolanaRpcFromTransport(failoverTransport(cluster, heliusKey, usage))
+export function createRpc(cluster: ClusterId, heliusKey: string | undefined, usage: Usage, only?: string) {
+  return createSolanaRpcFromTransport(failoverTransport(cluster, heliusKey, usage, only))
 }
 
 export type SolanaRpc = ReturnType<typeof createRpc>
 
-function failoverTransport(cluster: ClusterId, heliusKey: string | undefined, usage: Usage): RpcTransport {
+function failoverTransport(cluster: ClusterId, heliusKey: string | undefined, usage: Usage, only?: string): RpcTransport {
   const providers: { name: Provider; transport: RpcTransport }[] = []
-  if (heliusKey) providers.push({ name: 'helius', transport: createDefaultRpcTransport({ url: `${HELIUS_RPC[cluster]}${heliusKey}` }) })
-  providers.push({ name: 'solana-public-rpc', transport: createDefaultRpcTransport({ url: PUBLIC_RPC[cluster] }) })
+  if (heliusKey && !only) providers.push({ name: 'helius', transport: createDefaultRpcTransport({ url: `${HELIUS_RPC[cluster]}${heliusKey}` }) })
+  providers.push({ name: 'solana-public-rpc', transport: createDefaultRpcTransport({ url: only ?? PUBLIC_RPC[cluster] }) })
 
   const transport = async <TResponse>(config: Parameters<RpcTransport>[0]) => {
     const method = (config.payload as { method?: unknown } | null)?.method

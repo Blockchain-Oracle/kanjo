@@ -89,6 +89,11 @@ export class Chain {
     return this.rpcs[cluster]
   }
 
+  /** After Kanjo itself has moved something in a wallet: the next read of its balances is a new one. */
+  recheck(cluster: ClusterId, owner: string) {
+    this.cache.drop(cacheKey('holdings', cluster, COMMITMENT, owner))
+  }
+
   /** SOL and every non-empty token account from both programs, amounts exact. */
   holdings(cluster: ClusterId, owner: string): Promise<Fresh<RawHoldings>> {
     return this.cache.get(cacheKey('holdings', cluster, COMMITMENT, owner), {

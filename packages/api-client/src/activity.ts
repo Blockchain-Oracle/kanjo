@@ -1,14 +1,33 @@
+import { deskQuery, useSwapsHere } from './desk'
 import { exportTrades, useSwapHistory } from './swap-history'
-import { type FiatCurrency, COINGECKO_CREDIT_URL, money } from '@kanjo/domain'
+import { type FiatCurrency, type Split, COINGECKO_CREDIT_URL, isFiatCurrency, money, splitOf } from '@kanjo/domain'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import { useState, useEffect } from 'react'
 import { timeOnly, formatUnits, shortAddress, statusText, usdcAmount, type ClusterId, CLUSTERS } from '@kanjo/domain'
 import type { ApiClient } from './index'
 
-export const ACTIVITY_FILTERS = ['All', 'Requests', 'Received', 'Sent', 'Pending', 'Shop', 'Swaps'] as const
+/** The board’s order: the four a person uses most, then the rest. */
+export const ACTIVITY_FILTERS = ['All', 'Bills', 'Shop', 'Sent', 'Swaps', 'Received', 'Pending'] as const
 export const EXPORT_RANGES = ['7 days', '30 days', 'All time'] as const
 type Filter = (typeof ACTIVITY_FILTERS)[number]
+/** A filter with nothing in it says what it will hold, and where that starts. */
+const NOTHING: Record<Filter, { title: string; start?: 'ask' | 'send' | 'shop' | 'markets' }> = {
+  All: { title: 'No activity yet', start: 'ask' },
+  Bills: { title: 'No bills yet', start: 'ask' },
+  Shop: { title: 'No sales yet', start: 'shop' },
+  Sent: { title: 'Nothing sent yet', start: 'send' },
+  Swaps: { title: 'No swaps yet', start: 'markets' },
+  Received: { title: 'Nothing received yet', start: 'ask' },
+  Pending: { title: 'Nothing is waiting' },
+}
+/** An amount copied off the screen ("₦3,333.33", "+5.43 USDC") as the server stores it. Other text is left alone. */
+function plainAmount(text: string, locale: string) {
+  if (!/^[+−-]?(?:[A-Z]{0,3}\p{Sc})?\s*\d[\d.,\s]*(?:[A-Z]{3,4})?$/u.test(text)) return text
+  const comma = (1.5).toLocaleString(locale).includes(',')
+  const digits = text.replace(/[^\d.,]/g, '')
+  return comma ? digits.replaceAll('.', '').replace(',', '.') : digits.replaceAll(',', '')
+}
 type Page = { cursor: string; before: string }
 type Scope = { address: string; cluster: ClusterId; currency: FiatCurrency }
 const page = (
@@ -20,13 +39,24 @@ const page = (
   after?: string,
 ) =>
   parseResponse(
-    api.v1.activity.$get({ query: { ...scope, filter, ...(q ? { q } : {}), ...(position ?? {}), ...(after ? { after } : {}) } }),
+    api.v1.activity.$get({
+      query: {
+        ...scope,
+        filter,
+        ...(q ? { q } : {}),
+        ...(position ?? {}),
+        ...(after ? { after } : {}),
+      },
+    }),
   )
 type Entry = Awaited<ReturnType<typeof page>>['items'][number]
-function describe(item: Entry, locale: string, hidden: boolean, currency: FiatCurrency) {
+/** A status this build has no words for yet says so, instead of leaving the row nameless. */
+const said = (status: string) => statusText[status] ?? 'Checking'
+function describe(item: Entry, locale: string, hidden: boolean, currency: FiatCurrency, splits: readonly Split[]) {
   const { receipt, incoming } = item
   const paid = !!receipt
   const charge = item.kind === 'charge'
+  const noun = charge ? 'Ticket' : 'Bill'
   const name =
     item.kind === 'send'
       ? paid
@@ -39,7 +69,7 @@ function describe(item: Entry, locale: string, hidden: boolean, currency: FiatCu
             ? 'Transfer cancelled'
             : item.status === 'expired'
               ? 'Review expired'
-              : statusText[item.status]
+              : said(item.status)
       : item.needsReview
         ? paid
           ? 'Extra payment'
@@ -55,28 +85,22 @@ function describe(item: Entry, locale: string, hidden: boolean, currency: FiatCu
               ? 'Purchase'
               : 'Payment sent'
           : item.status === 'open'
-            ? charge
-              ? 'Charge open'
-              : 'Request open'
-            : item.status === 'expired'
-              ? charge
-                ? 'Charge expired'
-                : 'Request expired'
-              : item.status === 'cancelled'
-                ? charge
-                  ? 'Charge cancelled'
-                  : 'Request cancelled'
-                : statusText[item.status]
+            ? noun + ' waiting'
+            : item.status === 'expired' || item.status === 'cancelled'
+              ? noun + ' ' + item.status
+              : said(item.status)
   const other = receipt ? (incoming ? receipt.payer : receipt.recipient) : null
-  const detail =
-    item.label ||
+  const who = item.kind === 'request' && item.incoming ? splitOf(splits, item.id)?.person.name : undefined
+  const title =
+    (who ? (item.label || 'Split bill') + ' · ' + who : item.label) ||
     (other
       ? (incoming ? 'From ' : 'To ') + shortAddress(other)
       : item.kind === 'send'
         ? 'To ' + item.recipient
         : charge
-          ? 'Shop charge'
-          : 'Payment request')
+          ? 'Shop ticket'
+          : 'Bill')
+  const asked = isFiatCurrency(item.fiatCurrency) ? money(Number(item.fiatMinor) / 100, item.fiatCurrency, locale) : ''
   const paidSol = !incoming && receipt?.paidSol
   const input = incoming ? null : receipt?.jupiter
   const amount = input
@@ -93,39 +117,54 @@ function describe(item: Entry, locale: string, hidden: boolean, currency: FiatCu
     ? 'Needs a look'
     : ['open', 'paying', 'checking'].includes(item.status)
       ? 'Waiting'
-      : date.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })
+      : date.toLocaleDateString(locale, {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        })
   return {
     id: item.id,
     symbol: input?.symbol ?? (paidSol ? 'SOL' : 'USDC'),
     image: input ? input.image : undefined,
     name,
-    detail,
+    /** It closed without moving any money. */
+    closed: !paid && !item.needsReview && ['expired', 'cancelled'].includes(item.status),
+    /** What it was for, or who with. */
+    title,
+    /** The same, under a name that already says what kind it is: an unnamed bill shows its amount. */
+    detail: !paid && title === noun ? (hidden ? '' : asked) : title,
     day,
     amount,
     positive: incoming && paid,
     time: timeOnly(date, locale),
     value:
-      !paid || hidden || !item.observed
+      !paid || hidden
         ? ''
-        : item.observed.value
-          ? '≈ ' + money(Number(item.observed.value), currency, locale) + ' at settlement'
-          : 'Historical price unavailable',
+        : !item.observed
+          ? // Test money has no market price. What was asked for is still what the person typed.
+            item.kind === 'send'
+            ? ''
+            : asked
+          : item.observed.value
+            ? '≈ ' + money(Number(item.observed.value), currency, locale) + ' at settlement'
+            : 'Historical price unavailable',
   }
 }
-export function useActivity(api: ApiClient, scope: Scope, locale: string, hidden: boolean) {
+export function useActivity(api: ApiClient, scope: Scope, locale: string, hidden: boolean, splits: readonly Split[] = []) {
   const [picked, setFilter] = useState<Filter>('All')
-  const main = scope.cluster === 'mainnet'
-  const filter = !main && picked === 'Swaps' ? 'All' : picked
-  const filters = ACTIVITY_FILTERS.filter((k) => main || k !== 'Swaps')
+  const { open } = useSwapsHere(deskQuery(api), scope.cluster)
+  const filter = !open && picked === 'Swaps' ? 'All' : picked
+  const filters = ACTIVITY_FILTERS.filter((k) => open || k !== 'Swaps')
   const [input, setInput] = useState('')
   const [q, setQ] = useState('')
   useEffect(() => {
-    const timer = setTimeout(() => setQ(input.trim()), 250)
+    const timer = setTimeout(() => setQ(plainAmount(input.trim(), locale)), 250)
     return () => clearTimeout(timer)
-  }, [input])
+  }, [input, locale])
   const swaps = useSwapHistory(
     api,
-    main && (filter === 'All' || filter === 'Swaps') ? scope.address : '',
+    scope.cluster,
+    open && (filter === 'All' || filter === 'Swaps') ? scope.address : '',
     scope.currency,
     locale,
     hidden,
@@ -153,7 +192,7 @@ export function useActivity(api: ApiClient, scope: Scope, locale: string, hidden
     for (const item of p.items) {
       if (seen.has(item.id)) continue
       seen.add(item.id)
-      const row = describe(item, locale, hidden, scope.currency)
+      const row = describe(item, locale, hidden, scope.currency, splits)
       const items = groups.get(row.day) ?? []
       items.push(row)
       groups.set(row.day, items)
@@ -171,12 +210,15 @@ export function useActivity(api: ApiClient, scope: Scope, locale: string, hidden
           received: hidden ? '••••' : usdcAmount(week.data.received),
         }
       : null
-  const empty = q || filter !== 'All' ? 'No matching activity' : 'No activity yet'
+  const empty = q ? { title: 'No matching activity' } : NOTHING[filter]
   return {
     swaps,
+    /** Whether this network has swaps to list. */
+    swapsHere: open,
     filters,
     groups: [...groups].sort(([a], [b]) => (a === 'Waiting' ? -1 : b === 'Waiting' ? 1 : 0)),
     empty,
+    searching: !!q,
     summary,
     filter,
     setFilter,
@@ -271,8 +313,9 @@ export async function paymentCsv(api: ApiClient, scope: Scope, range: (typeof EX
     }
     position = result.next
   } while (position)
-  if (scope.cluster === 'mainnet') {
-    for await (const items of exportTrades(api, scope.address, scope.currency, range === 'All time' ? null : range === '7 days' ? 7 : 30)) {
+  {
+    const days = range === 'All time' ? null : range === '7 days' ? 7 : 30
+    for await (const items of exportTrades(api, scope.cluster, scope.address, scope.currency, days)) {
       for (const fill of items) {
         if (seen.has('fill-' + fill.id)) continue
         seen.add('fill-' + fill.id)
@@ -280,8 +323,8 @@ export async function paymentCsv(api: ApiClient, scope: Scope, range: (typeof EX
         if (fee) charged.add(fill.signature)
         rows.push([
           fill.chainAt ?? fill.at,
-          'Mainnet',
-          'Swap fill',
+          CLUSTERS[scope.cluster].label,
+          fill.kind === 'gift' ? 'Starter stocks' : 'Swap fill',
           fill.kind,
           '',
           fill.pool,

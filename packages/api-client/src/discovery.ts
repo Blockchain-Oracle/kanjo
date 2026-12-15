@@ -22,6 +22,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
+import { useSwapsHere } from './desk'
 import type { Queries } from './queries'
 
 /** Browse cached public data immediately. Only the remote search waits for typing to settle. */
@@ -36,7 +37,10 @@ export function useDiscovery(queries: Queries, initial: Category = 'Crypto') {
   }, [query])
   const coins = useQuery(queries.markets())
   const watch = useQuery(queries.watch([]))
-  const stocks = useQuery({ ...queries.stocks(), enabled: category !== 'Crypto' || !!query })
+  const stocks = useQuery({
+    ...queries.stocks(),
+    enabled: category !== 'Crypto' || !!query,
+  })
   const stockRows = (stocks.data?.value ?? []).flatMap((stock) => ('market' in stock && stock.market ? [stock] : []))
   const matches = discoverAssets([...(watch.data?.value ?? []), ...(coins.data?.value ?? [])], stockRows, category, query)
   const exactStock =
@@ -46,7 +50,10 @@ export function useDiscovery(queries: Queries, initial: Category = 'Crypto') {
       return company || !!explicit
     })
   const searching = query.length >= 2 && !exactStock
-  const remote = useQuery({ ...queries.search(term), enabled: searching && term === query })
+  const remote = useQuery({
+    ...queries.search(term),
+    enabled: searching && term === query,
+  })
   const results = searching && term === query ? remote.data : undefined
   // An explicit issuer ticker has its own price. Never substitute the company's
   // aggregate, even while waiting for the selected Solana mint to resolve.
@@ -137,7 +144,13 @@ export function useAssetBalance(queries: Queries, cluster: ClusterId, owner: str
     snapshot?.tradeWrapLamports && snapshot.tradeAccountBudget
       ? String(BigInt(snapshot.tradeWrapLamports) + (opened ? 0n : BigInt(snapshot.tradeAccountBudget)))
       : undefined
-  const reserve = mint !== SOL_MINT ? '0' : output && output !== CLUSTERS.mainnet.usdcMint ? swapReserve : snapshot?.tradeReserveLamports
+  // On Devnet the test desk pays the fees, so nothing is set aside.
+  const reserve =
+    mint !== SOL_MINT
+      ? '0'
+      : cluster === 'mainnet' && output && output !== CLUSTERS.mainnet.usdcMint
+        ? swapReserve
+        : snapshot?.tradeReserveLamports
   const portion = (pct: number) => {
     if (!source?.multiplier || !reserve || !Number.isInteger(pct) || pct < 1 || pct > 100) return null
     const units = BigInt(source.raw) - BigInt(reserve)
@@ -157,14 +170,17 @@ export function useAssetBalance(queries: Queries, cluster: ClusterId, owner: str
 /** Resolve the pair by its Solana mints. Two issuers may use the same ticker. */
 export function useSwapAssets(
   queries: Queries,
-  source: string,
+  cluster: ClusterId,
+  picked: string,
   select: (mint: string, side: 'buy' | 'sell', counter?: string) => void,
   choosingPay = false,
   currentMint?: string,
   owner = '',
   locale = 'en-US',
 ) {
-  const cash = CLUSTERS.mainnet.usdcMint
+  const cash = CLUSTERS[cluster].usdcMint
+  const source = usdcNetwork(picked) ? cash : picked
+  const here = useSwapsHere(queries.desk(), cluster)
   const buy = source === cash
   const client = useQueryClient()
   const anchor = useQuery(queries.token(MAINNET_COINS[source] ? '' : source))
@@ -176,13 +192,24 @@ export function useSwapAssets(
   const rates = useQuery(queries.rates())
   const markets = useQuery(queries.markets())
   const stocks = useQuery(queries.stocks())
-  const wallet = useWalletSnapshot(queries, 'mainnet', owner, !!owner)
+  const wallet = useWalletSnapshot(queries, cluster, owner, !!owner)
   const coins: SwapAsset[] = [
-    { id: 'usd-coin', symbol: 'USDC', mint: cash, name: 'USD Coin', image: rates.data?.value.coins['usd-coin']?.image },
+    {
+      id: 'usd-coin',
+      symbol: 'USDC',
+      mint: cash,
+      name: 'USD Coin',
+      image: rates.data?.value.coins['usd-coin']?.image,
+    },
   ]
   for (const coin of Object.values(rates.data?.value.coins ?? {})) {
     if (coin.id !== 'usd-coin' && coin.symbol && coin.name)
-      coins.push({ id: coin.id, symbol: coin.symbol, name: coin.name, image: coin.image })
+      coins.push({
+        id: coin.id,
+        symbol: coin.symbol,
+        name: coin.name,
+        image: coin.image,
+      })
   }
   const assets = swapAssets({
     source,
@@ -197,6 +224,8 @@ export function useSwapAssets(
     stocks: (stocks.data?.value ?? []).flatMap((s) => ('solana' in s && s.solana ? [s] : [])),
     holdings: wallet.snapshot?.holdings,
     pricesStale: wallet.snapshot?.prices.stale ?? true,
+    cash,
+    only: here.mints,
   })
   const choose = async (item: SwapAsset) => {
     if (busy) return
@@ -219,6 +248,8 @@ export function useSwapAssets(
     }
   }
   return {
+    /** False on Devnet when the test desk is closed. */
+    open: here.checking || here.open,
     assets: assets.slice(0, count),
     more: assets.length > count ? () => show(count + 20) : undefined,
     text,
@@ -231,35 +262,43 @@ export function useSwapAssets(
     error,
     balanceError: wallet.unavailable,
     retryBalances: wallet.retry,
-    loading: markets.isLoading || stocks.isLoading || wallet.loading,
+    loading: markets.isLoading || stocks.isLoading || wallet.loading || here.checking,
     partial: markets.isError || stocks.isError,
   }
 }
 
 interface View {
+  cluster: ClusterId
   fxRate: number | null
   currency: FiatCurrency
   locale: string
 }
-export function useInstrument(queries: Queries, ref: string, view: View, origin = '', mainnetOwner = '') {
+export function useInstrument(queries: Queries, ref: string, view: View, origin = '', owner = '') {
+  const { cluster } = view
+  const here = useSwapsHere(queries.desk(), cluster)
   const [period, setPeriod] = useState<Period>('1')
   const stockId = ref.startsWith('rwa-') ? ref.slice(4) : ''
   const byMint = isBase58Address(ref)
   const coinId = !stockId && !byMint && CoinIdSchema.safeParse(ref).success ? ref : ''
-  const stock = useQuery({ ...queries.stock(stockId), enabled: !!stockId && CoinIdSchema.safeParse(stockId).success })
+  const stock = useQuery({
+    ...queries.stock(stockId),
+    enabled: !!stockId && CoinIdSchema.safeParse(stockId).success,
+  })
   const coin = useQuery(queries.coin(coinId))
   // A stock is a directory of Solana tokens. Keep the chart, quote, alerts and
   // trade ticket on one issuer's mint. A change in liquidity must never retarget a trade.
   const security = stock.data?.value
   const options = security?.solana ?? []
   const [picked, setPicked] = useState({ ref, mint: '' })
-  const first = primaryStockToken(options)?.mint
+  // On Devnet the test desk has one issuer's token for each stock, so the page opens on that one.
+  const listed = here.mints?.size ? options.filter((t) => here.has(t.mint)) : []
+  const first = here.checking ? undefined : primaryStockToken(listed.length ? listed : options)?.mint
   useEffect(() => {
     if (first) setPicked((prev) => (prev.ref === ref && prev.mint ? prev : { ref, mint: first }))
   }, [ref, first])
   const issuer = options.find((t) => t.mint === (picked.ref === ref && picked.mint ? picked.mint : first))
   const mint = issuer?.mint ?? (byMint ? ref : (coin.data?.value.mint ?? ''))
-  const balance = useAssetBalance(queries, 'mainnet', mainnetOwner, mint)
+  const balance = useAssetBalance(queries, cluster, owner, usdcNetwork(mint) ? CLUSTERS[cluster].usdcMint : mint)
   const held = options.filter((t) => t.mint !== mint && Number(balance.find(t.mint)) > 0)
   const token = useQuery(queries.token(mint))
   const id = coinId || issuer?.id || token.data?.value.coingeckoId || ''
@@ -277,7 +316,8 @@ export function useInstrument(queries: Queries, ref: string, view: View, origin 
   const main = stockId ? stock : byMint ? token : coin
   const listing = coin.data?.value
   const facts = token.data?.value
-  const name = security?.name ?? listing?.name ?? facts?.name
+  // Native SOL travels under Wrapped SOL's mint. People hold Solana.
+  const name = mint === SOL_MINT ? 'Solana' : (security?.name ?? listing?.name ?? facts?.name)
   const symbol = issuer?.symbol ?? security?.symbol ?? listing?.symbol ?? facts?.symbol ?? ''
   const image = security?.image ?? listing?.image ?? facts?.image
   const averageAt = main.data?.sourceAt ?? main.data?.fetchedAt
@@ -285,7 +325,10 @@ export function useInstrument(queries: Queries, ref: string, view: View, origin 
   const live = feed.tick?.id === id && (!time || Date.parse(feed.tick.at) >= Date.parse(time)) ? feed.tick : null
   const price = live?.usd ?? (issuer ? facts?.price : (security?.market.price ?? listing?.price ?? facts?.price))
   // Also recognize stock tokens opened from a holding, alert or mint search.
-  const catalog = useQuery({ ...queries.stocks(), enabled: !stockId && !!mint })
+  const catalog = useQuery({
+    ...queries.stocks(),
+    enabled: !stockId && !!mint,
+  })
   const stockToken = !!stockId || !!catalog.data?.value.some((s) => 'solana' in s && s.solana?.some((t) => t.mint === mint))
   const canSwap =
     !!mint &&
@@ -306,6 +349,8 @@ export function useInstrument(queries: Queries, ref: string, view: View, origin 
     held,
     issuer,
     canSwap,
+    /** Whether Buy and Sell work on this network, or need Mainnet first. */
+    swapsHere: here.has(mint),
     cash,
     subtitle: issuer
       ? [issuer.symbol, issuer.issuer].filter(Boolean).join(' · ')

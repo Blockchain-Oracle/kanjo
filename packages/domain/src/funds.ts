@@ -1,5 +1,5 @@
 /**
- * What Test funds may say about each token (S02 check 27, plan §11.1), from reads alone:
+ * What the Devnet faucet may say about each token (S02 check 27, plan §11.1), from reads alone:
  * - an amount already in the wallet is **available**, never "arrived";
  * - **arrived** needs a later read that holds more than the first read this screen made;
  * - SOL below one payment's fee and the payee's new token account is **short**: a payer owes both
@@ -66,25 +66,19 @@ export function isInternalPath(value: unknown): value is string {
 /** `path`, returning to `then` afterwards when there is one. */
 export const withThen = (path: string, then: string | undefined) => (then ? `${path}?then=${encodeURIComponent(then)}` : path)
 
-const FUND_DECIMALS: Record<TestFund, number> = { sol: 9, usdc: 6 }
-const NBSP_DEVNET = 'Solana Devnet'
+export const FUND_DECIMALS: Record<TestFund, number> = { usdc: 6, sol: 9 }
 
-/** What one token's step says, the same on every platform. `notYet`: a faucet was opened and a later read still found nothing. */
-export function fundSub(which: TestFund, line: FundLine, locale: string, notYet: boolean, need: bigint | null): string {
-  const symbol = which === 'sol' ? 'SOL' : 'USDC'
-  const say = (raw: bigint) => `${tokenAmount(formatUnits(raw, FUND_DECIMALS[which]), locale, { max: FUND_DECIMALS[which] })} ${symbol}`
+/** What one token's line says in the faucet, the same on every platform. */
+export function fundSub(which: TestFund, line: FundLine, locale: string, need: bigint | null): string {
+  const say = (raw: bigint) =>
+    `${tokenAmount(formatUnits(raw, FUND_DECIMALS[which]), locale, { max: FUND_DECIMALS[which] })} ${which === 'sol' ? 'SOL' : 'USDC'}`
   switch (line.state) {
     case 'arrived':
       return `${say(line.arrived)} arrived`
-    case 'available':
-      return `${say(line.held)} available`
-    case 'unknown-cost':
-      return 'Could not check account setup costs. Refresh to try again.'
     case 'short':
-      return need == null ? 'Fee estimate unavailable' : `Allow ${say(need)} for fees and a new account. Existing accounts cost less.`
-    case 'none':
-      if (which === 'sol') return notYet ? 'Not here yet' : 'Free from the Solana faucet'
-      return notYet ? `Not here yet. Pick ${NBSP_DEVNET} on the faucet` : `From Circle's faucet. Pick ${NBSP_DEVNET}`
+      return need == null ? 'Pays network fees' : `Keep ${say(need)} for fees`
+    default:
+      return which === 'sol' ? 'Pays network fees' : 'For bills, sends and swaps'
   }
 }
 
@@ -100,38 +94,4 @@ export function testFundLines(latest: Read, first: Read, need: bigint | null): R
     sol: fundLine(heldRaw(latest, TEST_FUND_MINTS.sol), heldRaw(first, TEST_FUND_MINTS.sol), need),
     usdc: fundLine(heldRaw(latest, TEST_FUND_MINTS.usdc), heldRaw(first, TEST_FUND_MINTS.usdc)),
   }
-}
-
-/** Keep unavailable reads distinct from a successful read of zero. */
-export function fundingGuide(lines: Record<TestFund, FundLine>, current: boolean, loading: boolean) {
-  const usdc = lines.usdc.state !== 'none'
-  const sol = lines.sol.state === 'available' || lines.sol.state === 'arrived'
-  const done = current && sol && usdc
-  if (current && usdc && lines.sol.state === 'unknown-cost')
-    return {
-      done: false,
-      sol,
-      usdc,
-      next: 'sol' as const,
-      title: 'Check fees again',
-      help: 'Your tokens are here. We couldn’t check the latest account setup cost.',
-    }
-  const next: TestFund = usdc ? 'sol' : 'usdc'
-  const title = !current
-    ? loading
-      ? 'Checking balances…'
-      : 'Balances unavailable'
-    : done
-      ? 'Test funds available'
-      : usdc
-        ? 'Get SOL for fees'
-        : 'Get test USDC'
-  const help = !current
-    ? 'We need a current Solana Devnet balance to check your funds.'
-    : done
-      ? 'You have both test tokens. Check the amount and fees before paying.'
-      : usdc
-        ? 'Devnet SOL covers network fees and can open the recipient’s USDC account.'
-        : 'You can request money with an empty wallet. Add test USDC to pay someone.'
-  return { title, help, done, next, sol, usdc }
 }

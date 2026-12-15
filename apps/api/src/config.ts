@@ -27,6 +27,11 @@ const Env = z.object({
   MOONPAY_WEBHOOK_SECRET: z.string().min(10).optional(),
   CDP_API_KEY_ID: z.string().min(8).optional(),
   CDP_API_KEY_SECRET: z.string().min(32).optional(),
+  /** Devnet only: the test desk's key as `solana-keygen` writes it, a JSON array of 64 bytes (chain/desk.ts). */
+  DEVNET_DESK_KEY: z
+    .string()
+    .regex(/^\[(\d{1,3},){63}\d{1,3}\]$/)
+    .optional(),
   CDP_WEBHOOK_SECRET: z.string().min(10).optional(),
   APNS_KEY_ID: z
     .string()
@@ -48,6 +53,8 @@ const Env = z.object({
   COINGECKO_PRO_API_KEY: z.string().min(10),
   /** Jupiter's free plan: 1 request a second for the whole organisation. */
   JUPITER_API_KEY: z.string().min(10),
+  /** Devnet's RPC in a local test, such as a fork of it on this machine. */
+  DEVNET_RPC_URL: z.string().url().optional(),
   /** Helius free plan for both clusters; without it the public RPCs answer alone. */
   HELIUS_API_KEY: z.string().min(10).optional(),
   /** Privy's public app ID: which sign-ins its dashboard has on (`/v1/auth/methods`). */

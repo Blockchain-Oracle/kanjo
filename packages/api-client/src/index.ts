@@ -19,17 +19,26 @@ export interface ApiClientOptions {
   /** The session's bearer token, read before each call; null when signed out. */
   token?: () => string | null | undefined | Promise<string | null | undefined>
   fetch?: typeof fetch
+  /** The server no longer accepts this session token: it ended or was signed out elsewhere. */
+  onSignedOut?: (token: string) => void
 }
 
 /** A client for `baseUrl` that sends the session token when there is one. */
 export function createApiClient(baseUrl: string, options: ApiClientOptions = {}): ApiClient {
   // Read at call time: React Native and tests may replace the global fetch after this module loads.
   const send = (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) =>
-    (options.fetch ?? globalThis.fetch)(input, init).catch((error: unknown) => {
-      // A cancelled call stays an AbortError, which TanStack Query expects.
-      if ((error as { name?: unknown }).name === 'AbortError') throw error
-      throw new Unreachable(error)
-    })
+    (options.fetch ?? globalThis.fetch)(input, init).then(
+      (response) => {
+        const sent = response.status === 401 ? new Headers(init?.headers).get('Authorization') : null
+        if (sent) options.onSignedOut?.(sent.replace('Bearer ', ''))
+        return response
+      },
+      (error: unknown) => {
+        // A cancelled call stays an AbortError, which TanStack Query expects.
+        if ((error as { name?: unknown }).name === 'AbortError') throw error
+        throw new Unreachable(error)
+      },
+    )
   return hcWithType(baseUrl, {
     fetch: send,
     headers: async (): Promise<Record<string, string>> => {
@@ -44,10 +53,12 @@ export type { InferRequestType, InferResponseType } from 'hono/client'
 
 export { Unreachable, sayProblem } from './problems'
 export { apiProblem, createQueries, QUERY_ROOTS, shouldRetry, type ApiProblem, type Queries } from './queries'
+export { askTestPayer, testBill, TEST_PAYER_USDC, useDrip, useFaucet, useKeptTestWallet, useSwapsHere, welcomeWallet } from './desk'
 export { useSwapAssets, useAssetBalance, useDiscovery, useInstrument } from './discovery'
 export { useBillEntry, useLiveBill, type Bill } from './bills'
 export { useRequestCosts } from './bills'
-export { usePayment, useReceipt, receiptDetails, type SignPayment } from './payments'
+export { useSplit, useSplitDraft, createSplitBills, saveSplit, splitMessage, splitProblem, splitSummary, type SplitDraft } from './split'
+export { usePayment, useReceipt, receiptDetails, spent, type SignPayment } from './payments'
 export { ACTIVITY_FILTERS, EXPORT_RANGES, useActivity, paymentCsv } from './activity'
 export { useScanner } from './scan'
 

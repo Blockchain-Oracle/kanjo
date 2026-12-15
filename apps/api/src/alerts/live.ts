@@ -30,7 +30,7 @@ function send(session: ClientHttp2Session, jwt: string, token: string, network: 
   const props = JSON.stringify({
     network,
     amount: '',
-    status: settled ? 'Payment received' : status === 'expired' ? 'Request expired' : 'Request cancelled',
+    status: settled ? 'Payment received' : status === 'expired' ? 'Bill expired' : 'Bill cancelled',
     detail: settled ? 'Open to view receipt' : 'Open Kanjo for details',
     settled,
   })

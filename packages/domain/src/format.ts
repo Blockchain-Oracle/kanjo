@@ -44,9 +44,14 @@ const finite = (value: number | null | undefined): value is number => value != n
  * country (S02 You review #3).
  */
 const DOLLAR_SIGN: Partial<Record<FiatCurrency, string>> = { USD: 'US$', CAD: 'CA$', AUD: 'A$' }
-const unambiguous = (symbol: string, currency: FiatCurrency) => (symbol === '$' ? (DOLLAR_SIGN[currency] ?? symbol) : symbol)
+/** Android's formatter knows no narrow sign for these and prints the code instead (`NGN 500`). */
+const LOCAL_SIGN: Partial<Record<FiatCurrency, string>> = { NGN: '₦', PHP: '₱', MYR: 'RM' }
+const unambiguous = (symbol: string, currency: FiatCurrency) =>
+  symbol === '$' ? (DOLLAR_SIGN[currency] ?? symbol) : symbol === currency ? (LOCAL_SIGN[currency] ?? symbol) : symbol
 
 function formatCurrency(format: Intl.NumberFormat, value: number, currency: FiatCurrency): string {
+  const sign = LOCAL_SIGN[currency]
+  if (sign) return format.format(value).replace(new RegExp(currency + '\\s*'), sign)
   if (!DOLLAR_SIGN[currency]) return format.format(value)
   if (typeof format.formatToParts === 'function') {
     return format
@@ -57,7 +62,12 @@ function formatCurrency(format: Intl.NumberFormat, value: number, currency: Fiat
   return format.format(value).replace(/(^|[^A-Za-z])\$/, `$1${DOLLAR_SIGN[currency]}`)
 }
 
-export function money(value: number | null | undefined, currency: FiatCurrency, locale: string, options?: Intl.NumberFormatOptions): string {
+export function money(
+  value: number | null | undefined,
+  currency: FiatCurrency,
+  locale: string,
+  options?: Intl.NumberFormatOptions,
+): string {
   return finite(value) ? formatCurrency(currencyFormat(locale, currency, options), value, currency) : UNAVAILABLE
 }
 
@@ -91,7 +101,12 @@ export function compactMoney(value: number | null | undefined, currency: FiatCur
   const format = currencyFormat(locale, currency, { notation: 'compact', maximumFractionDigits: 2 })
   // Hermes can report compact notation while formatting a full-length currency value.
   if (Math.abs(value) >= 1000 && format.format(1e6) === currencyFormat(locale, currency).format(1e6)) {
-    for (const [scale, suffix] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']] as const) {
+    for (const [scale, suffix] of [
+      [1e12, 'T'],
+      [1e9, 'B'],
+      [1e6, 'M'],
+      [1e3, 'K'],
+    ] as const) {
       if (Math.abs(value) >= scale) return money(value / scale, currency, locale) + suffix
     }
   }
@@ -113,14 +128,23 @@ export function count(value: number | null | undefined, locale: string): string 
 /** A percentage given in percent units (12.5 → "12.5%"). `signed` adds + or −. */
 export function percent(value: number | null | undefined, locale: string, { digits = 2, signed = false } = {}): string {
   if (!finite(value)) return UNAVAILABLE
-  return numberFormat(locale, { style: 'percent', maximumFractionDigits: digits, signDisplay: signed ? 'exceptZero' : 'auto' }).format(value / 100)
+  return numberFormat(locale, { style: 'percent', maximumFractionDigits: digits, signDisplay: signed ? 'exceptZero' : 'auto' })
+    .format(value / 100)
+    .replace('-', '−')
 }
 
-/** A 24-hour change: its direction as a word for screen readers, and the size without a sign. */
-export function change(value: number | null | undefined, locale: string): { direction: 'up' | 'down'; text: string; label: string } | null {
+/**
+ * A 24-hour change: its direction as a word for screen readers, and the size without a sign.
+ * A move too small to show (a stablecoin's, mostly) is flat, so it never reads as "−0%".
+ */
+export function change(
+  value: number | null | undefined,
+  locale: string,
+): { direction: 'up' | 'down' | 'flat'; text: string; label: string } | null {
   if (!finite(value)) return null
-  const direction = value >= 0 ? 'up' : 'down'
   const text = percent(Math.abs(value), locale)
+  if (Math.abs(value) < 0.005) return { direction: 'flat', text, label: 'No change' }
+  const direction = value > 0 ? 'up' : 'down'
   return { direction, text, label: `${direction === 'up' ? 'Up' : 'Down'} ${text}` }
 }
 
@@ -128,7 +152,11 @@ export function change(value: number | null | undefined, locale: string): { dire
  * A token amount given as a decimal string (the API's exact `shown`), for display. From 10 million up it
  * is compact ("5.25B"): a full figure that long is cut mid-number on a 320 px row.
  */
-export function tokenAmount(shown: string | number | null | undefined, locale: string, { max, min = 2 }: { max?: number; min?: number } = {}): string {
+export function tokenAmount(
+  shown: string | number | null | undefined,
+  locale: string,
+  { max, min = 2 }: { max?: number; min?: number } = {},
+): string {
   if (shown == null) return UNAVAILABLE
   const value = Number(shown)
   if (!Number.isFinite(value)) return UNAVAILABLE
@@ -146,7 +174,10 @@ export interface AmountParts {
   label: string
 }
 
-export function amountParts(value: number, { currency, locale, decimals = 2 }: { currency?: FiatCurrency; locale: string; decimals?: number }): AmountParts {
+export function amountParts(
+  value: number,
+  { currency, locale, decimals = 2 }: { currency?: FiatCurrency; locale: string; decimals?: number },
+): AmountParts {
   const format = currency
     ? currencyFormat(locale, currency, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
     : numberFormat(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
@@ -211,7 +242,9 @@ export function timeOnly(at: string | number | Date, locale: string): string {
 }
 
 export function dateTime(at: string | number | Date, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(toMs(at)))
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(
+    new Date(toMs(at)),
+  )
 }
 
 // ---------- addresses and names ----------
@@ -247,7 +280,28 @@ export function currencyName(currency: FiatCurrency, locale: string): string {
 
 // ---------- the default currency ----------
 
-const EURO_REGIONS = new Set(['AT', 'BE', 'CY', 'DE', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PT', 'SI', 'SK'])
+const EURO_REGIONS = new Set([
+  'AT',
+  'BE',
+  'CY',
+  'DE',
+  'EE',
+  'ES',
+  'FI',
+  'FR',
+  'GR',
+  'HR',
+  'IE',
+  'IT',
+  'LT',
+  'LU',
+  'LV',
+  'MT',
+  'NL',
+  'PT',
+  'SI',
+  'SK',
+])
 const REGION_CURRENCY: Record<string, FiatCurrency> = { NG: 'NGN', GB: 'GBP', CA: 'CAD', AU: 'AUD', MY: 'MYR', PH: 'PHP', US: 'USD' }
 
 /** The region of a BCP 47 tag ("en-NG" → "NG"), or null. */
@@ -273,6 +327,15 @@ export function regionCurrency(region: string | null | undefined): FiatCurrency 
 }
 
 /** circle-flags file name for each currency's flag. */
-export const CURRENCY_FLAG: Record<FiatCurrency, string> = { USD: 'us', EUR: 'eu', GBP: 'gb', CAD: 'ca', AUD: 'au', MYR: 'my', NGN: 'ng', PHP: 'ph' }
+export const CURRENCY_FLAG: Record<FiatCurrency, string> = {
+  USD: 'us',
+  EUR: 'eu',
+  GBP: 'gb',
+  CAD: 'ca',
+  AUD: 'au',
+  MYR: 'my',
+  NGN: 'ng',
+  PHP: 'ph',
+}
 
 export const DISPLAY_CURRENCIES = FIAT_CURRENCIES

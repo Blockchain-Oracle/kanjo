@@ -118,6 +118,11 @@ export class SnapshotCache {
     if (options.persist) void this.writeSnapshot(key, entry)
   }
 
+  /** Forgets a value we know has just changed, so the next reader loads it again. */
+  drop(key: string) {
+    this.memory.delete(key)
+  }
+
   /** Age of each key in memory, for `/internal/status`. */
   ages(filter: (key: string) => boolean) {
     const now = Date.now()
