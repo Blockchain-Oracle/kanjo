@@ -1,52 +1,89 @@
 import {
   type FiatCurrency,
   FIAT_CURRENCIES,
+  CLUSTERS,
   COINGECKO_CREDIT_URL,
   CURRENCY_FLAG,
   DISPLAY_CURRENCIES,
   currencyName,
+  isTestWallet,
   type ClusterId,
 } from '@kanjo/domain'
 import type { FlagCode } from '@kanjo/tokens'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { LOCALE, setPrefs, usePrefs } from '@/lib/prefs'
+import { toMainnet } from '@/lib/network'
+import { LOCALE, setPrefs, useActiveWallet, usePrefs } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
 import { useView } from '@/lib/view'
 import { Icon, Flag } from './marks'
-import { Option, CreditLink } from './parts'
+import { Button, ClusterChip, CreditLink, Option } from './parts'
 import { Sheet, SheetRadioRow } from './sheet'
 import { T } from './text'
-export function NetworkSheet({ open, onClose, cluster }: { open: boolean; onClose: () => void; cluster: ClusterId }) {
+/** The network in use. On a tab's bar a tap changes it; inside a task (`still`) it only says which. */
+export function NetworkChip({ still = false }: { still?: boolean }) {
+  const { cluster } = usePrefs()
+  const test = isTestWallet(useActiveWallet())
+  const [open, setOpen] = useState(false)
+  const chip = <ClusterChip cluster={cluster} short />
+  if (still) return chip
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Network: ${test ? 'Test money' : CLUSTERS[cluster].label}`}
+        onPress={() => setOpen(true)}
+        style={{ minHeight: 44, justifyContent: 'center' }}
+      >
+        {chip}
+      </Pressable>
+      <NetworkSheet open={open} onClose={() => setOpen(false)} />
+    </>
+  )
+}
+
+/** Your own wallet moves between Mainnet and Devnet. A test wallet only ever holds test money. */
+export function NetworkSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { cluster, wallets } = usePrefs()
+  const test = isTestWallet(useActiveWallet())
+  const own = wallets.some((wallet) => !isTestWallet(wallet))
   const choose = (next: ClusterId) => {
-    setPrefs({ cluster: next })
-    onClose()
+    if (next === 'devnet') setPrefs({ cluster: next })
+    if (next === 'devnet' || toMainnet(onClose)) onClose()
   }
   return (
-    <Sheet open={open} onClose={onClose} title="Network">
+    <Sheet open={open} onClose={onClose} title={test ? 'Test wallet' : 'Network'}>
       <View style={{ gap: 12 }} accessibilityRole="radiogroup" accessibilityLabel="Network">
-        <Option
-          checked={cluster === 'devnet'}
-          glyph="drop"
-          tone="ember"
-          title="Test money"
-          sub="Devnet · Free tokens with no cash value"
-          onSelect={() => choose('devnet')}
-        />
+        {test ? <T role="bodySm">Try anything here. None of it is real money.</T> : null}
         <Option
           checked={cluster === 'mainnet'}
-          glyph="globe"
-          title="Real money"
-          sub="Mainnet · Real funds move"
-          facts={['Card top-ups', 'Trading']}
+          chevron={test}
+          glyph={test ? 'wallet' : 'globe'}
+          title={test ? (own ? 'Use your own wallet' : 'Connect your own wallet') : 'Mainnet'}
+          sub={test ? 'For real money, on Mainnet' : 'Real money'}
           onSelect={() => choose('mainnet')}
         />
-        <T role="bodySm">
-          Your address is the same on both. Balances, requests and receipts stay on the network they were made on.
-        </T>
+        {test ? null : (
+          <>
+            <Option
+              checked={cluster === 'devnet'}
+              glyph="drop"
+              title="Devnet"
+              sub="Free test tokens, no cash value"
+              onSelect={() => choose('devnet')}
+            />
+            <T role="bodySm">Same address on both. Balances and receipts stay separate.</T>
+          </>
+        )}
       </View>
     </Sheet>
   )
+}
+
+/** Where something needs real money: the network for your own wallet, or your own wallet for a test one. */
+export function MainnetButton({ leave }: { leave?: () => void }) {
+  const test = isTestWallet(useActiveWallet())
+  return <Button onPress={() => toMainnet(leave)}>{test ? 'Use your own wallet' : 'Switch to Mainnet'}</Button>
 }
 
 export function CurrencySheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -75,6 +112,44 @@ export function CurrencySheet({ open, onClose }: { open: boolean; onClose: () =>
   )
 }
 
+export function CurrencyChip({
+  currency,
+  onPress,
+  label = 'Display currency',
+  disabled = false,
+}: {
+  currency: FiatCurrency
+  onPress?: () => void
+  label?: string
+  disabled?: boolean
+}) {
+  const p = useEmber()
+  return (
+    <Pressable
+      accessibilityRole={onPress ? 'button' : 'text'}
+      accessibilityLabel={onPress ? label : currency}
+      onPress={onPress}
+      hitSlop={4}
+      disabled={disabled || !onPress}
+      style={{
+        minHeight: 36,
+        borderRadius: 999,
+        backgroundColor: p.inset,
+        paddingHorizontal: 11,
+        alignItems: 'center',
+        flexDirection: 'row',
+        gap: 6,
+      }}
+    >
+      <Flag code={CURRENCY_FLAG[currency] as FlagCode} size={22} />
+      <T role="label" tone="fg">
+        {currency}
+      </T>
+      {onPress && <Icon name="caret-down" size={15} />}
+    </Pressable>
+  )
+}
+
 export function MoneyCurrency({
   currency,
   select,
@@ -86,30 +161,16 @@ export function MoneyCurrency({
   title: string
   disabled?: boolean
 }) {
-  const p = useEmber()
   const [open, setOpen] = useState(false)
   const view = useView()
   return (
     <>
-      <Pressable
-        disabled={disabled}
-        accessibilityRole="button"
-        accessibilityLabel={title + ' ' + currency}
+      <CurrencyChip
+        currency={currency}
+        label={title + ' ' + currency}
         onPress={() => setOpen(true)}
-        style={{
-          minHeight: 44,
-          borderRadius: 999,
-          backgroundColor: p.inset,
-          paddingHorizontal: 12,
-          alignItems: 'center',
-          flexDirection: 'row',
-          gap: 7,
-        }}
-      >
-        <Flag code={CURRENCY_FLAG[currency] as FlagCode} size={22} />
-        <T role="rowTitle">{currency}</T>
-        <Icon name="caret-down" size={15} />
-      </Pressable>
+        disabled={disabled}
+      />
       <Sheet title={title} open={open} onClose={() => setOpen(false)}>
         <View accessibilityRole="radiogroup" accessibilityLabel={title}>
           {FIAT_CURRENCIES.map((code) => (

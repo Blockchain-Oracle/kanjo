@@ -16,9 +16,10 @@ import { api } from '@/lib/api'
 import { useView } from '@/lib/view'
 import { useLoan } from '@/lib/loan'
 import { useTrader } from '@/lib/trade'
-import { setPrefs, useActiveWallet } from '@/lib/prefs'
+import { useActiveWallet } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
-import { Logo, TextButton, Button, amountSize, SkeletonRows, ClusterChip } from './parts'
+import { Logo, Row, SectionLink, TextButton, Button, amountSize, SkeletonRows, ClusterChip } from './parts'
+import { MainnetButton } from './preferences'
 import { T, FACE } from './text'
 import { Screen } from './screen'
 
@@ -90,6 +91,45 @@ export function LoanStrip({ home = false }: { home?: boolean }) {
   if (q.isError) return <TextButton onPress={() => void q.refetch()}>Retry loans</TextButton>
   const list = q.data?.items ?? []
   if (home && !list.length && !q.data?.incomplete) return null
+  if (home)
+    return (
+      <View style={gap}>
+        <SectionLink title="Loans" chevron={!view.hidden} onPress={() => router.push('/loan')} />
+        {q.data?.incomplete && <T role="bodySm">Some vaults are unavailable. Check again for other positions.</T>}
+        {list.map((l) => (
+          <Row
+            key={l.vaultId + '-' + l.id}
+            dense
+            glyph="lock-simple"
+            lead={view.hidden ? undefined : <Logo src={l.vault.image} symbol={l.vault.symbol} />}
+            label={
+              view.hidden
+                ? undefined
+                : 'Manage ' +
+                  l.vault.symbol +
+                  ' loan ' +
+                  l.id +
+                  ', ' +
+                  l.shown +
+                  ' locked, ' +
+                  l.health.debt +
+                  ' USDC owed'
+            }
+            title={'Loan #' + l.id}
+            sub={view.hidden ? 'Amounts hidden' : l.shown + ' ' + l.vault.symbol + ' locked'}
+            end={
+              <View style={{ alignItems: 'flex-end' }}>
+                <T role="rowTitle" tnum>
+                  {view.hidden ? '••••' : l.health.debt + ' USDC'}
+                </T>
+                {!view.hidden && <T role="rowSub">Owed</T>}
+              </View>
+            }
+            href={loan(l.vaultId, l.id)}
+          />
+        ))}
+      </View>
+    )
   return (
     <View style={gap}>
       <T role="title">{list.length ? 'Your loans' : 'No loans'}</T>
@@ -193,14 +233,14 @@ export function Loans({
                       You can read the terms here. Borrowing locks stock tokens as collateral. Devnet test funds stay on
                       Devnet.
                     </T>
-                    <Button onPress={() => setPrefs({ cluster: 'mainnet' })}>Switch to Mainnet</Button>
+                    <MainnetButton />
                   </View>
                 ) : !wallet ? (
                   <View style={gap}>
                     <T role="title">Check your stock collateral</T>
                     <T role="bodySm">Verify a Mainnet wallet to see loans and eligible balances.</T>
                     <Button href={{ pathname: '/connect', params: { then } }}>
-                      {device ? 'Verify wallet' : 'Set up wallet'}
+                      {device ? 'Verify wallet' : 'Connect wallet'}
                     </Button>
                   </View>
                 ) : null}
@@ -296,6 +336,7 @@ function Ticket(props: LoanProps) {
                     onChangeText={t.edit}
                     placeholderTextColor={p.fg2}
                     style={{
+                      letterSpacing: 0,
                       fontFamily: FACE[500],
                       fontVariant: ['tabular-nums'],
                       fontSize: Math.min(width < 360 ? 26 : 30, amountSize(t.amount.length, width, 40)),
@@ -380,7 +421,7 @@ function Ticket(props: LoanProps) {
           {t.receipt ? (
             <>
               <TextButton onPress={() => void Linking.openURL(CLUSTERS.mainnet.explorerTx(t.receipt!.signature))}>
-                View on Solana Explorer ↗
+                {'View on Solana ↗\uFE0E'}
               </TextButton>
               <Button href="/loan">View current loans</Button>
             </>
@@ -428,7 +469,7 @@ function Recent({ wallet }: { wallet: string }) {
           ) : null}
           {i.signature ? (
             <TextButton onPress={() => void Linking.openURL(CLUSTERS.mainnet.explorerTx(i.signature!))}>
-              View on Solana Explorer ↗
+              {'View on Solana ↗\uFE0E'}
             </TextButton>
           ) : null}
         </View>

@@ -34,6 +34,7 @@ export function TokenCheck({ close }: { close: () => void }) {
             onChangeText={d.change}
             maxLength={80}
             style={{
+              letterSpacing: 0,
               minHeight: 52,
               borderRadius: 18,
               paddingHorizontal: 16,
@@ -249,7 +250,7 @@ function Research({
                   <View style={{ flex: 1, gap: 3 }}>
                     <T role="rowTitle">
                       {r.label}
-                      {r.href ? ' ↗' : r.mint ? ' ›' : ''}
+                      {r.href ? ' ↗\uFE0E' : r.mint ? ' ›' : ''}
                     </T>
                     {r.sub ? <T role="rowSub">{r.sub}</T> : null}
                   </View>

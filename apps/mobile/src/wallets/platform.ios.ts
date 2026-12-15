@@ -10,14 +10,21 @@ import { isAvailableAsync } from 'expo-apple-authentication'
 import { addWallet } from '@/lib/prefs'
 
 import { completeSignIn, issueSignIn } from './auth'
-import { WALLET_APPS, WalletReplyError, connectApp, forgetSession, signTransactionsWith, signMessageWith } from './deeplink'
+import {
+  WALLET_APPS,
+  WalletReplyError,
+  connectApp,
+  forgetSession,
+  signTransactionsWith,
+  signMessageWith,
+} from './deeplink'
 import { isRejection } from './errors'
 import { Declined, type Connected, type Method, type MethodId, type PlatformWallets, type WalletAppId } from './types'
 
 const METHODS: readonly Method[] = [
-  { id: 'wallet-app', glyph: 'device-mobile', title: 'Wallet app', sub: 'Opens your wallet and comes back here' },
-  { id: 'apple', glyph: 'apple-logo', title: 'Continue with Apple', sub: 'Create or recover your Kanjo wallet' },
-  { id: 'google', glyph: 'google-logo', title: 'Continue with Google', sub: 'Create or recover your Kanjo wallet' },
+  { id: 'wallet-app', glyph: 'device-mobile', title: 'Choose a wallet app', sub: 'Phantom, Solflare or Backpack' },
+  { id: 'apple', glyph: 'apple-logo', title: 'Continue with Apple', sub: 'Create or recover a wallet' },
+  { id: 'google', glyph: 'google-logo', title: 'Continue with Google', sub: 'Create or recover a wallet' },
 ]
 
 async function connectWalletApp(app: WalletAppId, cluster: ClusterId): Promise<Connected> {
@@ -34,7 +41,10 @@ async function connectWalletApp(app: WalletAppId, cluster: ClusterId): Promise<C
     const issued = await issueSignIn(cluster)
     const message = new TextEncoder().encode(createSignInMessageText({ ...issued.input, address }))
     const signature = await signMessageWith(cluster, address, message)
-    await completeSignIn(issued, signInOutput({ address, publicKey: fromBase58(address), signedMessage: message, signature }))
+    await completeSignIn(
+      issued,
+      signInOutput({ address, publicKey: fromBase58(address), signedMessage: message, signature }),
+    )
     signedIn = true
   } catch (error) {
     if (!(error instanceof WalletReplyError) && !isRejection(error)) throw error

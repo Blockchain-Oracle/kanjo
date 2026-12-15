@@ -11,29 +11,34 @@ export const FACE = {
   mono: 'JetBrainsMono-Regular',
 } as const
 
+/** Text that must stay unseen. Android reads fully transparent as “no colour” and paints it black. */
+export const UNSEEN = '#00000001'
+
 type Tone = 'fg' | 'fg2' | 'fg3' | 'ember' | 'up' | 'down' | 'fail' | 'emberInk' | 'voltInk' | 'testInk'
 
+// The board sets Google Sans Flex with its optical sizes, which open small text up. These static faces
+// carry none, so each size gets the spacing that gives the board's measured width.
 const ROLES = {
-  label: { fontFamily: FACE[500], fontSize: 13, lineHeight: 18 },
+  label: { fontFamily: FACE[500], fontSize: 13, lineHeight: 18, letterSpacing: 0.42 },
   mono: { fontFamily: FACE.mono, fontSize: 13, lineHeight: 18 },
   monoSm: { fontFamily: FACE.mono, fontSize: 12, lineHeight: 16 },
-  title: { fontFamily: FACE[500], fontSize: 21, lineHeight: 26, letterSpacing: -0.6 },
-  titleLg: { fontFamily: FACE[500], fontSize: 34, lineHeight: 38, letterSpacing: -1.19 },
-  page: { fontFamily: FACE[500], fontSize: 31, lineHeight: 35, letterSpacing: -1.08 },
-  sheet: { fontFamily: FACE[500], fontSize: 26, lineHeight: 29, letterSpacing: -0.91 },
-  welcome: { fontFamily: FACE[500], fontSize: 34, lineHeight: 38, letterSpacing: -1.19 },
-  body: { fontFamily: FACE[400], fontSize: 15, lineHeight: 21 },
-  bodySm: { fontFamily: FACE[400], fontSize: 15, lineHeight: 22 },
-  rowTitle: { fontFamily: FACE[500], fontSize: 15, lineHeight: 20 },
-  rowSub: { fontFamily: FACE[400], fontSize: 13, lineHeight: 18 },
-  valueSm: { fontFamily: FACE[400], fontSize: 14, lineHeight: 20 },
-  credit: { fontFamily: FACE[400], fontSize: 12, lineHeight: 16 },
-  small: { fontFamily: FACE[400], fontSize: 14, lineHeight: 20 },
-  navLabel: { fontFamily: FACE[500], fontSize: 12, lineHeight: 16 },
-  tabLabel: { fontFamily: FACE[500], fontSize: 11, lineHeight: 13 },
-  action: { fontFamily: FACE[500], fontSize: 13, lineHeight: 18 },
-  button: { fontFamily: FACE[500], fontSize: 15, lineHeight: 21, letterSpacing: -0.15 },
-  buttonSm: { fontFamily: FACE[500], fontSize: 15, lineHeight: 22 },
+  title: { fontFamily: FACE[500], fontSize: 21, lineHeight: 26, letterSpacing: -0.62 },
+  titleLg: { fontFamily: FACE[500], fontSize: 34, lineHeight: 38, letterSpacing: -1.38 },
+  page: { fontFamily: FACE[500], fontSize: 31, lineHeight: 35, letterSpacing: -1.22 },
+  sheet: { fontFamily: FACE[500], fontSize: 26, lineHeight: 29, letterSpacing: -0.98 },
+  welcome: { fontFamily: FACE[500], fontSize: 34, lineHeight: 38, letterSpacing: -1.38 },
+  body: { fontFamily: FACE[400], fontSize: 15, lineHeight: 21, letterSpacing: 0.29 },
+  bodySm: { fontFamily: FACE[400], fontSize: 15, lineHeight: 22, letterSpacing: 0.29 },
+  rowTitle: { fontFamily: FACE[500], fontSize: 15, lineHeight: 20, letterSpacing: 0.29 },
+  rowSub: { fontFamily: FACE[400], fontSize: 13, lineHeight: 18, letterSpacing: 0.42 },
+  valueSm: { fontFamily: FACE[400], fontSize: 14, lineHeight: 20, letterSpacing: 0.36 },
+  credit: { fontFamily: FACE[400], fontSize: 12, lineHeight: 16, letterSpacing: 0.46 },
+  small: { fontFamily: FACE[400], fontSize: 14, lineHeight: 20, letterSpacing: 0.36 },
+  navLabel: { fontFamily: FACE[500], fontSize: 12, lineHeight: 16, letterSpacing: 0.46 },
+  tabLabel: { fontFamily: FACE[500], fontSize: 11, lineHeight: 13, letterSpacing: 0.48 },
+  action: { fontFamily: FACE[500], fontSize: 13, lineHeight: 18, letterSpacing: 0.42 },
+  button: { fontFamily: FACE[500], fontSize: 15, lineHeight: 21, letterSpacing: 0.14 },
+  buttonSm: { fontFamily: FACE[500], fontSize: 15, lineHeight: 22, letterSpacing: 0.29 },
 } satisfies Record<string, TextStyle>
 
 export type Role = keyof typeof ROLES

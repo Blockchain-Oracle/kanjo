@@ -3,9 +3,9 @@
  * and CoinGecko's exchange rate for the currency. One hook, so a change in You redraws everything.
  */
 import type { ClusterId, FiatCurrency } from '@kanjo/domain'
-import { useQuery } from '@tanstack/react-query'
-import { useNetInfo } from '@react-native-community/netinfo'
-import { useEffect, useState } from 'react'
+import { onlineManager, useQuery } from '@tanstack/react-query'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useWindowDimensions } from 'react-native'
 
 import { queries } from './api'
 import { LOCALE, usePrefs } from './prefs'
@@ -28,6 +28,9 @@ export function useView(): View {
   return { cluster, currency, locale: LOCALE, hidden, fxRate: rate, fxAt: fx.data?.fetchedAt ?? null }
 }
 
+/** The page's side margin. */
+export const useGutter = () => (useWindowDimensions().width < 360 ? 14 : 20)
+
 /** The current time, ticking so "2 minutes ago" stays true while a screen is open. */
 export function useNow(every = 30_000) {
   const [now, setNow] = useState(() => Date.now())
@@ -38,5 +41,9 @@ export function useNow(every = 30_000) {
   return now
 }
 
-/** False while the device says it is offline (S02 check 29: the offline banner over the last data). */
-export const useOnline = () => useNetInfo().isConnected !== false
+/** False while nothing can be reached (S02 check 29: the offline banner over the last data). */
+export const useOnline = () =>
+  useSyncExternalStore(
+    (changed) => onlineManager.subscribe(changed),
+    () => onlineManager.isOnline(),
+  )

@@ -1,11 +1,10 @@
 /**
  * Rows that show tokens and coins (S02 check 14) and the blocks Home and Portfolio share: the
- * holding row, the market row with its sparkline, the PnL strip (check 30) and the watchlist.
+ * holding row, the market row and stock tile, the PnL strip (check 30) and the watchlist.
  * Values arrive already in the display currency; a missing price reads "No price".
  */
 import {
   isBase58Address,
-  ago,
   type FiatCurrency,
   type HoldingLine,
   holdingMoney,
@@ -25,10 +24,10 @@ import { mix, useEmber } from '@/lib/theme'
 import type { View as ViewState } from '@/lib/view'
 
 import { Icon } from './marks'
-import { Banner, Change, Credits, Logo, PriceCredit, SectionHead, SeeAll, SkeletonRows, go } from './parts'
+import { Banner, Change, Logo, SectionLink, SkeletonRows, go, gecko } from './parts'
 import { T } from './text'
 
-function RowPress({ href, children }: { href: Href; children: ReactNode }) {
+function RowPress({ href, children, dense }: { href: Href; children: ReactNode; dense?: boolean }) {
   const p = useEmber()
   const { width } = useWindowDimensions()
   return (
@@ -39,8 +38,8 @@ function RowPress({ href, children }: { href: Href; children: ReactNode }) {
         flexDirection: 'row',
         alignItems: 'center',
         gap: width < 360 ? 7 : 12,
-        minHeight: 62,
-        paddingVertical: 7,
+        minHeight: dense ? 52 : 62,
+        paddingVertical: dense ? 5 : 7,
         borderRadius: 18,
         backgroundColor: pressed ? mix(p.inset, 70) : 'transparent',
       })}
@@ -56,12 +55,14 @@ export function HoldingRow({
   locale,
   hidden,
   change24h,
+  dense,
   end,
 }: {
   line: HoldingLine
   currency: FiatCurrency
   locale: string
   hidden: boolean
+  dense?: boolean
   change24h?: number | null
   /** Replaces the change line under the value (Portfolio's share). */
   end?: ReactNode
@@ -70,7 +71,7 @@ export function HoldingRow({
   const { width } = useWindowDimensions()
   const amount = line.shown == null ? 'Amount unavailable' : `${tokenAmount(line.shown, locale)} ${line.symbol}`
   return (
-    <RowPress href={`/token/${encodeURIComponent(line.coinId ?? line.mint)}`}>
+    <RowPress dense={dense} href={`/token/${encodeURIComponent(line.coinId ?? line.mint)}`}>
       <Logo src={line.image} symbol={line.symbol} size={width < 360 ? 34 : 40} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <T role="rowTitle" numberOfLines={1}>
@@ -78,7 +79,7 @@ export function HoldingRow({
         </T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <T role="rowSub" tnum style={{ flexShrink: 1 }}>
-            {hidden ? `•••• ${line.symbol}` : amount}
+            {hidden ? line.symbol : amount}
           </T>
           {line.rpcDisagrees && !hidden ? (
             <Icon name="warning-circle" size={14} color={p.fg2} label="Differs from Solana RPC" />
@@ -87,10 +88,7 @@ export function HoldingRow({
       </View>
       <View style={{ alignItems: 'flex-end', maxWidth: '53%' }}>
         {hidden ? (
-          <>
-            <T role="rowTitle">••••</T>
-            <T role="rowSub">{line.symbol}</T>
-          </>
+          <T role="rowTitle">••••</T>
         ) : line.value == null ? (
           <>
             <T role="rowTitle" tone="fg3">
@@ -123,11 +121,15 @@ export interface MarketCoin {
 
 export function MarketRow({
   coin,
+  subtitle,
+  preview = false,
   fxRate,
   currency,
   locale,
 }: {
   coin: MarketCoin
+  subtitle?: string
+  preview?: boolean
   fxRate: number | null
   currency: FiatCurrency
   locale: string
@@ -141,14 +143,13 @@ export function MarketRow({
         <T role="rowTitle" numberOfLines={2}>
           {coin.name}
         </T>
-        <T role="rowSub">{isBase58Address(coin.id) ? coin.symbol : coin.symbol.toUpperCase()}</T>
+        <T role="rowSub">{subtitle ?? (isBase58Address(coin.id) ? coin.symbol : coin.symbol.toUpperCase())}</T>
       </View>
-      {width >= 360 && coin.sparkline?.length ? <Spark values={coin.sparkline} /> : null}
       <View style={{ alignItems: 'flex-end', minWidth: 72, maxWidth: width < 360 ? '53%' : '40%' }}>
         <T role="rowTitle" tnum style={{ textAlign: 'right' }}>
           {price(shown, currency, locale)}
         </T>
-        <Change value={coin.change24h} locale={locale} />
+        {!preview && <Change value={coin.change24h} locale={locale} />}
       </View>
     </RowPress>
   )
@@ -157,8 +158,8 @@ export function MarketRow({
 /** A 7-day sparkline from CoinGecko's points; colour repeats the trend the change line states. */
 export function Spark({ values }: { values: number[] }) {
   const p = useEmber()
-  const width = 56
-  const height = 24
+  const width = 88
+  const height = 30
   let min = Math.min(...values)
   let max = Math.max(...values)
   if (min === max) {
@@ -172,7 +173,7 @@ export function Spark({ values }: { values: number[] }) {
     .join('')
   const up = values.at(-1)! >= values[0]!
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+    <Svg width="100%" preserveAspectRatio="none" height={height} viewBox={`0 0 ${width} ${height}`}>
       <Path
         d={path}
         stroke={up ? p.up : p.down}
@@ -204,15 +205,16 @@ function Figure({ usd, view }: { usd: number | null; view: ViewState }) {
 /** Profit and loss on Solana Mainnet, from CoinGecko's on-chain trades. The sign carries direction, as on the board. */
 export function PnlStrip({ pnl, failed, view }: { pnl: Pnl | undefined; failed: boolean; view: ViewState }) {
   const p = useEmber()
-  if (failed && !pnl) return <T role="bodySm">{`Profit and loss didn't load from CoinGecko.`}</T>
+  if (failed && !pnl) return <T role="bodySm">{gecko("Profit and loss didn't load from CoinGecko.")}</T>
   if (!pnl) return null
   const state = pnlState(pnl)
   if (state.kind === 'none') return null
   if (state.kind === 'no-cost') {
     return (
       <T role="bodySm">
-        Profit and loss: none of the {state.traded} tokens CoinGecko sees you trade has a buy on record, so their cost
-        is unknown.
+        {gecko(
+          `Profit and loss: none of the ${state.traded} tokens CoinGecko sees you trade has a buy on record, so their cost is unknown.`,
+        )}
       </T>
     )
   }
@@ -235,8 +237,10 @@ export function PnlStrip({ pnl, failed, view }: { pnl: Pnl | undefined; failed: 
       </View>
       <T role="bodySm">
         {partial || state.leftOut
-          ? 'At average cost, from Solana trades CoinGecko tracks. Tokens that came in by transfer are left out: their cost is unknown.'
-          : 'At average cost, from Solana trades CoinGecko tracks.'}
+          ? gecko(
+              'At average cost, from Solana trades CoinGecko tracks. Tokens that came in by transfer are left out: their cost is unknown.',
+            )
+          : gecko('At average cost, from Solana trades CoinGecko tracks.')}
       </T>
     </>
   )
@@ -244,47 +248,32 @@ export function PnlStrip({ pnl, failed, view }: { pnl: Pnl | undefined; failed: 
 
 // ---------- watchlist ----------
 
-/** CoinGecko's watchlist with sparklines; `credit={false}` where the page's credit block follows it (connected Home). */
-export function Watchlist({ view, credit = true }: { view: ViewState; credit?: boolean }) {
+export function Watchlist({ view, limit = 2 }: { view: ViewState; limit?: number }) {
   const watch = useQuery(queries.watch([]))
   return (
-    <View>
-      <SectionHead title="Watchlist" action={<SeeAll href="/explore" text="Markets" />} />
+    <View style={{ gap: 16 }}>
+      <SectionLink title="Watchlist" onPress={() => go({ pathname: '/explore', params: { list: 'watch' } })} />
+      {watch.data?.stale && <T role="rowSub">Showing saved prices. Pull to refresh.</T>}
       {watch.data ? (
-        <View
-          style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingVertical: 8,
-          }}
-        >
-          {credit ? <PriceCredit at={null} locale={view.locale} /> : null}
-          <T role="credit">{view.currency} · 24h</T>
-        </View>
-      ) : null}
-      {watch.data ? (
-        <View style={{ gap: 2 }}>
-          {watch.data.value.map((coin) => (
-            <MarketRow key={coin.id} coin={coin} fxRate={view.fxRate} currency={view.currency} locale={view.locale} />
+        <View>
+          {watch.data.value.slice(0, limit).map((coin) => (
+            <MarketRow
+              key={coin.id}
+              coin={coin}
+              fxRate={view.fxRate}
+              currency={view.currency}
+              locale={view.locale}
+              preview={limit === 1}
+            />
           ))}
         </View>
       ) : watch.isError ? (
         <Banner glyph="wifi-slash" fail>
-          {`Prices didn't load from CoinGecko.`}
+          {gecko("Prices didn't load from CoinGecko.")}
         </Banner>
       ) : (
-        <SkeletonRows count={3} />
+        <SkeletonRows count={limit} />
       )}
-      {watch.data && credit ? (
-        <Credits>
-          <T role="credit">
-            {watch.data.stale ? 'Prices saved' : 'Prices updated'}{' '}
-            {ago(watch.data.sourceAt ?? watch.data.fetchedAt, view.locale)}
-          </T>
-        </Credits>
-      ) : null}
     </View>
   )
 }

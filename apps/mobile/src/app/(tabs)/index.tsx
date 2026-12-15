@@ -1,12 +1,9 @@
-/**
- * Home (S02 checks 28–30), as on web and the board's phone variants: the active wallet's real
- * holdings on the current cluster, valued with CoinGecko prices in the display currency, with the
- * time of every figure. On Android a Seeker label shows on Mainnet when the wallet holds a Seeker
- * Genesis Token. Guests see how to start.
- */
-import type { Bill, useActivity } from '@kanjo/api-client'
+import { useKeptTestWallet, useSwapsHere, type Bill, type useActivity } from '@kanjo/api-client'
 import {
-  CURRENCY_FLAG,
+  shortAddress,
+  money,
+  isFiatCurrency,
+  isTestWallet,
   CLUSTERS,
   summarizeWallet,
   timeOnly,
@@ -14,140 +11,136 @@ import {
   dayMove,
   signedMoney,
   lockedFiat,
+  type HoldingLine,
 } from '@kanjo/domain'
 import { useQuery } from '@tanstack/react-query'
-import type { FlagCode } from '@kanjo/tokens'
+import { Redirect } from 'expo-router'
 import { Discover } from '@/ui/discovery'
-import { NetworkSheet, CurrencySheet } from '@/ui/preferences'
+import { CurrencyChip, CurrencySheet } from '@/ui/preferences'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Platform, Pressable, View } from 'react-native'
 
 import { billStore } from '@/lib/bills'
 import { isSignedIn, useSession } from '@/lib/session'
 import { LoanStrip } from '@/ui/loans'
-import { queries, queryClient } from '@/lib/api'
-import { setPrefs, useActiveWallet, type DeviceWallet } from '@/lib/prefs'
+import { TryKanjo } from '@/ui/try-kanjo'
+import { WidgetCard } from '@/ui/widget-card'
+import { api, queries, queryClient } from '@/lib/api'
+import { setPrefs, useActiveWallet, usePrefs, type DeviceWallet } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
 import { useNow, useOnline, useView, type View as ViewState } from '@/lib/view'
-import { Icon, Flag } from '@/ui/marks'
 import {
   Amount,
+  gecko,
   Banner,
   Bone,
-  Avatar,
-  ClusterChip,
   Inset,
-  Credits,
+  Chip,
+  Button,
+  Moment,
+  Spread,
   IconButton,
   Label,
-  PriceCredit,
   QuickActions,
   Row,
-  RpcCredit,
   SectionHead,
-  SeeAll,
+  SectionLink,
   SkeletonRows,
-  TerminalCredit,
   TextButton,
   WalletChip,
   go,
 } from '@/ui/parts'
-import { HoldingRow, Watchlist, PnlStrip } from '@/ui/rows'
+import { HoldingRow, Watchlist } from '@/ui/rows'
 import { Screen } from '@/ui/screen'
-import { Sheet } from '@/ui/sheet'
+import { Sheet, afterSheet } from '@/ui/sheet'
 import { T } from '@/ui/text'
 import { WalletsSheet } from '@/ui/wallets-sheet'
+import { openTestWallet } from '@/wallets/test-wallet'
+import { useTestWallet } from '@/wallets/use-test-wallet'
 
 /** Home lists the largest holdings; Portfolio lists them all. */
-const HOME_ROWS = 10
+const HOME_ROWS = 4
 
 export default function Home() {
   const view = useView()
-  const p = useEmber()
   const wallet = useActiveWallet()
-  const [sheet, setSheet] = useState<'more' | 'wallets' | 'network' | 'currency' | null>(null)
+  const { welcomed, wallets } = usePrefs()
+  const [sheet, setSheet] = useState<'more' | 'wallets' | 'currency' | null>(null)
+  const currency = <CurrencyChip currency={view.currency} onPress={() => setSheet('currency')} />
+  // A new phone meets the welcome first. Links into the app open what they name.
+  if (!welcomed && !wallets.length) return <Redirect href="/welcome" />
   return (
     <Screen
       kind="root"
       title=""
       withNav
       refresh
-      actions={
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Network"
-          onPress={() => setSheet('network')}
-          style={{ minHeight: 44, justifyContent: 'center' }}
-        >
-          <ClusterChip cluster={view.cluster} short />
-        </Pressable>
+      lead={
+        wallet ? (
+          <WalletChip name={wallet.name} address={wallet.address} onOpen={() => setSheet('wallets')} />
+        ) : undefined
       }
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="You"
-            onPress={() => go('/you')}
-            style={{ minHeight: 44, justifyContent: 'center' }}
-          >
-            <Avatar size={36} address={wallet?.address ?? null} neutral={!wallet} />
-          </Pressable>
-          {wallet ? (
-            <WalletChip name={wallet.name} address={wallet.address} onOpen={() => setSheet('wallets')} />
-          ) : (
-            <T role="title">Kanjo</T>
-          )}
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          {wallet ? (
-            <IconButton glyph="magnifying-glass" label="Search markets" onPress={() => go('/explore')} />
-          ) : null}
-          <IconButton glyph="bell" label="Price alerts" onPress={() => go('/alerts')} />
-        </View>
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-        <Pressable
-          accessibilityLabel="Display currency"
-          accessibilityRole="button"
-          onPress={() => setSheet('currency')}
-          style={{
-            flexDirection: 'row',
-            minHeight: 44,
-            alignItems: 'center',
-            gap: 6,
-            paddingHorizontal: 12,
-            borderRadius: 24,
-            backgroundColor: p.inset,
-          }}
-        >
-          <Flag code={CURRENCY_FLAG[view.currency] as FlagCode} size={22} />
-          <T role="rowTitle">{view.currency}</T>
-          <Icon name="caret-down" size={14} />
-        </Pressable>
-        <View style={{ flex: 1 }} />
-        {wallet ? (
-          <IconButton
-            glyph={view.hidden ? 'eye-slash' : 'eye'}
-            label={view.hidden ? 'Show balances' : 'Hide balances'}
-            onPress={() => setPrefs({ hidden: !view.hidden })}
-          />
-        ) : (
-          <TextButton label="How Kanjo works" onPress={() => go('/welcome')}>
-            Guide
-          </TextButton>
-        )}
-      </View>
       {wallet ? (
-        <WalletHome key={wallet.address + view.cluster} wallet={wallet} view={view} onMore={() => setSheet('more')} />
+        <>
+          <Spread style={{ marginBottom: 14 }}>
+            {currency}
+            <View style={{ flexDirection: 'row', marginRight: -10 }}>
+              <IconButton glyph="magnifying-glass" label="Search markets" onPress={() => go('/explore')} />
+              <IconButton glyph="bell" label="Price alerts" onPress={() => go('/alerts')} />
+              <IconButton
+                glyph={view.hidden ? 'eye-slash' : 'eye'}
+                label={view.hidden ? 'Show balances' : 'Hide balances'}
+                onPress={() => setPrefs({ hidden: !view.hidden })}
+              />
+            </View>
+          </Spread>
+          <WalletHome key={wallet.address + view.cluster} wallet={wallet} view={view} onMore={() => setSheet('more')} />
+        </>
       ) : (
-        <GuestHome view={view} onMore={() => setSheet('more')} />
+        <Discover>
+          <T role="page" accessibilityRole="header">
+            Your wallet
+          </T>
+          <Inset style={{ paddingVertical: 9 }}>
+            <Row inset glyph="wallet" title="Connect wallet" sub="Use a wallet or create one" href="/connect" />
+            <TestWalletRow />
+          </Inset>
+          <Spread>
+            {currency}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="How Kanjo works"
+              hitSlop={7}
+              onPress={() => go('/welcome')}
+            >
+              <Chip style={{ paddingVertical: 6, paddingHorizontal: 11 }}>How Kanjo works</Chip>
+            </Pressable>
+          </Spread>
+          <QuickActions onMore={() => setSheet('more')} />
+          <Watchlist view={view} />
+        </Discover>
       )}
-      <NetworkSheet open={sheet === 'network'} cluster={view.cluster} onClose={() => setSheet(null)} />
       <CurrencySheet open={sheet === 'currency'} onClose={() => setSheet(null)} />
       <MoreSheet open={sheet === 'more'} onClose={() => setSheet(null)} view={view} />
       <WalletsSheet open={sheet === 'wallets'} onClose={() => setSheet(null)} />
     </Screen>
+  )
+}
+
+/** For someone without a wallet, or not ready to bring one: the whole app, already full. */
+function TestWalletRow() {
+  const test = useTestWallet()
+  return (
+    <Row
+      inset
+      glyph="drop"
+      title="Try a test wallet"
+      sub={test.busy ?? (test.problem || 'Stocks and money to try')}
+      subLines={2}
+      busy={!!test.busy}
+      onPress={() => void test.open()}
+    />
   )
 }
 
@@ -157,34 +150,17 @@ const Column = ({ children, busy = false }: { children: ReactNode; busy?: boolea
   </View>
 )
 
-function GuestHome({ view, onMore }: { view: ViewState; onMore: () => void }) {
-  return (
-    <Discover>
-      <T role="titleLg" accessibilityRole="header">
-        Your wallet
-      </T>
-      <Inset style={{ paddingVertical: 4 }}>
-        <Row glyph="wallet" title="Connect wallet" sub="Use a wallet or create one" href="/connect" />
-      </Inset>
-      <QuickActions onMore={onMore} />
-      <Row glyph="drop" title="Get test money" sub="Try a bill on Devnet for free" href="/test-funds" />
-      <Watchlist view={view} />
-    </Discover>
-  )
-}
-
 function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: ViewState; onMore: () => void }) {
   const p = useEmber()
   const mainnet = view.cluster === 'mainnet'
   const holdings = useQuery(queries.holdings(view.cluster, wallet.address))
-  const rates = useQuery(queries.rates())
-  const pnl = useQuery({ ...queries.pnl(wallet.address), enabled: mainnet })
   // As on the board: Android shows the Seeker label on Mainnet (DESIGN.md, Seeker).
   const seeker = useQuery({ ...queries.seeker(wallet.address), enabled: mainnet && Platform.OS === 'android' })
   const online = useOnline()
   useNow()
+  const test = isTestWallet(wallet)
 
-  const tag = mainnet ? 'Balance · Mainnet' : 'Test value · Devnet'
+  const tag = mainnet ? 'Balance · Mainnet' : test ? 'Test money' : 'Test value · Devnet'
   const retry = (
     <TextButton onPress={() => void holdings.refetch()} color={p.ember}>
       Retry
@@ -217,7 +193,6 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
           <SectionHead title="Holdings" />
           <SkeletonRows count={2} />
         </View>
-        <Watchlist view={view} />
       </Column>
     )
   }
@@ -225,7 +200,6 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
   const answer = holdings.data
   const summary = summarizeWallet(answer.value.holdings, view.fxRate, mainnet ? [] : [CLUSTERS.devnet.usdcMint])
   const prices = answer.value.prices
-  const change = (coinId: string | null) => (coinId ? (rates.data?.value.coins[coinId]?.change24h ?? null) : null)
   const unpricedNames = summary.lines
     .filter((line) => line.priceUsd == null && line.shown !== '0')
     .map((line) => line.symbol)
@@ -248,12 +222,14 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
     notes.push(
       <Banner key="stale" glyph="clock" action={retry}>
         {prices.fetchedAt != null
-          ? `Couldn't refresh prices. Showing CoinGecko's prices from ${timeOnly(prices.fetchedAt, view.locale)}.`
-          : "Couldn't load prices from CoinGecko, so values are unavailable."}
+          ? gecko(
+              `Couldn't refresh prices. Showing CoinGecko's prices from ${timeOnly(prices.fetchedAt, view.locale)}.`,
+            )
+          : gecko("Couldn't load prices from CoinGecko, so values are unavailable.")}
       </Banner>,
     )
   }
-  if (!mainnet && unpricedNames.length) {
+  if (unpricedNames.length) {
     notes.push(
       <Banner key="partial" glyph="warning-circle">
         {unpricedNames.length === 1 ? `${unpricedNames[0]} has` : `${unpricedNames.length} tokens have`} no price right
@@ -262,22 +238,22 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
     )
   }
 
-  const note = summary.empty
-    ? `Your ${CLUSTERS[view.cluster].label} wallet is empty.`
-    : view.fxRate == null
-      ? `CoinGecko has no ${view.currency} rate right now, so values are unavailable.`
-      : mainnet
-        ? summary.unpriced
-          ? `${summary.unpriced === 1 ? '1 token has' : `${summary.unpriced} tokens have`} no price, so the total leaves ${summary.unpriced === 1 ? 'it' : 'them'} out.`
-          : 'Real money · Mainnet'
-        : 'Test value · No cash value · Mainnet prices'
-  const perk = mainnet && seeker.data && seeker.data.value.holds
-
-  const move = dayMove(summary.lines, change)
+  const move = dayMove(summary.lines)
+  const first = summary.empty && !mainnet && !test
   const shown = summary.lines.slice(0, HOME_ROWS)
+  const note = view.hidden
+    ? 'Balances hidden'
+    : !mainnet
+      ? (summary.unpriced ? 'Partial test value' : 'Test value') + ' · No cash value'
+      : summary.empty
+        ? 'Personal · ' + shortAddress(wallet.address)
+        : view.fxRate == null
+          ? `CoinGecko has no ${view.currency} rate right now.`
+          : move
+            ? signedMoney(move.value, view.currency, view.locale) + ' today'
+            : null
   return (
-    <Column>
-      {notes.length ? <View style={{ gap: 8 }}>{notes}</View> : null}
+    <View style={{ gap: summary.empty || view.hidden ? 16 : 10, flexGrow: 1 }}>
       <View style={{ gap: 8 }}>
         <Amount
           value={summary.empty ? 0 : summary.total}
@@ -286,136 +262,173 @@ function WalletHome({ wallet, view, onMore }: { wallet: DeviceWallet; view: View
           hidden={view.hidden}
           ariaPrefix={mainnet ? 'Balance ' : 'Test value '}
         />
-        {move && !view.hidden && !summary.empty && (
-          <T role="rowSub" tnum>
-            {signedMoney(move.value, view.currency, view.locale)} · 24h
+        {note && (
+          <T role="body" tone="fg3" tnum>
+            {gecko(note)}
           </T>
         )}
-        <T role="rowSub">{note}</T>
-        {perk ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Icon name="seal-check" size={16} color={p.ember} />
-            <T style={{ fontSize: 14, lineHeight: 20 }}>Seeker · Fees on us</T>
-          </View>
+        {mainnet && seeker.data?.value.holds && !view.hidden && !summary.empty ? (
+          <T role="rowSub">Seeker · Fees on eligible bills</T>
         ) : null}
       </View>
-      {summary.empty ? (
-        <View>
-          <SectionHead title="Start here" />
-          <Row glyph="receipt" title="Ask a friend" sub="Share a bill or QR" href="/request" />
-          <Row glyph="storefront" title="Open a shop counter" sub="Take payments in person" href="/counters" />
-          <Row
-            glyph="plus"
-            title={mainnet ? 'Add money' : 'Get test money'}
-            sub={mainnet ? 'Fund your wallet' : 'Try a payment'}
-            href={mainnet ? '/add' : '/test-funds'}
-          />
-          <QuickActions onMore={onMore} />
-        </View>
+      {!first && <QuickActions onMore={onMore} />}
+      {notes.length ? <View style={{ gap: 8 }}>{notes}</View> : null}
+      {first ? (
+        <>
+          <T role="title" accessibilityRole="header">
+            Start here
+          </T>
+          <View>
+            <Row glyph="receipt" title="Ask a friend" sub="Share a bill or QR" href="/get-paid?side=friend" />
+            <Row
+              glyph="storefront"
+              title="Open a shop counter"
+              sub="Take payments in person"
+              href="/get-paid?side=shop"
+            />
+            <Row glyph="drop" title="Devnet faucet" sub="Free test USDC and SOL" href="/test-funds" />
+          </View>
+          <Watchlist view={view} limit={1} />
+        </>
+      ) : summary.empty ? (
+        <>
+          <Moment glyph="wallet" title="Ready to receive">
+            Add money or share a bill.
+          </Moment>
+          <View style={{ gap: 6 }}>
+            <Button href="/add">Add money</Button>
+            <TextButton style={{ alignSelf: 'center' }} onPress={() => go('/get-paid')}>
+              Get paid
+            </TextButton>
+          </View>
+        </>
       ) : (
-        <View>
-          <QuickActions onMore={onMore} />
-          <NeedsYou view={view} address={wallet.address} />
-          <SectionHead
+        <>
+          {!view.hidden && <NeedsYou view={view} address={wallet.address} />}
+          <SectionLink
             title="Holdings"
-            action={
-              <SeeAll
-                href="/portfolio"
-                text={summary.lines.length > HOME_ROWS ? `See all ${summary.lines.length}` : 'See all'}
-              />
-            }
+            chevron={!view.hidden}
+            label={summary.lines.length > HOME_ROWS ? 'Holdings, see all ' + summary.lines.length : 'Holdings'}
+            onPress={() => go('/portfolio')}
           />
-          <View style={{ gap: 2 }}>
+          <View>
             {shown.map((line) => (
               <HoldingRow
                 key={line.mint}
                 line={line}
                 currency={view.currency}
                 locale={view.locale}
+                dense={!view.hidden}
                 hidden={view.hidden}
-                change24h={change(line.coinId)}
+                change24h={line.change24h}
               />
             ))}
           </View>
-          {summary.unnamed > 0 ? (
-            <T role="rowSub" style={{ paddingTop: 8, paddingHorizontal: 10 }}>
+          {summary.unnamed > 0 && (
+            <T role="rowSub">
               {summary.unnamed === 1 ? '1 other token' : `${summary.unnamed} other tokens`} with no name or price{' '}
-              {summary.unnamed === 1 ? "isn't\u00a0shown." : "aren't\u00a0shown."}
+              {summary.unnamed === 1 ? "isn't shown." : "aren't shown."}
             </T>
-          ) : null}
-        </View>
+          )}
+        </>
       )}
-      {mainnet && !summary.empty && <PnlStrip pnl={pnl.data?.value} failed={pnl.isError} view={view} />}
-      {mainnet ? <LoanStrip home /> : null}
-      <Watchlist view={view} credit={false} />
-      <Credits>
-        <PriceCredit at={prices.fetchedAt} stale={prices.stale} locale={view.locale} />
-        {pnl.data && pnl.data.value.traded ? (
-          <PriceCredit
-            at={pnl.data.fetchedAt}
-            stale={pnl.data.stale}
-            locale={view.locale}
-            prefix="Profit and loss · "
-          />
-        ) : null}
-        {summary.usesOnchainPrices ? <TerminalCredit at={answer.fetchedAt} locale={view.locale} /> : null}
-        <RpcCredit cluster={view.cluster} at={answer.fetchedAt} locale={view.locale} />
-      </Credits>
-    </Column>
+      {test ? <KeepTestWallet address={wallet.address} lines={summary.lines} /> : null}
+      {mainnet ? (
+        <LoanStrip home />
+      ) : first ? null : (
+        <TryKanjo address={wallet.address} lines={summary.lines} test={test} />
+      )}
+      {summary.empty ? null : <WidgetCard at={holdings.dataUpdatedAt} />}
+    </View>
   )
+}
+
+/** Signs a test wallet back in and fills it, saying so only while the stocks and money are on their way. */
+function KeepTestWallet({ address, lines }: { address: string; lines: HoldingLine[] }) {
+  const desk = useSwapsHere(queries.desk(), 'devnet')
+  const signed = isSignedIn(address, useSession())
+  const filling = useKeptTestWallet({ api, desk, wallet: address, signed, lines, signIn: openTestWallet })
+  return filling ? <Banner glyph="clock">Adding test stocks and money to your wallet…</Banner> : null
 }
 
 // Subscribe only to snapshots that Activity and the last live bills have already loaded.
 // Avoid starting background polls or mounting a query with a different fetch policy.
 const subscribe = (notify: () => void) => queryClient.getQueryCache().subscribe(notify)
 function useLastBill(view: ViewState, address: string, kind: 'request' | 'charge') {
-  const last = billStore(view.cluster, kind).use().last
+  const store = billStore(view.cluster, kind)
+  const { last } = useSyncExternalStore(store.subscribe, store.get)
   return useSyncExternalStore(subscribe, () =>
     last?.address === address ? queryClient.getQueryData<Bill>(['request', last.id]) : undefined,
   )
 }
 function NeedsYou({ view, address }: { view: ViewState; address: string }) {
   const session = useSession()
-  const now = useNow()
+  const now = useNow(1000)
   const request = useLastBill(view, address, 'request')
   const charge = useLastBill(view, address, 'charge')
   type Feed = NonNullable<ReturnType<typeof useActivity>['feed']['data']>
   const feed = useSyncExternalStore(subscribe, () =>
     queryClient.getQueryData<Feed>(['activity', view.cluster, address, view.currency, 'All', '']),
   )
+  const p = useEmber()
   if (!isSignedIn(address, session) || Date.parse(session?.expiresAt ?? '') <= now) return null
-  const rows = new Map<string, { title: string; sub: string }>()
-  for (const bill of [request, charge]) {
-    if (
-      !bill ||
-      bill.cluster !== view.cluster ||
-      !['open', 'checking', 'paying', 'underpaid'].includes(bill.status) ||
-      (bill.status === 'open' && Date.parse(bill.expiresAt) <= now)
-    )
-      continue
-    rows.set(bill.id, {
-      title: bill.label || (bill.kind === 'request' ? 'Bill' : 'Shop ticket'),
-      sub:
-        statusText[bill.status] +
-        (view.hidden ? '' : ' · ' + lockedFiat(bill.fiatMinor, bill.fiatCurrency, view.locale)),
-    })
-  }
+  const rows = new Map<
+    string,
+    { title: string; sub: string; bill: Pick<Bill, 'fiatCurrency' | 'fiatMinor'>; review: boolean }
+  >()
   for (const item of feed?.pages.flatMap((page) => page.items) ?? []) {
     if (item.needsReview)
       rows.set(item.id, {
-        title: item.label || 'Check transfers',
-        sub: item.receipt ? 'Review extra payment' : 'Review payment',
+        title: item.label || (item.receipt ? 'Paid twice' : 'Check transfers'),
+        sub: item.receipt ? 'Review refund' : 'Review payment',
+        bill: item,
+        review: true,
       })
+  }
+  for (const bill of [request, charge]) {
+    if (
+      !bill ||
+      rows.has(bill.id) ||
+      bill.cluster !== view.cluster ||
+      !['open', 'checking', 'paying', 'underpaid'].includes(bill.status)
+    )
+      continue
+    const seconds = Math.ceil((Date.parse(bill.expiresAt) - now) / 1000)
+    if (bill.status === 'open' && seconds <= 0) continue
+    rows.set(bill.id, {
+      title: bill.label || (bill.kind === 'request' ? 'Bill' : 'Shop ticket'),
+      sub:
+        bill.status === 'open'
+          ? `Waiting · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} left`
+          : statusText[bill.status],
+      bill,
+      review: false,
+    })
   }
   if (!rows.size) return null
   return (
-    <View style={{ marginTop: 16 }}>
-      <SectionHead title="Needs you" action={<SeeAll href="/activity" />} />
-      <Inset style={{ paddingVertical: 4, gap: 0 }}>
+    <View style={{ gap: 10 }}>
+      <SectionLink title="Needs you" onPress={() => go('/activity')} />
+      <Inset style={{ paddingVertical: 14, gap: 0 }}>
         {Array.from(rows)
           .slice(0, 3)
-          .map(([id, row]) => (
-            <Row key={id} glyph="receipt" {...row} href={{ pathname: '/r/[id]', params: { id } }} />
+          .map(([id, { title, sub, bill, review }], index) => (
+            <View key={id} style={index ? { borderTopWidth: 1, borderTopColor: p.line } : undefined}>
+              <Row
+                inset
+                glyph={review ? 'arrows-clockwise' : 'receipt'}
+                title={title}
+                sub={sub}
+                end={
+                  <T role="rowTitle" tnum style={{ maxWidth: '53%' }}>
+                    {isFiatCurrency(bill.fiatCurrency)
+                      ? money(Number(bill.fiatMinor) / 100, bill.fiatCurrency, view.locale)
+                      : lockedFiat(bill.fiatMinor, bill.fiatCurrency, view.locale)}
+                  </T>
+                }
+                href={{ pathname: '/r/[id]', params: { id } }}
+              />
+            </View>
           ))}
       </Inset>
     </View>
@@ -424,43 +437,32 @@ function NeedsYou({ view, address }: { view: ViewState; address: string }) {
 
 function MoreSheet({ open, onClose, view }: { open: boolean; onClose: () => void; view: ViewState }) {
   const devnet = view.cluster !== 'mainnet'
+  const test = isTestWallet(useActiveWallet())
   const to = (href: Parameters<typeof go>[0]) => () => {
     onClose()
-    go(href)
+    afterSheet(() => go(href))
   }
   return (
     <Sheet open={open} onClose={onClose} title="More">
       <View style={{ gap: 2 }}>
+        <Row glyph="storefront" title="Shop" sub="Counters and open tickets" onPress={to('/get-paid?side=shop')} />
         <Row
-          subLines={2}
-          glyph="storefront"
-          title="One-off sale"
-          sub="A price for a customer to pay"
-          onPress={to('/charge')}
-        />
-        <Row
-          subLines={2}
-          glyph="qr-code"
-          title="Receive to address"
-          sub="Your address and QR"
-          onPress={to('/receive')}
-        />
-        <Row
-          subLines={2}
-          glyph="bank"
+          glyph="paper-plane-tilt"
           title="Cash out"
-          sub={devnet ? 'Solana\u00a0Mainnet only' : 'Send to an exchange or provider'}
+          sub={devnet ? 'Solana Mainnet only' : 'Bank or wallet'}
           onPress={to('/cash-out')}
           disabled={devnet}
         />
-        <Row
-          subLines={2}
-          glyph="tag"
-          title="Shop counters"
-          sub="Reusable QR and NFC tags for a counter"
-          onPress={to('/counters')}
-        />
-        <Row subLines={2} glyph="export" title="Export activity" sub="CSV of your receipts" onPress={to('/export')} />
+        <Row glyph="house" title="Widgets" sub="Your balance on the Home Screen" onPress={to('/widget')} />
+        <Row glyph="lock-simple" title="Stock loans" sub="Jupiter Lend" onPress={to('/loan')} />
+        <Row glyph="arrow-down" title="Export activity" sub="CSV" onPress={to('/export')} />
+        <Row glyph="bell" title="Price alerts" onPress={to('/alerts')} />
+        {devnet && !test && (
+          <Row glyph="drop" title="Devnet faucet" sub="Free test USDC and SOL" onPress={to('/test-funds')} />
+        )}
+        <Row glyph="storefront" title="One-off sale" sub="A price for a customer to pay" onPress={to('/charge')} />
+        <Row glyph="qr-code" title="Receive to address" sub="Your address and QR" onPress={to('/receive')} />
+        <Row glyph="question" title="How Kanjo works" onPress={to('/welcome')} />
       </View>
     </Sheet>
   )

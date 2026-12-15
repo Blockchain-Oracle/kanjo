@@ -1,8 +1,9 @@
 /**
- * The welcome (S02 check 25), as on web and the board: pick Solana Devnet or Mainnet, then connect or
- * browse first. Optional guide.
+ * The welcome, first thing on a new phone and again from "How Kanjo works": what Kanjo does, the currency
+ * you think in, then your own wallet or a test wallet that is already full of things to try. The network
+ * is not asked here: your own wallet starts on Mainnet, and a test wallet only holds test money.
  */
-import { CURRENCY_FLAG, type ClusterId } from '@kanjo/domain'
+import { CURRENCY_FLAG } from '@kanjo/domain'
 import { router } from 'expo-router'
 import { useState } from 'react'
 import { Image, ScrollView, View, useWindowDimensions } from 'react-native'
@@ -10,13 +11,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import type { FlagCode } from '@kanjo/tokens'
 import { CurrencySheet } from '@/ui/preferences'
-import { prefs, setPrefs, usePrefs } from '@/lib/prefs'
+import { setPrefs, usePrefs } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
+import { useGutter } from '@/lib/view'
 import { KanjoMark, Flag } from '@/ui/marks'
-import { Button, ClusterChip, Option } from '@/ui/parts'
-import { useGutter } from '@/ui/screen'
+import { Button, Option, Problem } from '@/ui/parts'
 import { T } from '@/ui/text'
 
+import { useTestWallet } from '@/wallets/use-test-wallet'
 import { marks } from '@/widgets/art'
 
 // Positions are percentages of the board’s 335 × 230 illustration. All artwork ships with the app.
@@ -78,22 +80,25 @@ export default function Welcome() {
   const p = useEmber()
   const insets = useSafeAreaInsets()
   const gutter = useGutter()
-  const { currency } = usePrefs()
+  const { currency, active } = usePrefs()
   const [choosing, setChoosing] = useState(false)
-  const [network, setNetwork] = useState(false)
-  const [cluster, setCluster] = useState<ClusterId>(() => prefs.get().cluster)
-
-  // Home goes underneath, so Back from connect or test funds lands there rather than leaving the app.
-  const start = () => {
-    setPrefs({ cluster, welcomed: true })
+  const test = useTestWallet()
+  // The wallet is connected before it is filled; until Home opens, this page stays as it was.
+  const [trying, setTrying] = useState(false)
+  const busy = test.busy ?? (trying ? 'Opening Kanjo…' : null)
+  const home = () => {
+    setPrefs({ welcomed: true })
     router.replace('/')
-    if (!prefs.get().active)
-      router.push(cluster === 'devnet' ? { pathname: '/connect', params: { then: '/test-funds' } } : '/connect')
-    else if (cluster === 'devnet') router.push('/test-funds')
   }
-  const browse = () => {
-    setPrefs({ cluster, welcomed: true })
-    router.replace('/')
+  // Home goes underneath, so closing the wallet drawer lands there rather than leaving the app.
+  const connect = () => {
+    home()
+    router.push('/connect')
+  }
+  const tryIt = async () => {
+    setTrying(true)
+    if (await test.open()) home()
+    else setTrying(false)
   }
 
   return (
@@ -116,67 +121,43 @@ export default function Welcome() {
           <T role="title" style={{ flex: 1 }}>
             Kanjo
           </T>
-          <ClusterChip cluster={cluster} short />
         </View>
-        {!network ? (
-          <>
-            <View style={{ flex: 1, justifyContent: 'center', gap: 24 }}>
-              <WelcomeArt />
-              <View accessibilityRole="header">
-                <T role="welcome" numberOfLines={1}>
-                  Ask in your money.
-                </T>
-                <T role="welcome" numberOfLines={1}>
-                  Get paid in any token.
-                </T>
-              </View>
-              <T role="bodySm">You receive USDC on Solana.</T>
-            </View>
-            <Option
-              lead={<Flag code={CURRENCY_FLAG[currency] as FlagCode} size={34} />}
-              title={'Your money · ' + currency}
-              sub="Prices and bills use this currency. Change it in You."
-              chevron
-              onSelect={() => setChoosing(true)}
-            />
-            <Button onPress={() => setNetwork(true)}>Use {currency}</Button>
-          </>
-        ) : (
-          <View style={{ flex: 1, justifyContent: 'center', gap: 16 }}>
-            <T role="welcome" accessibilityRole="header">
-              Choose a network
+        <View style={{ flex: 1, justifyContent: 'center', gap: 24 }}>
+          <WelcomeArt />
+          <View accessibilityRole="header">
+            <T role="welcome" numberOfLines={1}>
+              Ask in your money.
             </T>
-            <View style={{ gap: 12 }} accessibilityRole="radiogroup" accessibilityLabel="Network">
-              <Option
-                checked={cluster === 'devnet'}
-                glyph="drop"
-                tone="ember"
-                title="Test money"
-                sub="Devnet · No cash value"
-                onSelect={() => setCluster('devnet')}
-              />
-              <Option
-                checked={cluster === 'mainnet'}
-                glyph="globe"
-                title="Real money"
-                sub="Mainnet · Real funds move"
-                onSelect={() => setCluster('mainnet')}
-              />
-            </View>
-            <T role="bodySm">
-              {cluster === 'devnet'
-                ? 'Try a bill for free. Switch networks any time in You.'
-                : 'You’ll approve each transfer in your wallet.'}
+            <T role="welcome" numberOfLines={1}>
+              Get paid in any token.
             </T>
-            <Button onPress={start}>{cluster === 'devnet' ? 'Continue' : 'Continue on Mainnet'}</Button>
-            <Button kind="tonal" onPress={() => setNetwork(false)}>
-              Back to currency
-            </Button>
           </View>
+        </View>
+        <Option
+          lead={<Flag code={CURRENCY_FLAG[currency] as FlagCode} size={34} />}
+          title={'Your money · ' + currency}
+          sub="For prices and bills"
+          chevron
+          onSelect={() => setChoosing(true)}
+        />
+        {active && !trying ? (
+          <Button onPress={home}>Back to Home</Button>
+        ) : (
+          <>
+            {test.problem ? <Problem>{test.problem}</Problem> : null}
+            <View style={{ gap: 8 }}>
+              <Button disabled={!!busy} onPress={connect}>
+                Connect wallet
+              </Button>
+              <Button kind="secondary" busy={!!busy} disabled={!!busy} onPress={() => void tryIt()}>
+                {busy ?? 'Continue with a test wallet'}
+              </Button>
+            </View>
+            <T role="bodySm" style={{ textAlign: 'center' }}>
+              A test wallet comes with stocks, money and activity, so you can try it all. None of it is real.
+            </T>
+          </>
         )}
-        <Button kind="secondary" onPress={browse}>
-          Look around first
-        </Button>
       </ScrollView>
     </View>
   )

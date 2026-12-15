@@ -1,5 +1,6 @@
 import { billKey } from '@kanjo/domain'
 import { requireOptionalNativeModule } from 'expo'
+import * as Clipboard from 'expo-clipboard'
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { AppState, View, Pressable, Linking, Platform, Alert } from 'react-native'
@@ -8,11 +9,12 @@ import { APP_ORIGIN } from '@/lib/config'
 import { readTap, writeCounter, TapIssue, type VerifiedSticker } from '@/lib/tap'
 import { useEmber } from '@/lib/theme'
 import { T } from './text'
-import { Button } from './parts'
+import { Button, Inset, Row, Segments } from './parts'
 import { Icon, type IconName } from './marks'
 import { QR } from './qr'
 
 const android = Platform.OS === 'android'
+type Share = 'QR' | 'Link' | 'Tap'
 type Status = 'starting' | 'ready' | 'off' | 'unsupported' | 'unavailable' | 'invalid'
 type Presenter = {
   present: (key: string, url: string, ms: number) => Promise<Status>
@@ -30,13 +32,14 @@ const prompts: Record<Status, string> = {
 }
 export function ShareRequest({ url, label, expiresAt }: { url: string; label: string; expiresAt: string }) {
   const { tapToPay } = usePrefs()
-  const [tab, setTab] = useState<'qr' | 'tap'>(android && tapToPay ? 'tap' : 'qr')
+  const [tab, setTab] = useState<Share>(android && tapToPay ? 'Tap' : 'QR')
+  const [copied, setCopied] = useState(false)
   const [status, setStatus] = useState<Status>('starting')
   const [retry, setRetry] = useState(0)
   const p = useEmber()
   useFocusEffect(
     useCallback(() => {
-      if (!android || tab !== 'tap') return
+      if (!android || tab !== 'Tap') return
       let active = true
       let key = ''
       function stop() {
@@ -80,33 +83,29 @@ export function ShareRequest({ url, label, expiresAt }: { url: string; label: st
   )
   return (
     <>
-      {android && (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button
-            small
-            kind={tab === 'qr' ? 'primary' : 'tonal'}
-            glyph="qr-code"
-            style={{ flex: 1 }}
-            onPress={() => setTab('qr')}
-          >
-            QR
-          </Button>
-          <Button
-            small
-            kind={tab === 'tap' ? 'primary' : 'tonal'}
-            glyph="contactless-payment"
-            style={{ flex: 1 }}
-            onPress={() => {
-              setTab('tap')
-              setRetry((i) => i + 1)
-            }}
-          >
-            Tap
-          </Button>
-        </View>
-      )}
-      {tab === 'qr' ? (
+      <Segments
+        items={android ? ['QR', 'Link', 'Tap'] : ['QR', 'Link']}
+        selected={tab}
+        onChange={(next) => {
+          setTab(next as Share)
+          if (next === 'Tap') setRetry((i) => i + 1)
+        }}
+      />
+      {tab === 'QR' ? (
         <QR url={url} label={label} />
+      ) : tab === 'Link' ? (
+        <Inset style={{ paddingVertical: 6 }}>
+          <Row
+            inset
+            glyph="link"
+            title={copied ? 'Copied' : 'Copy link'}
+            sub={url.replace(/^https?:\/\//, '')}
+            subLines={1}
+            label="Copy link"
+            end={<Icon name={copied ? 'check' : 'copy'} size={18} />}
+            onPress={() => void Clipboard.setStringAsync(url).then(() => setCopied(true))}
+          />
+        </Inset>
       ) : (
         <View style={{ alignItems: 'center', gap: 12, paddingVertical: 10 }}>
           <Icon name="contactless-payment" size={56} color={status === 'ready' ? p.ember : p.fg} />
@@ -125,7 +124,7 @@ export function ShareRequest({ url, label, expiresAt }: { url: string; label: st
             </Button>
           )}
           {status !== 'starting' && (
-            <Button kind="secondary" onPress={() => setTab('qr')}>
+            <Button kind="secondary" onPress={() => setTab('QR')}>
               {status === 'ready' ? 'Stop and show QR' : 'Show QR code'}
             </Button>
           )}
@@ -194,15 +193,18 @@ function useTap() {
 }
 export function ScanAction({
   glyph,
+  camera,
   disabled,
   onPress,
   children,
 }: {
   glyph: IconName
+  camera: boolean
   disabled: boolean
   onPress: () => void
   children: string
 }) {
+  const p = useEmber()
   return (
     <Pressable
       accessibilityRole="button"
@@ -217,17 +219,21 @@ export function ScanAction({
     >
       <View
         style={{
-          width: 52,
-          height: 52,
+          width: 54,
+          height: 54,
           alignItems: 'center',
           justifyContent: 'center',
-          borderRadius: 26,
-          backgroundColor: '#21211fd9',
+          borderRadius: 27,
+          backgroundColor: camera ? '#30302e' : p.inset,
         }}
       >
-        <Icon name={glyph} size={24} color="white" />
+        <Icon name={glyph} size={24} color={camera ? 'white' : p.fg} />
       </View>
-      <T role="action" numberOfLines={1} style={{ color: 'white', textShadowColor: '#111110', textShadowRadius: 4 }}>
+      <T
+        role="action"
+        numberOfLines={1}
+        style={camera && { color: 'white', textShadowColor: '#111110', textShadowRadius: 4 }}
+      >
         {children}
       </T>
     </Pressable>
@@ -236,12 +242,14 @@ export function ScanAction({
 
 export function ReadTag({
   paste,
+  camera,
   photo,
   onRead,
   onBusy,
   disabled,
 }: {
   paste: ReactNode
+  camera: boolean
   photo: ReactNode
   onRead: (link: string) => void
   onBusy: (busy: boolean) => void
@@ -264,6 +272,7 @@ export function ReadTag({
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {paste}
         <ScanAction
+          camera={camera}
           glyph="contactless-payment"
           disabled={!r.busy && disabled}
           onPress={() => {
@@ -275,7 +284,7 @@ export function ReadTag({
             void r.start(readTap, onRead).finally(() => onBusy(false))
           }}
         >
-          {r.busy ? 'Cancel tap' : 'Read by tap'}
+          {r.busy ? 'Cancel tap' : 'Read tag'}
         </ScanAction>
         {photo}
       </View>

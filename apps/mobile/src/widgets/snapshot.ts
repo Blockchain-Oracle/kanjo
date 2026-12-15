@@ -39,6 +39,8 @@ type QuoteRow = { symbol: string; value: string; logo?: Artwork; direction: numb
 export type Snapshot = {
   rows: QuoteRow[]
   logo?: Artwork
+  /** CoinGecko's mark, handed to the iOS widgets, which can only draw what they are given. */
+  gecko?: Artwork
   trend: number
   spark: string
   pnlDirection: number
@@ -81,7 +83,7 @@ function oldest(...values: (number | string | undefined | null)[]) {
 export function blank(p = prefs.get(), opts = settings.get()): Snapshot {
   const { active, cluster, theme, currency, hidden } = p
   const { pin, lockValue } = opts
-  const empty = !active ? 'Set up wallet' : hidden ? '••••' : 'Unavailable'
+  const empty = !active ? 'Connect wallet' : hidden ? '••••' : 'Unavailable'
   return {
     theme,
     hidden,
@@ -282,10 +284,7 @@ async function refresh(key: string): Promise<Snapshot> {
       const owned = summary.lines.filter((line) => line.value !== null && line.value > 0 && !line.rpcDisagrees)
       const moves = owned
         .flatMap((line) => {
-          const move = dayMove([line], (id) => {
-            const v = rates?.value.coins[id]?.change24h
-            return v != null && v > -100 ? v : null
-          })
+          const move = dayMove([line])
           return move && Number.isFinite(move.value) ? [{ line, impact: move.value }] : []
         })
         .sort((a, b) => Math.abs(b.impact) - Math.abs(a.impact))

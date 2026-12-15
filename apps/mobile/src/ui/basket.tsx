@@ -7,11 +7,11 @@ import Svg, { Path } from 'react-native-svg'
 import { api } from '@/lib/api'
 import { APP_ORIGIN } from '@/lib/config'
 import { stored } from '@/lib/stored'
-import { setPrefs } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
 import { useTrader } from '@/lib/trade'
 import { useView } from '@/lib/view'
 import { Button, ClusterChip, TextButton, Logo, PriceCredit, CopyButton, SkeletonRows } from './parts'
+import { MainnetButton } from './preferences'
 import { Screen } from './screen'
 import { T, FACE } from './text'
 type Props = { sharedId?: string; resume?: string }
@@ -26,6 +26,7 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
   const url = b.opened?.share ? (process.env.EXPO_PUBLIC_SHARE_ORIGIN ?? APP_ORIGIN) + '/b/' + b.opened.share : ''
   const box = { backgroundColor: p.inset, borderRadius: 18, padding: 16, gap: 10 }
   const field = {
+    letterSpacing: 0,
     minHeight: 52,
     color: p.fg,
     backgroundColor: p.inset,
@@ -60,9 +61,9 @@ function Builder({ wallet, sharedId, resume }: Props & { wallet: string }) {
         My baskets
       </Button>
     ) : v.cluster !== 'mainnet' ? (
-      <Button onPress={() => setPrefs({ cluster: 'mainnet' })}>Switch to Mainnet</Button>
+      <MainnetButton />
     ) : !wallet ? (
-      <Button href={{ pathname: '/connect', params: { then: b.then } }}>Set up wallet to save</Button>
+      <Button href={{ pathname: '/connect', params: { then: b.then } }}>Connect to save</Button>
     ) : (
       <Button disabled={!!b.problem} busy={b.busy} onPress={() => void b.save()}>
         Save basket

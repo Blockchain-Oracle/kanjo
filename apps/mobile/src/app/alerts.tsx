@@ -46,7 +46,7 @@ export default function Alerts() {
             Follow a price, pool liquidity, the top ten holders or your loan health. Sign in with the wallet you want to
             use for alerts.
           </T>
-          <Button href={{ pathname: '/connect', params: { then } }}>Set up wallet</Button>
+          <Button href={{ pathname: '/connect', params: { then } }}>Connect wallet</Button>
           <Button kind="secondary" href="/explore">
             Explore markets
           </Button>
@@ -186,6 +186,7 @@ function Center({ wallet, seed, review }: { wallet: string; seed: AlertSeed; rev
   const [crossings, setCrossings] = useState(!!seed.event)
   const root = !draft && !a.picking && !a.eventId
   const field = {
+    letterSpacing: 0,
     color: p.fg,
     fontFamily: FACE[500],
     fontSize: 15,
@@ -424,7 +425,9 @@ function Center({ wallet, seed, review }: { wallet: string; seed: AlertSeed; rev
                   {a.news.data?.value.items.slice(0, 3).map((story) => (
                     <View key={story.title}>
                       {story.url ? (
-                        <TextButton onPress={() => void Linking.openURL(story.url!)}>{story.title} ↗</TextButton>
+                        <TextButton onPress={() => void Linking.openURL(story.url!)}>
+                          {story.title + ' ↗\uFE0E'}
+                        </TextButton>
                       ) : (
                         <T>{story.title}</T>
                       )}

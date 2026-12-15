@@ -74,7 +74,7 @@ function RuleEditor({ asset, symbol, image, close, wallet }: Props & { wallet: s
                 router.push({ pathname: '/connect', params: { then } })
               }}
             >
-              Set up wallet
+              Connect wallet
             </Button>
           </>
         ) : a.saved ? (
@@ -116,6 +116,7 @@ function RuleEditor({ asset, symbol, image, close, wallet }: Props & { wallet: s
                 multiline
                 submitBehavior="blurAndSubmit"
                 style={{
+                  letterSpacing: 0,
                   fontFamily: FACE[500],
                   fontVariant: ['tabular-nums'],
                   fontSize: Math.min(width < 360 ? 26 : 30, amountSize(rule.threshold.length, width, 38)),

@@ -3,26 +3,29 @@
  * what it holds on the current cluster and its value, a check on the active one, and "Add a
  * wallet". Choosing one switches every screen to it at once.
  */
-import { money, shortAddress, summarizeWallet, tokenAmount } from '@kanjo/domain'
+import { clusterOf, isTestWallet, money, shortAddress, summarizeWallet, tokenAmount } from '@kanjo/domain'
 import { useQueries } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { View, useWindowDimensions } from 'react-native'
 
 import { queries } from '@/lib/api'
-import { clusterName } from '@/lib/format'
-import { setPrefs, usePrefs } from '@/lib/prefs'
+import { switchWallet, usePrefs } from '@/lib/prefs'
 import { useView } from '@/lib/view'
 
 import { Avatar, Button, Credits, PriceCredit, RpcCredit } from './parts'
-import { Sheet, SheetRadioRow } from './sheet'
+import { Sheet, SheetRadioRow, afterSheet } from './sheet'
 import { T } from './text'
 
 export function WalletsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { wallets, active } = usePrefs()
+  const prefs = usePrefs()
+  const { wallets, active } = prefs
   const view = useView()
   const narrow = useWindowDimensions().width < 360
   const results = useQueries({
-    queries: wallets.map((wallet) => ({ ...queries.holdings(view.cluster, wallet.address), enabled: open })),
+    queries: wallets.map((wallet) => ({
+      ...queries.holdings(clusterOf(wallet, prefs), wallet.address),
+      enabled: open,
+    })),
   })
   const answered = results.find((result) => result.data)?.data
   const fetchedAt = answered?.fetchedAt ?? null
@@ -60,8 +63,8 @@ export function WalletsSheet({ open, onClose }: { open: boolean; onClose: () => 
                 key={wallet.address}
                 checked={wallet.address === active}
                 lead={<Avatar address={wallet.address} size={narrow ? 34 : 40} />}
-                title={shortAddress(wallet.address)}
-                mono
+                title={isTestWallet(wallet) ? 'Test wallet' : shortAddress(wallet.address)}
+                mono={!isTestWallet(wallet)}
                 sub={narrow && value ? value + '\n' + sub : sub}
                 end={
                   !narrow && value ? (
@@ -71,21 +74,19 @@ export function WalletsSheet({ open, onClose }: { open: boolean; onClose: () => 
                   ) : null
                 }
                 onPress={() => {
-                  setPrefs({ active: wallet.address })
+                  switchWallet(wallet.address)
                   onClose()
                 }}
               />
             )
           })}
         </View>
-        <T role="bodySm">
-          Balances on {clusterName(view.cluster)}. Requests, receipts and alerts stay with the wallet that made them.
-        </T>
+        {wallets.length > 1 ? <T role="bodySm">Receipts stay with the wallet that made them.</T> : null}
         <Button
           glyph="plus"
           onPress={() => {
             onClose()
-            router.push('/connect')
+            afterSheet(() => router.push('/connect'))
           }}
         >
           Add a wallet

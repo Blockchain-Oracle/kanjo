@@ -13,6 +13,11 @@ export interface Stored<T> {
   get(): T
   set(next: T | ((current: T) => T)): void
   subscribe(listener: () => void): () => void
+  /**
+   * Export this under a `use…` name (`export const usePrefs = prefs.use`) and call that. The React
+   * Compiler doesn't see `store.use()` as a hook: it caches the call, skips it on the next render
+   * and the screen crashes with "Rendered fewer hooks than expected".
+   */
   use(): T
 }
 

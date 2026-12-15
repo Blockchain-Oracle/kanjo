@@ -1,15 +1,18 @@
 import Balance from './Balance.ios'
 import Market from './Market.ios'
+import { geckoMark } from './art'
 import type { Snapshot } from './snapshot'
 export async function installed() {
   return true
 }
-export async function publish(data: Snapshot) {
+export async function publish(snapshot: Snapshot) {
+  const data = { ...snapshot, gecko: geckoMark }
   const now = new Date()
   const { theme, market, asset, quote, change, marketStamp, priceLink, marketAt, marketStale } = data
   // The price widget must never carry the wallet or portfolio in its app-group timeline.
   const publicOnly = {
     logo: data.logo,
+    gecko: data.gecko,
     trend: data.trend,
     theme,
     market,
@@ -23,7 +26,9 @@ export async function publish(data: Snapshot) {
   }
   Balance.updateTimeline([
     { date: now, props: data },
-    ...(!data.stale && data.at + 900000 > Date.now() ? [{ date: new Date(data.at + 900000), props: { ...data, stale: true } }] : []),
+    ...(!data.stale && data.at + 900000 > Date.now()
+      ? [{ date: new Date(data.at + 900000), props: { ...data, stale: true } }]
+      : []),
   ])
   Market.updateTimeline([
     { date: now, props: publicOnly },

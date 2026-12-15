@@ -7,7 +7,15 @@
  * Only this file and other `.android` files import the wallet libraries: their native modules exist
  * only on Android (AGENTS.md).
  */
-import { CLUSTERS, WalletProblem, fromBase64, signInOutput, toBase64, type ClusterId, type SignInOutput } from '@kanjo/domain'
+import {
+  CLUSTERS,
+  WalletProblem,
+  fromBase64,
+  signInOutput,
+  toBase64,
+  type ClusterId,
+  type SignInOutput,
+} from '@kanjo/domain'
 import { SeekerConnect, SeekerConnectError } from '@solana-mobile/seeker-connect-react-native'
 import {
   SolanaMobileWalletAdapterProtocolError,
@@ -30,7 +38,11 @@ import { Declined, type Connected, type Method, type MethodId, type PlatformWall
 const SIGNATURE_BYTES = 64
 
 /** MWA says "no" as a protocol error with a number: authorization declined, not signed, not sent. */
-const MWA_REFUSALS: readonly number[] = [MwaCode.ERROR_AUTHORIZATION_FAILED, MwaCode.ERROR_NOT_SIGNED, MwaCode.ERROR_NOT_SUBMITTED]
+const MWA_REFUSALS: readonly number[] = [
+  MwaCode.ERROR_AUTHORIZATION_FAILED,
+  MwaCode.ERROR_NOT_SIGNED,
+  MwaCode.ERROR_NOT_SUBMITTED,
+]
 const declined = (error: unknown) =>
   (error instanceof SolanaMobileWalletAdapterProtocolError && MWA_REFUSALS.includes(error.code)) || isRejection(error)
 const base58 = (bytes: Uint8Array) => getAddressDecoder().decode(bytes) as string
@@ -39,7 +51,7 @@ const base58 = (bytes: Uint8Array) => getAddressDecoder().decode(bytes) as strin
 const authKey = (cluster: ClusterId, address: string) => `kanjo.mwa.${cluster}.${address}`
 
 const METHODS: readonly Method[] = [
-  { id: 'phone', glyph: 'device-mobile', title: 'Wallet on this phone', sub: 'Opens the wallet app you already use' },
+  { id: 'phone', glyph: 'device-mobile', title: 'Choose a wallet app', sub: 'Installed on this phone' },
   {
     id: 'seed-vault',
     glyph: 'fingerprint',
@@ -51,7 +63,7 @@ const METHODS: readonly Method[] = [
     id: 'google',
     glyph: 'google-logo',
     title: 'Continue with Google',
-    sub: 'Create or recover your Kanjo wallet',
+    sub: 'Create or recover a wallet',
   },
 ]
 
@@ -113,7 +125,8 @@ async function connectPhone(cluster: ClusterId): Promise<Connected> {
     } catch (error) {
       // A wallet that lists sign-in yet skips it, then hears "no" to the message: the connection was
       // approved, so ask for it alone and carry on without a session.
-      const signInRefused = oneStep && error instanceof SolanaMobileWalletAdapterProtocolError && error.code === MwaCode.ERROR_NOT_SIGNED
+      const signInRefused =
+        oneStep && error instanceof SolanaMobileWalletAdapterProtocolError && error.code === MwaCode.ERROR_NOT_SIGNED
       if (!signInRefused) {
         if (declined(error)) throw new Declined()
         throw error
@@ -225,12 +238,20 @@ export const platformWallets: PlatformWallets = {
       if (!raw) throw new WalletProblem('Reconnect this wallet before paying.')
       const saved = JSON.parse(raw) as { authToken: string }
       const bytes = await transact(async (wallet) => {
-        const auth = await wallet.authorize({ identity: IDENTITY, chain: CLUSTERS[cluster].chain, auth_token: saved.authToken })
+        const auth = await wallet.authorize({
+          identity: IDENTITY,
+          chain: CLUSTERS[cluster].chain,
+          auth_token: saved.authToken,
+        })
         if (!auth.accounts.some((a) => base58(fromBase64(a.address)) === address))
           throw new WalletProblem('Choose the wallet shown on the payment screen.')
-        await SecureStore.setItemAsync(key, JSON.stringify({ authToken: auth.auth_token, walletUriBase: auth.wallet_uri_base }))
+        await SecureStore.setItemAsync(
+          key,
+          JSON.stringify({ authToken: auth.auth_token, walletUriBase: auth.wallet_uri_base }),
+        )
         const { signed_payloads } = await wallet.signTransactions({ payloads: transactions.map((t) => toBase64(t)) })
-        if (signed_payloads.length !== transactions.length) throw new WalletProblem('The wallet did not sign the entire order.')
+        if (signed_payloads.length !== transactions.length)
+          throw new WalletProblem('The wallet did not sign the entire order.')
         return signed_payloads.map((t) => fromBase64(t))
       })
       return bytes

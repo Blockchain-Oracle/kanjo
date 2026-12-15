@@ -1,40 +1,32 @@
 import { NetworkSheet, CurrencySheet } from '@/ui/preferences'
 /**
- * You (S02 checks 33–35), as on web and the board's phone variants: network, display currency,
- * theme, hidden balances and the wallets on this phone. Android adds Tap to pay, Seed Vault, the
- * Seeker check and the home screen widget; iOS adds widgets and the Live Activity. Every change
+ * You (S02 checks 33–35), behind Kanjo's mark on every tab: the wallets on this phone, then one page of
+ * settings in four groups. Android adds Tap to pay, Seed Vault and the Seeker check; iOS adds Lock
+ * Screen amounts. Help holds only help: shops live in Get paid, and exports in Activity. Every change
  * applies at once and survives a restart.
  */
 import { sayProblem } from '@kanjo/api-client'
-import { COINGECKO_CREDIT_URL, GECKOTERMINAL_CREDIT_URL, currencyName, shortAddress } from '@kanjo/domain'
-import { useQuery } from '@tanstack/react-query'
+import {
+  COINGECKO_CREDIT_URL,
+  GECKOTERMINAL_CREDIT_URL,
+  CURRENCY_FLAG,
+  isTestWallet,
+  shortAddress,
+} from '@kanjo/domain'
+import type { FlagCode } from '@kanjo/tokens'
+import { settings, useWidgetSettings } from '@/widgets/snapshot'
 import { router, useLocalSearchParams } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
-import { useEffect, useState } from 'react'
-import { Alert, Platform, View, useColorScheme } from 'react-native'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Alert, Image, Platform, View, Pressable, useWindowDimensions, useColorScheme } from 'react-native'
 
 import { usePush } from '@/lib/notifications'
 import { useAlertWallet } from '@/lib/alerts'
-import { queries } from '@/lib/api'
 import { HELP_CENTER_URL } from '@/lib/config'
 import { resolveTheme, setPrefs, useActiveWallet, usePrefs, type ThemePref } from '@/lib/prefs'
-import { useEmber } from '@/lib/theme'
 import { useView } from '@/lib/view'
-import type { IconName } from '@/ui/marks'
-import {
-  Avatar,
-  Button,
-  Chip,
-  ClusterChip,
-  CopyButton,
-  CreditLink,
-  Credits,
-  Group,
-  Problem,
-  Row,
-  RowIcon,
-  Switch,
-} from '@/ui/parts'
+import { Flag, Icon, SolanaMark, type IconName } from '@/ui/marks'
+import { Avatar, Chip, TextButton, CopyButton, CreditLink, Credits, Problem, Row, RowIcon, Switch } from '@/ui/parts'
 import { Screen } from '@/ui/screen'
 import { Sheet, SheetRadioRow } from '@/ui/sheet'
 import { T } from '@/ui/text'
@@ -42,7 +34,7 @@ import { WalletsSheet } from '@/ui/wallets-sheet'
 import { disconnectWallet } from '@/wallets/disconnect'
 import { platformWallets } from '@/wallets/platform'
 
-type YouSheet = 'network' | 'currency' | 'theme' | 'wallets'
+type YouSheet = 'network' | 'currency' | 'theme' | 'wallets' | 'notifications' | 'sources'
 
 const THEME_NAMES: Record<ThemePref, string> = { system: 'System', dark: 'Dark', light: 'Light' }
 const android = Platform.OS === 'android'
@@ -58,11 +50,11 @@ async function openHelpCenter() {
 }
 
 export default function You() {
-  const p = useEmber()
+  const size = useWindowDimensions().width < 360 ? 34 : 40
   const view = useView()
   const prefs = usePrefs()
   const wallet = useActiveWallet()
-  const system = useColorScheme()
+  const widget = useWidgetSettings()
   // `?sheet=network` opens a sheet on arrival (Add money's "Switch to Mainnet").
   const asked = useLocalSearchParams<{ sheet?: YouSheet }>().sheet
   const [sheet, setSheet] = useState<YouSheet | null>(asked ?? null)
@@ -74,7 +66,6 @@ export default function You() {
   }
   const [problem, setProblem] = useState<string | null>(null)
   const close = () => setSheet(null)
-  const shownTheme = resolveTheme(prefs.theme, system)
   const [seedVault, setSeedVault] = useState(false)
   useEffect(() => {
     let live = true
@@ -85,9 +76,6 @@ export default function You() {
       live = false
     }
   }, [])
-  // The Seeker check reads Solana Mainnet whatever the cluster: the token lives there.
-  const seeker = useQuery({ ...queries.seeker(wallet?.address ?? ''), enabled: android && Boolean(wallet) })
-
   const disconnect = async () => {
     if (!wallet) return
     setProblem(null)
@@ -100,179 +88,165 @@ export default function You() {
     }
   }
 
+  const test = isTestWallet(wallet)
   return (
-    <Screen
-      kind="pushed"
-      title="You"
-      back={() => router.navigate('/')}
-      actions={<ClusterChip cluster={view.cluster} short />}
-    >
-      <View style={{ gap: 16 }}>
+    <Screen kind="pushed" fixedBar title="" back={() => router.navigate('/')}>
+      <View style={{ gap: 18 }}>
+        <T role="titleLg" accessibilityRole="header">
+          You
+        </T>
         {wallet ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Avatar address={wallet.address} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <T role="rowTitle" onPress={() => setSheet('wallets')}>
-                {wallet.name || 'Your wallet'} ⌄
-              </T>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <T role="mono" numberOfLines={1} style={{ color: p.fg2, flexShrink: 1 }}>
-                  {shortAddress(wallet.address)}
-                </T>
-                <CopyButton text={wallet.address} />
-              </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 }}>
+            <Avatar size={size} address={wallet.address} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <T role="rowTitle">{wallet.name || 'Personal'}</T>
+              <CopyButton key={wallet.address} text={wallet.address} caption={shortAddress(wallet.address)} />
             </View>
+            <Pressable accessibilityRole="button" onPress={() => setSheet('wallets')} hitSlop={10}>
+              <Value next>Wallets</Value>
+            </Pressable>
           </View>
         ) : (
-          <View style={{ gap: 16 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <Avatar address={null} neutral />
-              <View style={{ flex: 1 }}>
-                <T role="rowTitle">No wallet connected</T>
-                <T role="rowSub">Connect one to see balances and get paid.</T>
-              </View>
-            </View>
-            <Button glyph="wallet" href="/connect">
-              Connect a wallet
-            </Button>
-          </View>
-        )}
-        {problem ? <Problem>{problem}</Problem> : null}
-
-        <Group title="Wallet">
           <Row
-            glyph="globe"
-            title="Network"
-            sub={view.cluster === 'mainnet' ? 'Solana\u00a0Mainnet · real money' : 'Solana\u00a0Devnet · test funds'}
-            onPress={() => setSheet('network')}
+            title="Connect wallet"
+            sub="Use a wallet, create one or try a test wallet"
+            glyph="wallet"
+            href="/connect"
           />
+        )}
+        <Group title="Money">
           <Row
-            glyph="coins"
+            dense
+            lead={<Flag size={size} code={CURRENCY_FLAG[view.currency] as FlagCode} />}
             title="Currency"
-            sub={`${currencyName(view.currency, view.locale)} · ${view.currency}`}
+            end={<Value next>{view.currency}</Value>}
             onPress={() => setSheet('currency')}
           />
           <Row
-            glyph="circle-half"
-            title="Theme"
-            sub={prefs.theme === 'system' ? `System · ${THEME_NAMES[shownTheme]} now` : THEME_NAMES[prefs.theme]}
-            onPress={() => setSheet('theme')}
+            dense
+            lead={<SolanaMark size={size} />}
+            title="Network"
+            end={<Value next>{test ? 'Test money' : view.cluster === 'mainnet' ? 'Mainnet' : 'Devnet'}</Value>}
+            onPress={() => setSheet('network')}
           />
           <Row
+            dense
             glyph="eye-slash"
             title="Hide balances"
-            sub="Also on widgets and notifications"
-            subLines={2}
             end={<Switch on={prefs.hidden} label="Hide balances" onChange={(hidden) => setPrefs({ hidden })} />}
           />
           <Row
-            glyph="wallet"
-            title="Wallets"
-            sub={
-              prefs.wallets.length ? `${prefs.wallets.length} on this device · switch or add one` : 'None yet · add one'
+            dense
+            glyph="credit-card"
+            title="Kanjo debit card"
+            end={
+              <T role="rowTitle" tone="fg3">
+                Coming soon
+              </T>
             }
-            subLines={2}
-            onPress={() => setSheet('wallets')}
           />
         </Group>
-
-        <Group title="Cards">
-          <Row glyph="credit-card" title="Kanjo debit card" sub="Coming soon · Not yet available to order" />
+        <Group title="Alerts">
+          <Row dense glyph="bell" title="Price alerts" href="/alerts" />
+          <Row dense glyph="device-mobile" title="Notifications" onPress={() => setSheet('notifications')} />
         </Group>
-
-        <Group title="Notifications">
-          <Row glyph="bell" title="Alerts" sub="Market moves and loan health" href="/alerts" />
-          <NoticeSetting topic="payments" />
-          <NoticeSetting topic="digest" />
-        </Group>
-
-        <Group title="Getting paid">
-          <Row glyph="tag" title="Shop counters" sub="Reusable QR codes and charge history" href="/counters" />
+        <Group title="This phone">
+          <Row
+            dense
+            glyph="moon"
+            title="Theme"
+            end={<Value next>{THEME_NAMES[prefs.theme]}</Value>}
+            onPress={() => setSheet('theme')}
+          />
+          <Row dense glyph="house" title="Widgets" href="/widget" />
           {android ? (
-            <>
-              <Row
-                glyph="contactless-payment"
-                title="Tap to pay"
-                sub="Open new requests in Tap mode on this phone"
-                subLines={2}
-                end={<Switch on={prefs.tapToPay} label="Tap to pay" onChange={(tapToPay) => setPrefs({ tapToPay })} />}
-              />
-              {/* Only where Seeker Connect reaches the Seeker's wallet, as on connect (check 19). */}
-              {seedVault ? (
-                <Row
-                  glyph="fingerprint"
-                  title="Seed Vault"
-                  sub="On Seeker, approve with the phone's secure key"
-                  subLines={2}
-                  end={<Chip>Seeker</Chip>}
-                />
-              ) : null}
-              {wallet ? (
-                <Row
-                  glyph="seal-check"
-                  title="Seeker"
-                  sub={
-                    seeker.isError
-                      ? "Couldn't check Solana\u00a0Mainnet"
-                      : !seeker.data
-                        ? 'Checking Solana\u00a0Mainnet'
-                        : seeker.data.value.holds
-                          ? 'Fees on us'
-                          : 'No Genesis Token on this wallet'
-                  }
-                  href="/seeker"
-                />
-              ) : null}
-              <Row glyph="squares-four" title="Home screen widget" sub="Balance and quick actions" href="/widget" />
-            </>
+            <Row
+              dense
+              glyph="hand-coins"
+              title="Show bills by tap"
+              end={<Switch on={prefs.tapToPay} label="Tap to pay" onChange={(tapToPay) => setPrefs({ tapToPay })} />}
+            />
           ) : (
             <Row
-              glyph="squares-four"
-              title="Widgets and Live Activity"
-              sub="Balance, and a waiting request on the Lock Screen"
-              subLines={2}
-              href="/widget"
+              dense
+              glyph="lock-simple"
+              title="Lock Screen amounts"
+              end={
+                <Switch
+                  label="Show amounts on Lock Screen"
+                  disabled={prefs.hidden}
+                  on={widget.lockValue && !prefs.hidden}
+                  onChange={(lockValue) => settings.set((v) => ({ ...v, lockValue }))}
+                />
+              }
             />
           )}
+          {android && wallet ? <Row dense glyph="device-mobile" title="Seeker check" href="/seeker" /> : null}
+          {android && seedVault ? (
+            <Row
+              dense
+              glyph="fingerprint"
+              title="Seed Vault"
+              sub="Approve with the phone's secure key"
+              end={<Chip>Seeker</Chip>}
+            />
+          ) : null}
         </Group>
-
-        <Group title="Data and help">
-          <Row glyph="receipt" title="Guide" sub="How Kanjo works" href="/welcome" />
-          <Row glyph="export" title="Export activity" sub="CSV of your receipts" href="/export" />
-          <Row
-            glyph="info"
-            title="Data sources"
-            sub="Prices by CoinGecko. Token checks by GeckoTerminal. Balances from Solana RPC."
-            subLines={3}
-          />
-          <Row
-            glyph="question"
-            title="Help center"
-            sub="Wallet setup, payments and markets"
-            subLines={2}
-            onPress={openHelpCenter}
-          />
+        <Group title="Help">
+          <Row dense glyph="question" title="Help center" onPress={openHelpCenter} />
+          <Row dense glyph="receipt" title="How Kanjo works" href="/welcome" />
+          <Row dense glyph="info" title="Data sources" onPress={() => setSheet('sources')} />
         </Group>
-
         {wallet ? (
-          <Group>
-            <Row glyph="sign-out" title="Disconnect wallet" tone="fail" onPress={() => void disconnect()} />
-          </Group>
+          <TextButton style={{ alignSelf: 'center' }} onPress={() => void disconnect()}>
+            Disconnect
+          </TextButton>
         ) : null}
-
+        {problem ? <Problem>{problem}</Problem> : null}
+      </View>
+      <Sheet title="Notifications" open={sheet === 'notifications'} onClose={close}>
+        <NoticeSetting topic="payments" />
+        <NoticeSetting topic="digest" />
+      </Sheet>
+      <Sheet title="Data sources" open={sheet === 'sources'} onClose={close}>
+        <Row
+          lead={<Image source={require('@kanjo/tokens/coingecko.png')} style={{ width: 40, height: 40 }} />}
+          title="CoinGecko"
+          sub="Prices and markets. Token checks come from GeckoTerminal, and balances from Solana."
+          subLines={3}
+        />
         <Credits>
           <T role="credit">
             Prices by <CreditLink url={COINGECKO_CREDIT_URL}>CoinGecko</CreditLink> · On-chain data by{' '}
             <CreditLink url={GECKOTERMINAL_CREDIT_URL}>GeckoTerminal</CreditLink>
           </T>
         </Credits>
-      </View>
-
-      <NetworkSheet open={sheet === 'network'} onClose={close} cluster={view.cluster} />
+      </Sheet>
+      <NetworkSheet open={sheet === 'network'} onClose={close} />
       <CurrencySheet open={sheet === 'currency'} onClose={close} />
       <ThemeSheet open={sheet === 'theme'} onClose={close} />
       <WalletsSheet open={sheet === 'wallets'} onClose={close} />
     </Screen>
+  )
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: 2 }}>
+      <T role="rowSub" accessibilityRole="header">
+        {title}
+      </T>
+      {children}
+    </View>
+  )
+}
+
+function Value({ children, next = false }: { children: string; next?: boolean }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <T role="rowTitle">{children}</T>
+      {next && <Icon name="caret-right" size={18} />}
+    </View>
   )
 }
 

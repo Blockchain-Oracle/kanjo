@@ -4,10 +4,13 @@
  * the web app's, kept in MMKV and read synchronously, so the first frame already has them.
  */
 import {
+  chooseWallet,
   isClusterId,
   isFiatCurrency,
+  leaveWallet,
   localeRegion,
   regionCurrency,
+  settleWallet,
   type ClusterId,
   type FiatCurrency,
   type WalletVia,
@@ -37,6 +40,8 @@ export interface Prefs {
   wallets: DeviceWallet[]
   /** Notification choices from You, kept until S09's notifications read them (on by default, as on the board). */
   notifyPayments: boolean
+  /** Suggestions on Home the person has put away. */
+  putAway: string[]
   notifyDigest: boolean
   /** Android: present a request by NFC (the board's "Tap to pay"); used from S04. */
   tapToPay: boolean
@@ -46,7 +51,8 @@ export const PREFS_KEY = 'kanjo.prefs'
 export const LOCALE = Intl.DateTimeFormat().resolvedOptions().locale || 'en-US'
 
 const defaults = (): Prefs => ({
-  cluster: 'devnet',
+  // Real money is the default for a person's own wallet. A test wallet brings Devnet with it.
+  cluster: 'mainnet',
   currency: regionCurrency(localeRegion(LOCALE)),
   theme: 'system',
   hidden: false,
@@ -54,6 +60,7 @@ const defaults = (): Prefs => ({
   active: null,
   wallets: [],
   notifyPayments: false,
+  putAway: [],
   notifyDigest: false,
   tapToPay: false,
 })
@@ -66,10 +73,10 @@ function parse(raw: unknown): Prefs | null {
     ? value.wallets.filter((w): w is DeviceWallet => typeof w?.address === 'string' && isClusterId(w.cluster))
     : []
   const active =
-    typeof value.active === 'string' && wallets.some((w) => w.address === value.active)
-      ? value.active
+    value.active === null || wallets.some((w) => w.address === value.active)
+      ? (value.active as string | null)
       : (wallets[0]?.address ?? null)
-  return {
+  return settleWallet({
     cluster: isClusterId(value.cluster) ? value.cluster : base.cluster,
     currency: isFiatCurrency(value.currency) ? value.currency : base.currency,
     theme: value.theme === 'dark' || value.theme === 'light' || value.theme === 'system' ? value.theme : base.theme,
@@ -78,17 +85,20 @@ function parse(raw: unknown): Prefs | null {
     active,
     wallets,
     notifyPayments: value.notifyPayments === true,
+    putAway: Array.isArray(value.putAway) ? value.putAway.filter((id) => typeof id === 'string') : [],
     notifyDigest: value.notifyDigest === true,
     tapToPay: value.tapToPay === true,
-  }
+  })
 }
 
 export const prefs = stored<Prefs>(PREFS_KEY, defaults, parse)
 export const usePrefs = prefs.use
 
 export function setPrefs(patch: Partial<Prefs> | ((current: Prefs) => Partial<Prefs>)) {
-  prefs.set((current) => ({ ...current, ...(typeof patch === 'function' ? patch(current) : patch) }))
+  prefs.set((current) => settleWallet({ ...current, ...(typeof patch === 'function' ? patch(current) : patch) }))
 }
+
+export const putAway = (id: 'try' | 'widget') => setPrefs((now) => ({ putAway: [...now.putAway, id] }))
 
 /** The wallet screens read from: the active one, or null with none added (guest). */
 export function useActiveWallet(): DeviceWallet | null {
@@ -103,15 +113,18 @@ export function addWallet(wallet: Omit<DeviceWallet, 'addedAt'>) {
     return {
       wallets: [...rest, { ...wallet, addedAt: existing?.addedAt ?? new Date().toISOString() }],
       active: wallet.address,
+      cluster: wallet.cluster,
     }
   })
 }
 
+export const switchWallet = (address: string) => setPrefs((current) => chooseWallet(current, address))
+
 export function removeWallet(address: string) {
-  setPrefs((current) => {
-    const wallets = current.wallets.filter((w) => w.address !== address)
-    return { wallets, active: current.active === address ? (wallets.at(-1)?.address ?? null) : current.active }
-  })
+  setPrefs((current) => ({
+    ...leaveWallet(current, address),
+    wallets: current.wallets.filter((w) => w.address !== address),
+  }))
 }
 
 // ---------- theme ----------

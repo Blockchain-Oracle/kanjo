@@ -1,1 +1,1 @@
-export { Shop as default } from '@/ui/shop'
+export { Counters as default } from '@/ui/shop'

@@ -1,15 +1,16 @@
-import { ReceivingSummary } from '@/ui/bill'
 /**
  * Connect wallet (S02 checks 21, 22, 26), as the board draws it per platform: on Android a wallet
  * on this phone (MWA), Seed Vault (Seeker Connect) or a new wallet from Google; on iOS a wallet app
  * by deeplink, or a new wallet from Apple or Google. Connecting signs in with SIWS in the same
  * approval where the wallet can. Returns to the screen that asked (`then`, an internal path only).
+ * One sheet over that screen from start to finish: its contents change, and it never opens a second.
  */
 import { Unreachable, sayProblem } from '@kanjo/api-client'
 import {
   causeOf,
   connectedWords,
   isInternalPath,
+  isTestWallet,
   providerOption,
   shortAddress,
   SIGN_IN_NAMES,
@@ -28,16 +29,16 @@ import { Animated, AppState, Easing, Linking, View } from 'react-native'
 
 import { queries } from '@/lib/api'
 import { clusterName } from '@/lib/format'
-import { prefs, usePrefs } from '@/lib/prefs'
+import { prefs, useActiveWallet, usePrefs } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
-import { KanjoMark, Icon, WalletMark } from '@/ui/marks'
-import { Avatar, Button, Card, ClusterChip, Label, Option, Problem, StatusBlock, TextButton } from '@/ui/parts'
-import { Screen } from '@/ui/screen'
-import { Sheet } from '@/ui/sheet'
+import { GoogleMark, KanjoMark, Icon, WalletMark } from '@/ui/marks'
+import { Avatar, Button, Option, Problem, Row, RowIcon, TextButton } from '@/ui/parts'
+import { SheetPage } from '@/ui/sheet'
 import { T } from '@/ui/text'
 import { WALLET_APPS, cancelWalletRequest } from '@/wallets/deeplink'
 import { isRejection } from '@/wallets/errors'
 import { platformWallets } from '@/wallets/platform'
+import { useTestWallet } from '@/wallets/use-test-wallet'
 import { usePrivyCreate } from '@/wallets/privy'
 import { Declined, type Connected, type Method, type WalletAppId } from '@/wallets/types'
 
@@ -55,9 +56,14 @@ type Phase =
 export default function Connect() {
   const params = useLocalSearchParams<{ then?: string }>()
   const then = isInternalPath(params.then) ? params.then : undefined
-  const billKind = then === '/request' ? 'request' : then === '/charge' ? 'charge' : null
-  const { cluster } = usePrefs()
+  // Your own wallet connects on the network in use, or on Mainnet when a test wallet is what's in use.
+  const prefsNow = usePrefs()
+  const active = useActiveWallet()
+  const cluster = isTestWallet(active) ? 'mainnet' : prefsNow.cluster
+  const test = useTestWallet()
   const [phase, setPhase] = useState<Phase>({ kind: 'choose' })
+  // Making a wallet is its own component, so going there and back must not slide the sheet in again.
+  const [settled, setSettled] = useState(false)
   const attempt = useRef(0)
   // Which sign-ins Privy has on: one that is off is shown with why, never offered (plan §11.1).
   const signIns = useQuery(queries.signInMethods())
@@ -77,8 +83,11 @@ export default function Connect() {
   }, [])
 
   // Back to where the person was headed if it is under this screen (Home), otherwise in this screen's place.
-  const finish = (target?: string) => router.dismissTo((target ?? then ?? '/') as Href)
-  const toTestFunds = then === '/test-funds' || then?.startsWith('/test-funds?') === true
+  const finish = (target = then) => {
+    if (target) router.dismissTo(target as Href)
+    else if (router.canGoBack()) router.back()
+    else router.replace('/')
+  }
 
   const run = async (method: Method, app?: WalletAppId) => {
     const id = ++attempt.current
@@ -98,10 +107,18 @@ export default function Connect() {
     }
   }
 
+  // It opens filled, so a person sent here for test money has nothing left to fetch.
+  const tryTestWallet = async () => {
+    attempt.current += 1
+    setPhase({ kind: 'choose' })
+    if (await test.open()) finish(then?.startsWith('/test-funds') ? '/' : (then ?? '/'))
+  }
+
   const choose = (method: Method) => {
     if (method.id === 'google' || method.id === 'apple') {
-      if (!availability(method.id).disabled)
-        setPhase({ kind: 'create', provider: method.id, before: prefs.get().wallets })
+      if (availability(method.id).disabled) return
+      setSettled(true)
+      setPhase({ kind: 'create', provider: method.id, before: prefs.get().wallets })
     } else if (method.id === 'wallet-app') setPhase({ kind: 'apps' })
     else void run(method)
   }
@@ -117,9 +134,8 @@ export default function Connect() {
       <CreateWallet
         provider={phase.provider}
         cluster={cluster}
-        // As on the board: a new wallet goes on to test funds on Devnet, or where the person was headed.
         onConfirmed={(result) => {
-          if (result.signedIn) finish(then ?? (cluster === 'devnet' ? '/test-funds' : '/'))
+          if (result.signedIn) finish(then ?? '/')
           else setPhase({ kind: 'connected', ...result, before: phase.before })
         }}
         onCancel={(problem) => setPhase(problem ? { kind: 'failed', message: problem } : { kind: 'choose' })}
@@ -130,131 +146,105 @@ export default function Connect() {
   if (phase.kind === 'connected') {
     const words = connectedWords(phase.address, phase.before, clusterName(cluster))
     return (
-      <Screen
-        kind="pushed"
-        title="Connected"
-        dock={
-          toTestFunds ? (
-            // Home's own words for the next step, and Home within reach.
-            <>
-              <Button onPress={() => finish()}>Get test funds</Button>
-              <Button kind="secondary" onPress={() => finish('/')}>
-                Go to Home
-              </Button>
-            </>
-          ) : (
-            <Button onPress={() => finish()}>{then && then !== '/' ? 'Continue' : 'Go to Home'}</Button>
-          )
-        }
-      >
+      <SheetPage title={words.title} settled={settled} onClose={() => finish()}>
         <View style={{ gap: 16 }}>
-          <StatusBlock glyph="check" tone="ember" title={words.title}>
+          <T role="body" tone="fg2">
             {words.body}
-          </StatusBlock>
-          <Card>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 0 }}>
-              <Avatar address={phase.address} />
-              <View>
-                <T role="rowTitle">Connected wallet</T>
-                <T role="mono">{shortAddress(phase.address)}</T>
-              </View>
-            </View>
-          </Card>
+          </T>
+          <Row
+            inset
+            lead={<Avatar address={phase.address} />}
+            title="Connected wallet"
+            sub={shortAddress(phase.address)}
+          />
           {phase.signedIn ? null : (
             <T role="bodySm">{`You didn't sign in, so requests and alerts will ask you to sign first. Balances and paying work without it.`}</T>
           )}
+          <Button onPress={() => finish()}>{then && then !== '/' ? 'Continue' : 'Done'}</Button>
         </View>
-      </Screen>
+      </SheetPage>
     )
   }
 
   const apps = platformWallets.methods.find((method) => method.id === 'wallet-app')
+  const waiting = phase.kind === 'connecting'
+  const picking = phase.kind === 'apps' && !!apps
   return (
-    <Screen kind="pushed" title={billKind ? 'Receiving wallet' : 'Connect wallet'}>
-      <View style={{ gap: 12 }}>
-        {phase.kind === 'rejected' ? (
-          <Problem>
-            {`${phase.by === 'wallet' ? 'You declined in your wallet.' : 'You cancelled.'} Nothing was connected. Try again or pick another way.`}
-          </Problem>
-        ) : null}
-        {phase.kind === 'failed' ? <Problem>{phase.message}</Problem> : null}
-        {billKind ? (
-          <ReceivingSummary kind={billKind} />
-        ) : (
-          <T role="bodySm">Use a Solana wallet or create one. Use the same sign-in to get your wallet back.</T>
-        )}
+    <SheetPage
+      title={waiting ? undefined : picking ? 'Choose a wallet app' : 'Connect wallet'}
+      label={waiting ? 'Waiting for your wallet' : undefined}
+      settled={settled}
+      locked={waiting}
+      onClose={waiting ? cancel : undefined}
+      onBack={picking ? () => setPhase({ kind: 'choose' }) : undefined}
+    >
+      {waiting ? (
+        <Connecting active cluster={cluster} app={phase.app} onCancel={cancel} />
+      ) : picking ? (
+        <WalletApps cluster={cluster} onPick={(app) => void run(apps, app)} />
+      ) : (
         <View style={{ gap: 12 }}>
-          {(methods ?? []).map((method) => {
-            const option = method.id === 'apple' || method.id === 'google' ? availability(method.id) : null
-            if (method.id === 'apple' && option && !option.disabled) {
+          {phase.kind === 'rejected' ? (
+            <Problem>
+              {`${phase.by === 'wallet' ? 'You declined in your wallet.' : 'You cancelled.'} Nothing was connected. Try again or pick another way.`}
+            </Problem>
+          ) : null}
+          {phase.kind === 'failed' ? <Problem>{phase.message}</Problem> : null}
+          {test.problem ? <Problem>{test.problem}</Problem> : null}
+          <View>
+            {isTestWallet(active) && !test.busy ? null : (
+              <Row
+                glyph="drop"
+                title="Try a test wallet"
+                sub={test.busy ?? 'Stocks and money to try'}
+                subLines={2}
+                busy={!!test.busy}
+                onPress={() => void tryTestWallet()}
+              />
+            )}
+            {(methods ?? []).map((method) => {
+              const option = method.id === 'apple' || method.id === 'google' ? availability(method.id) : null
+              // A sign-in Kanjo doesn't have is left out; one we couldn't check stays, with why.
+              if (option?.disabled && signIns.data?.[method.id as SignInProvider] === false) return null
+              if (method.id === 'apple' && option && !option.disabled) {
+                return (
+                  <AppleAuthenticationButton
+                    key={method.id}
+                    buttonType={AppleAuthenticationButtonType.CONTINUE}
+                    buttonStyle={
+                      theme.name === 'dark'
+                        ? AppleAuthenticationButtonStyle.WHITE
+                        : AppleAuthenticationButtonStyle.BLACK
+                    }
+                    cornerRadius={25}
+                    style={{ width: '100%', height: 50 }}
+                    onPress={() => choose(method)}
+                  />
+                )
+              }
               return (
-                <AppleAuthenticationButton
+                <Row
                   key={method.id}
-                  buttonType={AppleAuthenticationButtonType.CONTINUE}
-                  buttonStyle={
-                    theme.name === 'dark' ? AppleAuthenticationButtonStyle.WHITE : AppleAuthenticationButtonStyle.BLACK
-                  }
-                  cornerRadius={25}
-                  style={{ width: '100%', height: 50 }}
+                  glyph={method.glyph}
+                  lead={method.id === 'google' ? <RowIcon glyph="google-logo" mark={<GoogleMark />} /> : undefined}
+                  title={option?.title ?? method.title}
+                  sub={option?.disabled ? option.sub : method.sub}
+                  disabled={option?.disabled}
                   onPress={() => choose(method)}
                 />
               )
-            }
-            return (
-              <Option
-                key={method.id}
-                glyph={method.glyph}
-                title={option?.title ?? method.title}
-                sub={option?.sub ?? method.sub}
-                facts={method.chip ? [method.chip] : []}
-                chevron
-                disabled={option?.disabled}
-                onSelect={() => choose(method)}
-              />
-            )
-          })}
-          {!signIns.isFetching &&
-          methods?.some(
-            ({ id }) => (id === 'google' || id === 'apple') && (signIns.isError || signIns.data?.[id] == null),
-          ) ? (
-            <TextButton onPress={() => void signIns.refetch()}>Retry sign-in options</TextButton>
-          ) : null}
+            })}
+            {!signIns.isFetching &&
+            methods?.some(
+              ({ id }) => (id === 'google' || id === 'apple') && (signIns.isError || signIns.data?.[id] == null),
+            ) ? (
+              <TextButton onPress={() => void signIns.refetch()}>Retry sign-in options</TextButton>
+            ) : null}
+          </View>
+          <T role="bodySm">Connecting never moves money.</T>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <T role="bodySm">Network</T>
-          <ClusterChip cluster={cluster} />
-        </View>
-        {!then && (
-          <Button kind="secondary" onPress={() => finish('/')}>
-            Look around first
-          </Button>
-        )}
-        {billKind ? (
-          <Button kind="secondary" onPress={() => finish()}>
-            Back to my draft
-          </Button>
-        ) : null}
-      </View>
-      {/* One sheet for picking the wallet app and waiting on it: iOS drops a modal presented while another is still closing. */}
-      <Sheet
-        open={phase.kind === 'apps' || phase.kind === 'connecting'}
-        onClose={phase.kind === 'connecting' ? cancel : () => setPhase({ kind: 'choose' })}
-        locked={phase.kind === 'connecting'}
-        title={phase.kind === 'apps' ? 'Wallet app' : undefined}
-        label={phase.kind === 'connecting' ? 'Waiting for your wallet' : undefined}
-      >
-        {phase.kind === 'apps' && apps ? (
-          <WalletApps cluster={cluster} onPick={(app) => void run(apps, app)} />
-        ) : (
-          <Connecting
-            active={phase.kind === 'connecting'}
-            cluster={cluster}
-            app={phase.kind === 'connecting' ? phase.app : undefined}
-            onCancel={cancel}
-          />
-        )}
-      </Sheet>
-    </Screen>
+      )}
+    </SheetPage>
   )
 }
 
@@ -422,6 +412,7 @@ function CreateWallet({
   onConfirmed: (result: Connected) => void
   onCancel: (problem: string | null) => void
 }) {
+  const p = useEmber()
   const { state, confirm, logout } = usePrivyCreate(provider, cluster)
   const [signing, setSigning] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -438,38 +429,33 @@ function CreateWallet({
   }
   if (state.step === 'switch') {
     return (
-      <Screen
-        kind="pushed"
-        title="Switch accounts"
-        dock={
-          <>
-            <Button onPress={() => void switchAccount()}>Sign out and choose again</Button>
-            <Button kind="secondary" onPress={() => onCancel(null)}>
-              Go back
-            </Button>
-          </>
-        }
-      >
-        <StatusBlock glyph="key" title={`This account doesn’t use ${name}`}>
-          A different account is signed in on this phone. To use {name}, sign out of that account first.
-        </StatusBlock>
-      </Screen>
+      <SheetPage settled title="Switch accounts" onBack={() => onCancel(null)}>
+        <View style={{ gap: 16 }}>
+          <T role="body" tone="fg2">
+            This account doesn’t use {name}. A different account is signed in on this phone. To use {name}, sign out of
+            that account first.
+          </T>
+          <Button onPress={() => void switchAccount()}>Sign out and choose again</Button>
+        </View>
+      </SheetPage>
     )
   }
   if (state.step !== 'confirm') {
     return (
-      <Screen kind="pushed" title="Connect wallet">
-        <View accessibilityState={{ busy: true }}>
-          <StatusBlock
-            glyph="spinner-gap"
-            title={state.step === 'creating' ? 'Getting your wallet' : `Opening ${name}`}
-          >
+      <SheetPage
+        settled
+        title={state.step === 'creating' ? 'Getting your wallet' : `Opening ${name}`}
+        onBack={() => onCancel(null)}
+      >
+        <View accessibilityState={{ busy: true }} style={{ gap: 12, alignItems: 'center', paddingVertical: 20 }}>
+          <Icon name="spinner-gap" size={28} />
+          <T role="body" tone="fg2" style={{ textAlign: 'center' }}>
             {state.step === 'creating'
               ? 'This takes a few seconds.'
               : `Sign in with ${name} to create or recover your Kanjo wallet.`}
-          </StatusBlock>
+          </T>
         </View>
-      </Screen>
+      </SheetPage>
     )
   }
 
@@ -486,41 +472,31 @@ function CreateWallet({
   }
 
   return (
-    <Screen
-      kind="pushed"
-      title="Your wallet"
-      dock={
-        <>
-          <Button busy={signing} onPress={() => void submit()}>
-            {signing ? 'Signing in' : 'Confirm this address'}
-          </Button>
-          <Button kind="secondary" onPress={() => onCancel(null)}>
-            Use another way
-          </Button>
-        </>
-      }
-    >
+    <SheetPage settled title="Check your address" onBack={() => onCancel(null)}>
       <View style={{ gap: 16 }}>
         {problem ? <Problem>{problem}</Problem> : null}
-        <StatusBlock glyph="key" tone="ember" title="Check your address">
+        <T role="body" tone="fg2">
           If you’ve used Kanjo before, check that this is the address you recognise. Requests and deposits go here.
-        </StatusBlock>
-        <Card>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 10 }}>
-            <Label>Wallet address</Label>
-            <ClusterChip cluster={cluster} />
-          </View>
-          <T role="mono" selectable style={{ paddingHorizontal: 10, paddingBottom: 12 }}>
+        </T>
+        <View style={{ backgroundColor: p.inset, borderRadius: 18, padding: 16 }}>
+          <T role="mono" selectable>
             {state.address}
           </T>
-        </Card>
+        </View>
         <T role="bodySm">
           Use the same {name} account to return to this wallet. You’ll approve each payment separately.
         </T>
-        {!signing ? (
-          <TextButton onPress={() => void switchAccount()}>Sign out and choose another account</TextButton>
-        ) : null}
+        <View style={{ gap: 8 }}>
+          <Button busy={signing} onPress={() => void submit()}>
+            {signing ? 'Signing in' : 'Confirm this address'}
+          </Button>
+          {signing ? null : (
+            <Button kind="plain" onPress={() => void switchAccount()}>
+              Choose another account
+            </Button>
+          )}
+        </View>
       </View>
-    </Screen>
+    </SheetPage>
   )
 }

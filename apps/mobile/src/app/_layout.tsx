@@ -47,7 +47,20 @@ export default function Root() {
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.surface } }}>
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
-              <Stack.Screen name="scan" options={{ presentation: 'fullScreenModal' }} />
+              {/* A page, not a modal: iOS shows everything opened from a modal as a floating card. */}
+              <Stack.Screen name="scan" options={{ animation: 'slide_from_bottom' }} />
+              {/* Sheets over the page that opened them; each draws its own scrim and panel (ui/sheet.tsx). */}
+              {(['connect', 'add', 'receive', 'test-funds'] as const).map((name) => (
+                <Stack.Screen
+                  key={name}
+                  name={name}
+                  options={{
+                    presentation: 'transparentModal',
+                    animation: 'none',
+                    contentStyle: { backgroundColor: 'transparent' },
+                  }}
+                />
+              ))}
             </Stack>
           </KanjoPrivy>
         </PersistQueryClientProvider>

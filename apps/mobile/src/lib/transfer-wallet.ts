@@ -3,6 +3,7 @@ import { WalletProblem, type ClusterId } from '@kanjo/domain'
 import { prefs, useActiveWallet } from '@/lib/prefs'
 import { isSignedIn } from '@/lib/session'
 import { platformWallets } from '@/wallets/platform'
+import { signWithTestWallet } from '@/wallets/test-wallet'
 import { useEmbeddedSolanaWallet } from '@privy-io/expo'
 
 export function useTransferWallet(cluster: ClusterId, payer: string) {
@@ -31,6 +32,11 @@ export function useTransferWallet(cluster: ClusterId, payer: string) {
       checkWallet()
       return (await provider.request({ method: 'signTransaction', params: { transaction: bytes } })).signedTransaction
     }
+    if (device.via === 'test') {
+      const [signed] = await signWithTestWallet(payer, [bytes])
+      checkWallet()
+      return signed!
+    }
     const result = await platformWallets.signTransaction(device, bytes)
     checkWallet()
     return result
@@ -42,6 +48,11 @@ export function useTransferWallet(cluster: ClusterId, payer: string) {
     if (device.via === 'privy') {
       const all: Uint8Array[] = []
       for (const tx of transactions) all.push(await signTransfer(tx))
+      checkWallet()
+      return all
+    }
+    if (device.via === 'test') {
+      const all = await signWithTestWallet(payer, transactions)
       checkWallet()
       return all
     }

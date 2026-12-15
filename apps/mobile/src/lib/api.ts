@@ -20,7 +20,11 @@ import { storage } from './stored'
 
 export { API_URL }
 
-export const api = createApiClient(API_URL, { token: () => session.get()?.token })
+export const api = createApiClient(API_URL, {
+  token: () => session.get()?.token,
+  // Only the token that was refused: a newer sign-in may already have replaced it.
+  onSignedOut: (token) => session.set((current) => (current?.token === token ? null : current)),
+})
 export const queries = createQueries(api)
 
 /** A token or coin logo, served through our image proxy (check 5); never hotlinked. */
@@ -46,10 +50,34 @@ focusManager.setEventListener((setFocused) => {
   return () => subscription.remove()
 })
 
-// Pause queries offline and resume them on reconnect.
-onlineManager.setEventListener((setOnline) =>
-  NetInfo.addEventListener((state) => setOnline(state.isConnected !== false)),
-)
+/**
+ * Pauses queries offline and resumes them on reconnect. The phone can keep saying "no connection" after
+ * the network is back, so its "no" counts only once Kanjo can't be reached either, and is asked again
+ * every few seconds until it can.
+ */
+onlineManager.setEventListener((setOnline) => {
+  let again: ReturnType<typeof setTimeout> | undefined
+  let asked = 0
+  const check = async () => {
+    const mine = ++asked
+    const reached = await Promise.race([
+      fetch(API_URL + '/health').then(
+        () => true,
+        () => false,
+      ),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 4_000)),
+    ])
+    if (mine !== asked) return
+    setOnline(reached)
+    again = reached ? undefined : setTimeout(() => void check(), 5_000)
+  }
+  return NetInfo.addEventListener((state) => {
+    clearTimeout(again)
+    if (state.isConnected === false) return void check()
+    asked += 1
+    setOnline(true)
+  })
+})
 
 /** Query roots whose answers persist: public reads only, never the session. */
 const PERSISTED = new Set(['holdings', 'rates', 'fx', 'markets', 'watch', 'pnl', 'seeker'])

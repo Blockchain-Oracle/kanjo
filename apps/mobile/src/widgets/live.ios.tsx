@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Alert, AppState, Linking } from 'react-native'
 import { useQuery } from '@tanstack/react-query'
 import { parseResponse, type Bill } from '@kanjo/api-client'
@@ -7,7 +7,8 @@ import { api } from '@/lib/api'
 import { LOCALE, prefs, usePrefs } from '@/lib/prefs'
 import { stored } from '@/lib/stored'
 import { useAlertWallet } from '@/lib/alerts'
-import { Button } from '@/ui/parts'
+import { Icon } from '@/ui/marks'
+import { Spread, TextButton } from '@/ui/parts'
 import { T } from '@/ui/text'
 import { settings, useWidgetSettings } from './snapshot'
 import Waiting, { type WaitingState } from './Waiting.ios'
@@ -35,9 +36,9 @@ function content(bill: Bill, at: number): WaitingState {
   const status = paid
     ? 'Payment received'
     : bill.status === 'cancelled'
-      ? 'Request cancelled'
+      ? 'Bill cancelled'
       : bill.status === 'expired'
-        ? 'Request expired'
+        ? 'Bill expired'
         : bill.status === 'open'
           ? 'Waiting for payment'
           : 'Checking payment'
@@ -62,7 +63,8 @@ async function finish(t: Tracking, final?: WaitingState) {
   if (activity) await activity.end(final ? 'default' : 'immediate', final ? { ...final, amount: '' } : undefined)
   forget(t)
 }
-export function TrackRequest({ bill }: { bill: Bill }) {
+/** The bill's rate line, with tracking on the Lock Screen at its end. */
+export function TrackRequest({ bill, children }: { bill: Bill; children: ReactNode }) {
   const wallet = useAlertWallet(),
     current = useTracking(),
     remote = useRegistered()
@@ -99,9 +101,19 @@ export function TrackRequest({ bill }: { bill: Bill }) {
   }
   return (
     <>
-      <Button kind="tonal" glyph="clock" busy={busy} onPress={() => void start()}>
-        {matches ? 'Stop tracking' : current ? 'Track this request instead' : 'Track on Lock Screen'}
-      </Button>
+      <Spread>
+        {children}
+        <TextButton
+          label={matches ? 'Stop tracking on the Lock Screen' : 'Track on Lock Screen'}
+          onPress={() => void start()}
+          style={{ minHeight: 32, paddingVertical: 4, paddingRight: 0 }}
+        >
+          <T role="label" tone="fg">
+            {matches ? 'Stop tracking' : 'Lock Screen'}
+          </T>
+          <Icon name="clock" size={18} />
+        </TextButton>
+      </Spread>
       {matches && current && remote !== current.instance ? (
         <T role="rowSub">Open Kanjo to refresh payment status. Background updates are unavailable.</T>
       ) : null}

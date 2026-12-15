@@ -56,6 +56,7 @@ export default function CashOut() {
     boxShadow: p.name === 'light' ? p.cardShadow : undefined,
   }
   const input = {
+    letterSpacing: 0,
     fontSize: 15,
     fontFamily: FACE[400],
     color: p.fg,
@@ -152,7 +153,7 @@ export default function CashOut() {
                   fontFamily: FACE[500],
                   fontSize: amountSize(d.amount.length, width, 44),
                   fontVariant: ['tabular-nums'],
-                  letterSpacing: -1,
+                  letterSpacing: 0,
                   textAlign: 'center',
                   padding: 0,
                   minHeight: 54,

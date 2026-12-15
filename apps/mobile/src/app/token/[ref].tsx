@@ -3,7 +3,8 @@ import { SwapAssets } from '@/ui/swap-assets'
 import { StockLoan } from '@/ui/loans'
 import { AssetAlert } from '@/ui/asset-alert'
 import { Sheet } from '@/ui/sheet'
-import { setPrefs, useActiveWallet } from '@/lib/prefs'
+import { toMainnet } from '@/lib/network'
+import { useActiveWallet } from '@/lib/prefs'
 import { useInstrument } from '@kanjo/api-client'
 import {
   chartShape,
@@ -14,6 +15,7 @@ import {
   dateTime,
   shortAddress,
   CLUSTERS,
+  isTestWallet,
 } from '@kanjo/domain'
 import { pinMarket } from '@/widgets/snapshot'
 import { router, useLocalSearchParams } from 'expo-router'
@@ -46,7 +48,8 @@ export default function AssetDetail() {
   const view = useView(),
     p = useEmber()
   const wallet = useActiveWallet()
-  const owner = !view.hidden && view.cluster === 'mainnet' && wallet?.cluster === 'mainnet' ? wallet.address : ''
+  const test = isTestWallet(wallet)
+  const owner = !view.hidden && wallet?.cluster === view.cluster ? wallet.address : ''
   const a = useInstrument(queries, ref, view, API_URL, owner)
   const [sheet, show] = useState<null | 'check' | 'swap' | 'tools' | 'alert' | 'buy' | 'sell'>(null)
   const [cursor, setCursor] = useState<number | null>(null)
@@ -61,11 +64,16 @@ export default function AssetDetail() {
   const market = a.mint || a.id
   function trade(side: 'buy' | 'sell', confirmed = false) {
     if (!a.canSwap) return
-    if (view.cluster === 'devnet' && !confirmed) {
+    // Test USDC is free, so buying it is a request for test money.
+    if (a.cash && side === 'buy' && view.cluster === 'devnet' && !confirmed) {
+      router.push(test ? '/add' : '/test-funds')
+      return
+    }
+    if (!a.swapsHere && !confirmed) {
       show(side)
       return
     }
-    if (confirmed) setPrefs({ cluster: 'mainnet' })
+    if (confirmed && !toMainnet(() => show(null))) return
     show(null)
     if (a.cash) router.push(side === 'buy' ? '/card' : '/cash-out')
     else router.push({ pathname: '/trade', params: { mint: a.mint, side } })
@@ -202,14 +210,7 @@ export default function AssetDetail() {
                       <Line y1={0} y2={164} x1={point.x} x2={point.x} stroke={p.fg2} strokeDasharray="3 3" />
                     ) : null}
                     {nowPoint ? (
-                      <Circle
-                        cx={Math.min(width - 5, Math.max(5, nowPoint.x))}
-                        cy={nowPoint.y}
-                        r={5}
-                        fill={p.ember}
-                        stroke={p.surface}
-                        strokeWidth={2}
-                      />
+                      <Circle cx={Math.min(width - 5, Math.max(5, nowPoint.x))} cy={nowPoint.y} r={5} fill={p.ember} />
                     ) : null}
                   </Svg>
                   <T role="credit">{narrow ? 'Magnified scale · less than 1% between high and low' : chartLabel}</T>
@@ -354,7 +355,9 @@ export default function AssetDetail() {
                 Trading uses real funds on Mainnet. Your Devnet balance stays separate. You’ll review the quote before
                 signing.
               </T>
-              <Button onPress={() => trade(sheet === 'sell' ? 'sell' : 'buy', true)}>Switch to Mainnet</Button>
+              <Button onPress={() => trade(sheet === 'sell' ? 'sell' : 'buy', true)}>
+                {test ? 'Use your own wallet' : 'Switch to Mainnet'}
+              </Button>
               <Button kind="secondary" onPress={() => show(null)}>
                 Stay on Devnet
               </Button>

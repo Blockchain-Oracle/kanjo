@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Icon } from './marks'
 import { Pressable, TextInput, View, useWindowDimensions } from 'react-native'
-import { mix, useEmber } from '@/lib/theme'
+import { useEmber } from '@/lib/theme'
 import { useView } from '@/lib/view'
 import type { useTradeTicket } from '@/lib/trade'
 import { T, FACE } from './text'
@@ -20,7 +20,6 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
   const hasFunds = !!balance && Number(t.available) > 0
 
   function portion(percent: number) {
-    const max = percent === 100
     return (
       <Pressable
         key={percent}
@@ -38,14 +37,14 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
       >
         <View
           style={{
-            backgroundColor: max ? mix(p.ember, 14) : p.inset,
+            backgroundColor: p.inset,
             borderRadius: 18,
             paddingVertical: 10,
             paddingHorizontal: 8,
           }}
         >
           <T role="rowSub" tone="fg" style={{ textAlign: 'center' }}>
-            {max ? 'Max' : percent + '%'}
+            {percent === 100 ? 'Max' : percent + '%'}
           </T>
         </View>
       </Pressable>
@@ -127,7 +126,7 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
               fontFamily: FACE[500],
               color: p.fg,
               fontVariant: ['tabular-nums'],
-              letterSpacing: -0.7,
+              letterSpacing: 0,
               fontSize: Math.max(
                 14,
                 Math.min(
@@ -200,7 +199,7 @@ export function Pair({ t, flip, pick }: { t: Ticket; flip: () => void; pick: (as
       {panel(true)}
       {hasFunds && (
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
-          {t.presets && [25, 50, 75].map(portion)}
+          {[25, 50, 75].map(portion)}
           {portion(100)}
         </View>
       )}

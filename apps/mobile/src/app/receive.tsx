@@ -1,23 +1,20 @@
-import { receivingAddress } from '@kanjo/domain'
+import { isTestWallet, receivingAddress } from '@kanjo/domain'
 import * as Clipboard from 'expo-clipboard'
+import { router } from 'expo-router'
 import { useState } from 'react'
 import { Share, View } from 'react-native'
 import { useActiveWallet, usePrefs } from '@/lib/prefs'
-import { useEmber } from '@/lib/theme'
-import { Button, Card, ClusterChip } from '@/ui/parts'
+import { Button } from '@/ui/parts'
 import { QR } from '@/ui/qr'
-import { KanjoMark } from '@/ui/marks'
-import { Screen } from '@/ui/screen'
+import { SheetPage } from '@/ui/sheet'
 import { T } from '@/ui/text'
 
 export default function Receive() {
   const { cluster } = usePrefs()
   const wallet = useActiveWallet()
-  const info = receivingAddress(wallet?.address, cluster)
-  const p = useEmber()
+  const info = receivingAddress(wallet?.address, cluster, isTestWallet(wallet))
   const [status, setStatus] = useState<{ address: string; message: string } | null>(null)
   const message = status?.address === info?.address ? status?.message : ''
-  const connect = { pathname: '/connect' as const, params: { then: '/receive' } }
   async function copy() {
     if (!info) return
     try {
@@ -28,32 +25,30 @@ export default function Receive() {
     }
   }
   return (
-    <Screen paper kind="pushed" title="Receive" actions={<ClusterChip cluster={cluster} short />}>
+    <SheetPage title="Receive">
       {info ? (
-        <View style={{ alignSelf: 'center', width: '100%', maxWidth: 440, gap: 15 }}>
-          <Card style={{ alignItems: 'center' }}>
-            <KanjoMark size={30} />
-            <T role="title" style={{ textAlign: 'center' }}>
-              {info.caption}
-            </T>
+        <View style={{ gap: 14 }}>
+          <T role="body" tone="fg2">
+            {info.instruction}
+          </T>
+          <View style={{ alignItems: 'center', gap: 14, paddingVertical: 6 }}>
             <QR url={info.address} label={'QR for ' + info.address + ' on ' + info.network} />
-            <T role="mono" selectable style={{ textAlign: 'center', maxWidth: 254, alignSelf: 'center' }}>
+            <T role="mono" selectable style={{ textAlign: 'center', maxWidth: 254 }}>
               {info.address}
             </T>
-          </Card>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
             <Button
-              style={{ flexGrow: 1 }}
+              style={{ flex: 1 }}
               glyph={message === 'Address copied' ? 'check' : 'copy'}
               kind="tonal"
               onPress={() => void copy()}
             >
-              Copy
+              {message === 'Address copied' ? 'Copied' : 'Copy'}
             </Button>
             <Button
-              style={{ flexGrow: 1 }}
+              style={{ flex: 1 }}
               glyph="share-network"
-              kind="primary"
               onPress={() =>
                 void Share.share({ message: info.share }).catch(() =>
                   setStatus({ address: info.address, message: 'Could not share. Copy the address instead.' }),
@@ -63,28 +58,27 @@ export default function Receive() {
               Share
             </Button>
           </View>
-          {!!message && (
+          {!!message && message !== 'Address copied' && (
             <T role="bodySm" accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>
               {message}
             </T>
           )}
-          <View style={{ backgroundColor: p.inset, padding: 16, borderRadius: 18, gap: 6 }}>
-            <T role="rowTitle">{info.instruction}</T>
-            <T role="bodySm" tone="fg2">
+          {info.networkNote ? (
+            <T role="bodySm" style={{ textAlign: 'center' }}>
               {info.networkNote}
             </T>
-          </View>
-          <Button kind="secondary" href={connect}>
-            Choose another wallet
-          </Button>
+          ) : null}
         </View>
       ) : (
         <View style={{ gap: 14 }}>
-          <T role="title">Choose a receiving wallet</T>
-          <T role="bodySm">Set up or select a wallet to show its address and QR code.</T>
-          <Button href={connect}>Set up wallet</Button>
+          <T role="body" tone="fg2">
+            Connect a wallet to show its address and QR code.
+          </T>
+          <Button onPress={() => router.replace({ pathname: '/connect', params: { then: '/receive' } })}>
+            Connect wallet
+          </Button>
         </View>
       )}
-    </Screen>
+    </SheetPage>
   )
 }

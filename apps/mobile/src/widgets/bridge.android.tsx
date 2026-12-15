@@ -12,6 +12,7 @@ import {
   type WidgetInfo,
 } from 'react-native-android-widget'
 import { resolveTheme } from '../lib/prefs'
+import { geckoMark } from './art'
 import { cached, identity, update, type Snapshot } from './snapshot'
 
 const names = ['KanjoBalance', 'KanjoWide', 'KanjoMarket']
@@ -116,7 +117,10 @@ function layout(data: Snapshot, info: WidgetInfo, mode: 'dark' | 'light') {
         </FlexWidget>
         <FlexWidget style={{ width: 'match_parent', flexDirection: 'column', flexGap: short ? 1 : 3 }}>
           {stamp ? text((stale ? 'Stale · ' : '') + stamp, short ? 10 : 11, false, true) : null}
-          {text(credit, 10, false, true, COINGECKO_CREDIT_URL)}
+          <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 3, width: 'match_parent' }}>
+            <ImageWidget image={geckoMark} imageWidth={11} imageHeight={11} />
+            <FlexWidget style={{ flex: 1 }}>{text(credit, 10, false, true, COINGECKO_CREDIT_URL)}</FlexWidget>
+          </FlexWidget>
         </FlexWidget>
       </FlexWidget>
 

@@ -17,10 +17,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { api, API_URL } from '@/lib/api'
 import { APP_ORIGIN } from '@/lib/config'
+import { toMainnet } from '@/lib/network'
 import { LOCALE, setPrefs, usePrefs } from '@/lib/prefs'
 import { useEmber } from '@/lib/theme'
 import { Icon } from '@/ui/marks'
-import { Button, PriceCredit, Chip, MoneyDisplay, Stack, Spread } from '@/ui/parts'
+import { Button, PriceCredit, ClusterChip, Moment, MoneyDisplay, Stack, Spread } from '@/ui/parts'
 import { ReadTag, ScanAction } from '@/ui/tap'
 import { Sheet } from '@/ui/sheet'
 import { FACE, T } from '@/ui/text'
@@ -64,10 +65,11 @@ export default function Scanner() {
   const camera = permission?.granted && !unavailable
   const scanning = focused && active && camera && !s.code && !tapping && !reading && !paste
   const size = Math.min(
-    width * 0.76,
-    Math.max(104, (height - insets.top - insets.bottom - (camera ? 370 : 425)) * 0.94),
-    370,
+    240,
+    (width - (width < 360 ? 32 : 44)) * 0.8,
+    Math.max(104, height - insets.top - insets.bottom - 380),
   )
+  const dismiss = () => (router.canGoBack() ? router.back() : router.replace('/'))
   const close = () => {
     s.close()
     setCopied(false)
@@ -123,7 +125,7 @@ export default function Scanner() {
   }
   const { bill, token } = s
   return (
-    <View style={{ flex: 1, backgroundColor: '#111110' }}>
+    <View style={{ flex: 1, backgroundColor: camera ? '#191918' : p.surface }}>
       {scanning && (
         <CameraView
           style={StyleSheet.absoluteFill}
@@ -137,86 +139,94 @@ export default function Scanner() {
           }}
         />
       )}
+      <View
+        style={{
+          paddingTop: insets.top,
+          paddingHorizontal: width < 360 ? 14 : 20,
+          backgroundColor: camera ? '#191918' : p.surface,
+        }}
+      >
+        <Spread style={{ height: 46 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={camera ? 'Back' : 'Close scanner'}
+            hitSlop={10}
+            onPress={dismiss}
+          >
+            <Icon name="arrow-left" size={24} color={camera ? 'white' : p.fg} />
+          </Pressable>
+          <ClusterChip cluster={cluster} short camera={!!camera} />
+        </Spread>
+      </View>
       <ScrollView
         contentContainerStyle={{
           flexGrow: 1,
-          gap: 16,
-          paddingTop: insets.top + 8,
-          paddingBottom: Math.max(18, insets.bottom),
+          gap: camera ? 26 : 16,
+          paddingTop: camera ? 20 : 10,
+          paddingBottom: insets.bottom + (camera ? 48 : 16),
           paddingHorizontal: width < 360 ? 14 : 20,
-          backgroundColor: '#00000040',
-          justifyContent: 'space-between',
+          backgroundColor: camera ? '#00000040' : p.surface,
         }}
       >
-        <Spread>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close scanner"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-            style={styles.chip}
-          >
-            <Icon name="x" size={23} color="white" />
-          </Pressable>
-          {cluster === 'devnet' ? (
-            <Chip tone="test">Test money</Chip>
-          ) : (
-            <T role="label" style={[styles.white, scanning && styles.overVideo]}>
-              {s.network}
+        {camera ? (
+          <>
+            <Spread>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close scanner"
+                onPress={dismiss}
+                style={styles.chip}
+              >
+                <Icon name="x" size={23} color="white" />
+              </Pressable>
+              <Pressable
+                accessibilityRole="switch"
+                accessibilityLabel="Torch"
+                accessibilityState={{ checked: torch }}
+                style={styles.chip}
+                onPress={() => setTorch((t) => !t)}
+              >
+                <Icon name="lightning" color={torch ? '#ffdf7a' : 'white'} size={23} />
+              </Pressable>
+            </Spread>
+            <T role="page" style={styles.white}>
+              {s.code ? 'Found it' : 'Pay'}
             </T>
-          )}
-          {camera ? (
-            <Pressable
-              accessibilityRole="switch"
-              accessibilityLabel="Torch"
-              accessibilityState={{ checked: torch }}
-              style={styles.chip}
-              onPress={() => setTorch((t) => !t)}
-            >
-              <T role="action" style={styles.white}>
-                {torch ? 'Torch off' : 'Torch'}
-              </T>
-            </Pressable>
-          ) : (
-            <View style={{ width: 48 }} />
-          )}
-        </Spread>
-        <Stack gap={18} style={{ alignItems: 'center' }}>
-          <T role="sheet" style={[styles.white, scanning && styles.overVideo, { maxWidth: 315 }]}>
-            {s.code ? 'Found it' : blocked ? 'Camera access is off' : unavailable ? 'Camera unavailable' : 'Pay'}
-          </T>
-          <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-            {corners.map((c) => (
-              <View key={c} style={[styles.corner, styles[c], { borderColor: '#fff' }]} />
-            ))}
-            {!camera && !s.code && <Icon name="scan" size={Math.min(size / 4, 56)} color="white" />}
-          </View>
-          {camera && !s.code && (
-            <T role="small" style={[styles.white, styles.overVideo]}>
-              Scan a bill, wallet or token
+            <View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: size, height: size }}>
+                {corners.map((c) => (
+                  <View key={c} style={[styles.corner, styles[c]]} />
+                ))}
+              </View>
+            </View>
+            <T role="bodySm" style={styles.white}>
+              Scan a bill or counter
             </T>
-          )}
-          {!camera && !s.code && (
-            <T role="small" style={styles.white}>
-              {unavailable ? 'Use a photo or paste a link.' : 'Allow camera access to scan a QR code.'}
-            </T>
-          )}
-          {!camera && !unavailable && (
-            <Button onPress={() => void cameraAccess()}>{blocked ? 'Allow in Settings' : 'Use camera'}</Button>
-          )}
-        </Stack>
+          </>
+        ) : (
+          <Moment glyph="scan" title={blocked ? 'Camera access is off' : unavailable ? 'Camera unavailable' : 'Pay'}>
+            {blocked
+              ? 'Allow the camera in Settings or use another way to pay.'
+              : unavailable
+                ? 'Use a photo or paste a link.'
+                : 'Allow camera access to scan a QR code.'}
+          </Moment>
+        )}
         <Stack gap={10}>
           {!!s.message && !paste && (
-            <T role="small" style={[styles.white, scanning && styles.overVideo]} accessibilityLiveRegion="polite">
+            <T role="small" style={camera && [styles.white, styles.overVideo]} accessibilityLiveRegion="polite">
               {s.message}
             </T>
           )}
           <ReadTag
+            camera={!!camera}
             disabled={reading || !!s.code || paste}
             onRead={inspect}
             onBusy={setTapping}
             paste={
               <ScanAction
-                glyph="clipboard-text"
+                camera={!!camera}
+                glyph="link"
                 disabled={reading || tapping}
                 onPress={() => {
                   setTorch(false)
@@ -228,12 +238,20 @@ export default function Scanner() {
               </ScanAction>
             }
             photo={
-              <ScanAction glyph="image" disabled={reading || tapping} onPress={() => void choosePhoto()}>
+              <ScanAction
+                camera={!!camera}
+                glyph="image"
+                disabled={reading || tapping}
+                onPress={() => void choosePhoto()}
+              >
                 {reading ? 'Reading…' : 'Photo'}
               </ScanAction>
             }
           />
         </Stack>
+        {!camera && !unavailable && (
+          <Button onPress={() => void cameraAccess()}>{blocked ? 'Open Settings' : 'Use camera'}</Button>
+        )}
       </ScrollView>
       <Sheet
         open={paste || !!s.code}
@@ -256,6 +274,7 @@ export default function Scanner() {
               accessibilityLabel="Payment link or Solana address"
               onSubmitEditing={() => inspect(s.input)}
               style={{
+                letterSpacing: 0,
                 paddingHorizontal: 16,
                 borderRadius: 18,
                 backgroundColor: p.inset,
@@ -306,7 +325,8 @@ export default function Scanner() {
                 {s.switchTo && (
                   <Button
                     onPress={() => {
-                      if (s.switchTo) setPrefs({ cluster: s.switchTo })
+                      if (s.switchTo === 'mainnet') toMainnet()
+                      else setPrefs({ cluster: 'devnet' })
                     }}
                   >
                     {s.switchLabel}
@@ -381,7 +401,7 @@ const styles = StyleSheet.create({
   },
   white: { color: 'white', textAlign: 'center', textShadowColor: '#0008', textShadowRadius: 5 },
   chip: {
-    backgroundColor: '#30302eed',
+    backgroundColor: '#30302e',
     minWidth: 48,
     minHeight: 50,
     paddingHorizontal: 14,
@@ -389,9 +409,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  corner: { position: 'absolute', width: 48, height: 48 },
-  tl: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 18 },
-  tr: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 18 },
-  bl: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 18 },
-  br: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 18 },
+  corner: { position: 'absolute', width: 44, height: 44, borderColor: '#fff' },
+  tl: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 16 },
+  tr: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 16 },
+  bl: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 16 },
+  br: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 16 },
 })

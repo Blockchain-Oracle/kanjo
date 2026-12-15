@@ -70,7 +70,7 @@ export function BasketOrder(props: OrderProps) {
               {g.result ? <T role="bodySm">{g.result}</T> : null}
               {g.signature ? (
                 <TextButton onPress={() => void Linking.openURL(CLUSTERS.mainnet.explorerTx(g.signature!))}>
-                  View on Solana Explorer ↗
+                  {'View on Solana ↗\uFE0E'}
                 </TextButton>
               ) : null}
             </View>
@@ -148,6 +148,7 @@ export function BasketOrder(props: OrderProps) {
                 placeholder={t.action === 'buy' ? t.min + ' minimum' : '25–100'}
                 placeholderTextColor={p.fg2}
                 style={{
+                  letterSpacing: 0,
                   minHeight: 56,
                   fontSize: Math.min(width < 360 ? 26 : 30, amountSize(t.amount.length, width, 56)),
                   fontVariant: ['tabular-nums'],

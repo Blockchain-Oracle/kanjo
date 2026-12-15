@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
-import { setPrefs, useActiveWallet } from '@/lib/prefs'
+import { useActiveWallet } from '@/lib/prefs'
 import { useSwapAssets } from '@kanjo/api-client'
+import { CLUSTERS } from '@kanjo/domain'
 import { Pressable, TextInput, View } from 'react-native'
 import { queries } from '@/lib/api'
 import { useView } from '@/lib/view'
@@ -8,6 +9,7 @@ import { useEmber } from '@/lib/theme'
 import { Icon } from './marks'
 import { Sheet } from './sheet'
 import { Button, Logo, PriceCredit, TextButton } from './parts'
+import { MainnetButton } from './preferences'
 import { T, FACE } from './text'
 type Props = {
   picking?: 'pay' | 'receive'
@@ -21,9 +23,10 @@ type Props = {
 export function SwapAssets({ source, symbol, amount, select, close, picking, currentMint }: Props) {
   const view = useView()
   const wallet = useActiveWallet()
-  const owner = view.cluster === 'mainnet' && !view.hidden && wallet?.cluster === 'mainnet' ? wallet.address : ''
-  const a = useSwapAssets(queries, source, select, picking === 'pay', currentMint, owner, view.locale)
+  const owner = !view.hidden && wallet?.cluster === view.cluster ? wallet.address : ''
+  const a = useSwapAssets(queries, view.cluster, source, select, picking === 'pay', currentMint, owner, view.locale)
   const balance = owner ? amount : null
+  const network = CLUSTERS[view.cluster].label
   const grouped = !!owner && a.assets[0]?.balance != null
   const status =
     a.error ||
@@ -45,10 +48,10 @@ export function SwapAssets({ source, symbol, amount, select, close, picking, cur
       onClose={close}
       locked={a.busy}
     >
-      {view.cluster === 'devnet' ? (
+      {!a.open ? (
         <View style={{ gap: 14 }}>
           <T role="bodySm">Swaps use real funds on Mainnet. Your Devnet balance stays separate.</T>
-          <Button onPress={() => setPrefs({ cluster: 'mainnet' })}>Switch to Mainnet</Button>
+          <MainnetButton leave={close} />
           <Button kind="secondary" onPress={close}>
             Stay on Devnet
           </Button>
@@ -57,7 +60,7 @@ export function SwapAssets({ source, symbol, amount, select, close, picking, cur
         <View style={{ gap: 10 }}>
           {balance != null ? (
             <T role="rowSub">
-              Mainnet · Balance {balance} {symbol}
+              {network} · Balance {balance} {symbol}
             </T>
           ) : null}
           <TextInput
@@ -70,6 +73,7 @@ export function SwapAssets({ source, symbol, amount, select, close, picking, cur
             value={a.text}
             onChangeText={a.setText}
             style={{
+              letterSpacing: 0,
               minHeight: 50,
               borderRadius: 18,
               paddingHorizontal: 16,
@@ -81,9 +85,9 @@ export function SwapAssets({ source, symbol, amount, select, close, picking, cur
           />
           <T role={grouped ? 'rowSub' : 'rowTitle'}>
             {picking
-              ? 'Mainnet · ' + (picking === 'pay' ? 'Receive ' : 'Pay ') + symbol
+              ? network + ' · ' + (picking === 'pay' ? 'Receive ' : 'Pay ') + symbol
               : balance == null
-                ? 'You receive · Mainnet'
+                ? 'You receive · ' + network
                 : 'You receive'}
           </T>
           {status ? (

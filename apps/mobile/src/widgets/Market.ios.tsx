@@ -16,6 +16,7 @@ function Market(
   data: Pick<
     Snapshot,
     | 'logo'
+    | 'gecko'
     | 'trend'
     | 'theme'
     | 'market'
@@ -72,11 +73,14 @@ function Market(
       <Text modifiers={[font({ size: 10 }), foregroundStyle(mute), lineLimit(1), minimumScaleFactor(0.6)]}>
         {(data.marketStale ? 'Stale · ' : '') + (data.marketStamp ?? '')}
       </Text>
-      <Link
-        label="Prices by CoinGecko"
-        destination="https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral"
-        modifiers={[font({ size: 10 }), foregroundStyle(mute), lineLimit(1), minimumScaleFactor(0.6)]}
-      />
+      <HStack spacing={3}>
+        {data.gecko ? <Image uiImage={data.gecko} modifiers={[resizable(), frame({ width: 11, height: 11 })]} /> : null}
+        <Link
+          label="Prices by CoinGecko"
+          destination="https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral"
+          modifiers={[font({ size: 10 }), foregroundStyle(mute), lineLimit(1), minimumScaleFactor(0.6)]}
+        />
+      </HStack>
     </VStack>
   )
 }

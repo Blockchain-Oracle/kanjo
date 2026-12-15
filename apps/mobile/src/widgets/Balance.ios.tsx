@@ -128,11 +128,16 @@ function Balance(data: Snapshot, env: WidgetEnvironment) {
             {at}
           </Text>
         ) : null}
-        <Link
-          destination="https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral"
-          label="Prices by CoinGecko"
-          modifiers={[font({ size: 10 }), foregroundStyle(mute), lineLimit(1), minimumScaleFactor(0.65)]}
-        />
+        <HStack spacing={3}>
+          {data.gecko ? (
+            <Image uiImage={data.gecko} modifiers={[resizable(), frame({ width: 11, height: 11 })]} />
+          ) : null}
+          <Link
+            destination="https://www.coingecko.com/?utm_source=kanjo&utm_medium=referral"
+            label="Prices by CoinGecko"
+            modifiers={[font({ size: 10 }), foregroundStyle(mute), lineLimit(1), minimumScaleFactor(0.65)]}
+          />
+        </HStack>
       </VStack>
       {wide ? <Divider /> : null}
       {wide ? (

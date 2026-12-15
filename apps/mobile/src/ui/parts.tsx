@@ -8,6 +8,7 @@ import {
   shortAddress,
   type ClusterId,
   type FiatCurrency,
+  isTestWallet,
 } from '@kanjo/domain'
 import type { PayMarkName } from '@kanjo/tokens'
 import * as Clipboard from 'expo-clipboard'
@@ -28,6 +29,7 @@ import {
 
 import { imageUrl } from '@/lib/api'
 import { clusterName } from '@/lib/format'
+import { useActiveWallet } from '@/lib/prefs'
 import { EASE, mix, useEmber } from '@/lib/theme'
 
 import { Icon, PayMarks, type IconName } from './marks'
@@ -36,7 +38,7 @@ import { FACE, T } from './text'
 /** The four tabs live once, under every pushed screen: going to one goes back to it, never stacks another. */
 const TAB_PATHS = new Set(['/', '/get-paid', '/explore', '/activity', '/you'])
 export const go = (href: Href) =>
-  typeof href === 'string' && TAB_PATHS.has(href) ? router.dismissTo(href) : router.push(href)
+  typeof href === 'string' && TAB_PATHS.has(href.split('?')[0]!) ? router.dismissTo(href) : router.push(href)
 
 // ---------- layout ----------
 
@@ -119,6 +121,76 @@ export function SectionHead({ title, action }: { title: string; action?: ReactNo
   )
 }
 
+export function SectionLink({
+  title,
+  onPress,
+  label,
+  chevron = true,
+}: {
+  title: string
+  onPress: () => void
+  label?: string
+  chevron?: boolean
+}) {
+  const p = useEmber()
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label ?? title} onPress={onPress} hitSlop={7}>
+      <Spread style={{ minHeight: 27 }}>
+        <T role="title" accessibilityRole="header">
+          {title}
+        </T>
+        {chevron && <Icon name="caret-right" size={18} color={p.fg2} />}
+      </Spread>
+    </Pressable>
+  )
+}
+
+export function Moment({
+  glyph,
+  title,
+  children,
+  tone,
+}: {
+  glyph: IconName
+  title: string
+  children: string
+  tone?: 'paid'
+}) {
+  const p = useEmber()
+  return (
+    <View
+      style={{
+        flexGrow: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingVertical: 30,
+        paddingHorizontal: 6,
+        gap: 12,
+      }}
+    >
+      <View
+        style={{
+          width: 76,
+          height: 76,
+          borderRadius: 38,
+          backgroundColor: tone === 'paid' ? p.volt : p.inset,
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: 8,
+        }}
+      >
+        <Icon name={glyph} size={32} color={tone === 'paid' ? p.voltInk : p.fg} />
+      </View>
+      <T role="page" accessibilityRole="header" style={{ fontSize: 30, textAlign: 'center' }}>
+        {title}
+      </T>
+      <T role="bodySm" style={{ textAlign: 'center', maxWidth: 280 }}>
+        {children}
+      </T>
+    </View>
+  )
+}
+
 export function SeeAll({ text = 'See all', href }: { text?: string; href: Href }) {
   const p = useEmber()
   return (
@@ -130,22 +202,13 @@ export function SeeAll({ text = 'See all', href }: { text?: string; href: Href }
 }
 
 export function Change({ value, locale }: { value: number | null | undefined; locale: string }) {
-  const p = useEmber()
   const result = changeText(value, locale)
-  if (!result)
-    return (
-      <T role="rowSub" tone="fg3">
-        No change data
-      </T>
-    )
-  const color = result.direction === 'up' ? p.up : p.down
+  if (!result) return null
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }} accessibilityLabel={result.label}>
-      <Icon name={result.direction === 'up' ? 'arrow-up' : 'arrow-down'} size={14} color={color} />
-      <T role="rowSub" style={{ color }} tnum>
-        {result.text}
-      </T>
-    </View>
+    <T role="rowSub" accessibilityLabel={result.label} tnum>
+      {{ up: '+', down: '−', flat: '' }[result.direction]}
+      {result.text}
+    </T>
   )
 }
 
@@ -206,7 +269,7 @@ export function MoneyDisplay({
           style={{
             fontSize: size * 0.61,
             lineHeight: Math.ceil(size * 0.69),
-            letterSpacing: -0.03 * size,
+            letterSpacing: -0.035 * 0.61 * size,
             marginTop: 0.05 * size,
           }}
         >
@@ -223,17 +286,22 @@ export function Amount({
   locale,
   hidden = false,
   ariaPrefix = '',
+  entry = false,
+  decimals = 2,
 }: {
   value: number | null
   currency: FiatCurrency
   locale: string
   hidden?: boolean
   ariaPrefix?: string
+  entry?: boolean
+  decimals?: number
 }) {
   if (hidden) return <MoneyDisplay text="••••" label="Balance hidden" />
   if (value == null) return <MoneyDisplay text="Unavailable" label={ariaPrefix + 'unavailable'} />
-  const parts = amountParts(value, { currency, locale })
-  return <RollingAmount text={parts.symbol + parts.whole} decimals={parts.decimals} label={ariaPrefix + parts.label} />
+  const parts = amountParts(value, { currency, locale, decimals })
+  const figure = { text: parts.symbol + parts.whole, decimals: parts.decimals, label: ariaPrefix + parts.label }
+  return entry ? <MoneyDisplay {...figure} center /> : <RollingAmount {...figure} />
 }
 
 type Figure = { text: string; decimals: string; label: string }
@@ -292,10 +360,19 @@ export function Chip({
   children: ReactNode
   glyph?: IconName
   style?: StyleProp<ViewStyle>
-  tone?: 'test' | 'paid'
+  tone?: 'test' | 'paid' | 'network' | 'camera'
 }) {
   const p = useEmber()
-  const color = tone === 'test' ? p.testInk : tone === 'paid' ? p.voltInk : p.fg
+  const color =
+    tone === 'test'
+      ? p.testInk
+      : tone === 'paid'
+        ? p.voltInk
+        : tone === 'network'
+          ? p.fg2
+          : tone === 'camera'
+            ? 'white'
+            : p.fg
   return (
     <View
       style={[
@@ -308,24 +385,38 @@ export function Chip({
           paddingLeft: glyph ? 8 : 10,
           paddingRight: 10,
           borderRadius: 999,
-          backgroundColor: tone === 'test' ? p.test : tone === 'paid' ? p.volt : p.inset,
+          backgroundColor:
+            tone === 'test' ? p.test : tone === 'paid' ? p.volt : tone === 'camera' ? '#30302e' : p.inset,
         },
         style,
       ]}
     >
       {glyph ? <Icon name={glyph} size={14} color={color} /> : null}
-      <T role="label" style={{ color, flexShrink: 1 }}>
+      <T role="label" style={{ color, flexShrink: 1, fontSize: tone === 'network' || tone === 'camera' ? 12 : 13 }}>
         {children}
       </T>
     </View>
   )
 }
 
-export function ClusterChip({ cluster, short = false }: { cluster: ClusterId; short?: boolean }) {
+export function ClusterChip({
+  cluster,
+  short = false,
+  camera = false,
+}: {
+  cluster: ClusterId
+  short?: boolean
+  camera?: boolean
+}) {
+  const wallet = useActiveWallet()
   return cluster === 'devnet' ? (
-    <Chip tone="test">Test money</Chip>
+    <Chip tone="test" style={{ paddingVertical: 6, paddingHorizontal: 11 }}>
+      {wallet && !isTestWallet(wallet) ? 'Devnet' : 'Test money'}
+    </Chip>
   ) : (
-    <Chip>{short ? 'Mainnet' : 'Solana Mainnet'}</Chip>
+    <Chip tone={camera ? 'camera' : 'network'} style={{ paddingVertical: 6, paddingHorizontal: 11 }}>
+      {short ? 'Mainnet' : 'Solana Mainnet'}
+    </Chip>
   )
 }
 
@@ -383,18 +474,32 @@ export function Logo({ src, symbol, size = 40 }: { src: string | null | undefine
     )
   }
   return (
-    <Image
-      source={{ uri: url }}
-      onError={() => setFailed(url)}
-      style={{ width: size, height: size, borderRadius: 999, backgroundColor: p.inset }}
-      accessibilityIgnoresInvertColors
-    />
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: 999,
+        overflow: 'hidden',
+        alignItems: 'center',
+        justifyContent: 'center',
+        // Solana's own icon is its mark on black; CoinGecko serves the mark alone.
+        backgroundColor: symbol === 'SOL' ? '#000' : p.inset,
+      }}
+    >
+      <Image
+        source={{ uri: url }}
+        onError={() => setFailed(url)}
+        style={{ width: symbol === 'SOL' ? '72%' : '100%', height: symbol === 'SOL' ? '72%' : '100%' }}
+        accessibilityIgnoresInvertColors
+      />
+    </View>
   )
 }
 
 // ---------- buttons ----------
 
-type ButtonKind = 'primary' | 'secondary' | 'tonal'
+/** `plain` is the board's second action under a button: text only, at full width. */
+type ButtonKind = 'primary' | 'secondary' | 'tonal' | 'plain'
 
 export function Button({
   children,
@@ -430,15 +535,16 @@ export function Button({
     (child) => child == null || typeof child === 'boolean' || typeof child === 'string' || typeof child === 'number',
   )
   const raisedTonal = kind === 'tonal' && onInset && !off
-  const bg = off
-    ? p.inset
-    : kind === 'primary'
-      ? p.ember
-      : raisedTonal
-        ? p.raised
-        : kind === 'tonal'
-          ? p.inset
-          : 'transparent'
+  const bg =
+    off && kind !== 'plain'
+      ? p.inset
+      : kind === 'primary'
+        ? p.ember
+        : raisedTonal
+          ? p.raised
+          : kind === 'tonal'
+            ? p.inset
+            : 'transparent'
   const fg = off ? p.fg3 : kind === 'primary' ? p.emberInk : p.fg
   return (
     <Pressable
@@ -521,12 +627,14 @@ export function TextButton({
   color,
   style,
   label,
+  disabled = false,
 }: {
   children: ReactNode
   onPress: () => void
   color?: string
   style?: StyleProp<ViewStyle>
   label?: string
+  disabled?: boolean
 }) {
   const p = useEmber()
   const items = Array.isArray(children) ? children : [children]
@@ -534,6 +642,8 @@ export function TextButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={[
         {
@@ -563,18 +673,37 @@ export function TextButton({
 }
 
 /** A copy button that confirms with a check (and "Copied" for screen readers). */
-export function CopyButton({ text, label = 'Copy address' }: { text: string; label?: string }) {
+export function CopyButton({
+  text,
+  label = 'Copy address',
+  caption,
+}: {
+  text: string
+  label?: string
+  caption?: string
+}) {
   const p = useEmber()
   const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied || !caption) return
+    const clear = setTimeout(() => setCopied(false), 1600)
+    return () => clearTimeout(clear)
+  }, [copied, caption])
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={copied ? 'Copied' : label}
-      hitSlop={14}
+      hitSlop={caption ? 4 : 14}
       onPress={() => void Clipboard.setStringAsync(text).then(() => setCopied(true))}
-      style={{ paddingLeft: 6 }}
+      style={{ paddingLeft: caption ? 0 : 6 }}
     >
-      <Icon name={copied ? 'check' : 'copy'} size={14} color={p.fg2} />
+      {caption ? (
+        <T role="rowSub" numberOfLines={1}>
+          {copied ? 'Copied' : caption}
+        </T>
+      ) : (
+        <Icon name={copied ? 'check' : 'copy'} size={14} color={p.fg2} />
+      )}
     </Pressable>
   )
 }
@@ -751,15 +880,30 @@ export function SkeletonRows({ count = 3 }: { count?: number }) {
 
 // ---------- credits ----------
 
+/** A sentence that names CoinGecko, with CoinGecko's own mark in front of the name. */
+export const gecko = (text: string): ReactNode =>
+  text
+    .split('CoinGecko')
+    .flatMap((part, i) =>
+      i
+        ? [
+            <Image key={i} source={require('@kanjo/tokens/coingecko.png')} style={{ width: 14, height: 14 }} />,
+            '\u00A0CoinGecko' + part,
+          ]
+        : [part],
+    )
+
 export function CreditLink({ url, children }: { url: string; children: string }) {
   return (
-    <T
-      role="credit"
-      accessibilityRole="link"
-      onPress={() => void Linking.openURL(url)}
-      style={{ textDecorationLine: 'underline' }}
-    >
-      {children}
+    <T role="credit" accessibilityRole="link" onPress={() => void Linking.openURL(url)}>
+      {url === COINGECKO_CREDIT_URL ? (
+        <>
+          <Image source={require('@kanjo/tokens/coingecko.png')} style={{ width: 14, height: 14 }} />{' '}
+        </>
+      ) : null}
+      <T role="credit" style={{ textDecorationLine: 'underline' }}>
+        {children}
+      </T>
     </T>
   )
 }
@@ -797,7 +941,8 @@ export function PriceCredit({
 export function TerminalCredit({ at, locale }: { at: string | number | null | undefined; locale: string }) {
   return (
     <T role="credit">
-      On-chain data by <CreditLink url={GECKOTERMINAL_CREDIT_URL}>GeckoTerminal</CreditLink>, a CoinGecko product
+      On-chain data by <CreditLink url={GECKOTERMINAL_CREDIT_URL}>GeckoTerminal</CreditLink>
+      {gecko(', a CoinGecko product')}
       {age(at, locale)}
     </T>
   )
@@ -833,11 +978,16 @@ export function LinkedCredit({ before, linkText, url }: { before: string; linkTe
 
 export function RowIcon({
   glyph,
+  mark,
+  raised,
   tone = '',
   size = 40,
 }: {
   glyph: IconName
+  /** A company’s own mark, drawn in place of the glyph. */
+  mark?: ReactNode
   tone?: '' | 'ember' | 'fail'
+  raised?: boolean
   size?: number
 }) {
   const p = useEmber()
@@ -849,10 +999,10 @@ export function RowIcon({
         borderRadius: 999,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: tone === 'ember' ? mix(p.ember, 16) : p.inset,
+        backgroundColor: raised ? p.raised : tone === 'ember' ? mix(p.ember, 16) : p.inset,
       }}
     >
-      <Icon name={glyph} color={tone === 'ember' ? p.ember : p.fg} />
+      {mark ?? <Icon name={glyph} color={tone === 'ember' ? p.ember : p.fg} />}
     </View>
   )
 }
@@ -860,6 +1010,10 @@ export function RowIcon({
 /** A settings row: icon, title over sub, then a chevron (link), a control, or nothing. */
 export function Row({
   glyph,
+  lead,
+  dense,
+  inset,
+  label,
   title,
   sub,
   end,
@@ -867,9 +1021,14 @@ export function Row({
   href,
   onPress,
   disabled = false,
+  busy = false,
   subLines,
 }: {
-  glyph: IconName
+  glyph?: IconName
+  lead?: ReactNode
+  dense?: boolean
+  inset?: boolean
+  label?: string
   title: string
   sub?: string
   end?: ReactNode
@@ -877,6 +1036,8 @@ export function Row({
   href?: Href
   onPress?: () => void
   disabled?: boolean
+  /** Its own work is running: a spinner in place of the chevron. */
+  busy?: boolean
   subLines?: number
 }) {
   const p = useEmber()
@@ -884,7 +1045,10 @@ export function Row({
   const action = href ? () => go(href) : onPress
   const body = (
     <>
-      <RowIcon glyph={glyph} tone={tone === 'fail' ? '' : tone} size={width <= 374 ? 32 : 40} />
+      {lead ??
+        (glyph && (
+          <RowIcon glyph={glyph} raised={inset} tone={tone === 'fail' ? '' : tone} size={width < 360 ? 34 : 40} />
+        ))}
       <View style={{ flex: 1, minWidth: 0 }}>
         <T role="rowTitle" style={{ color: tone === 'fail' ? p.fail : disabled ? p.fg2 : p.fg }}>
           {title}
@@ -895,23 +1059,28 @@ export function Row({
           </T>
         ) : null}
       </View>
-      {end ?? (action ? <Icon name={disabled ? 'lock-simple' : 'caret-right'} color={p.fg3} /> : null)}
+      {busy ? (
+        <Icon name="spinner-gap" spin color={p.fg2} />
+      ) : (
+        (end ?? (action ? <Icon name={disabled ? 'lock-simple' : 'caret-right'} color={p.fg3} /> : null))
+      )}
     </>
   )
   const style = {
     flexDirection: 'row',
     alignItems: 'center',
     gap: width < 360 ? 7 : 12,
-    minHeight: 62,
-    paddingVertical: 7,
+    minHeight: dense || inset ? 52 : 62,
+    paddingVertical: dense || inset ? 5 : 7,
     borderRadius: 18,
   } as const
   if (action) {
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ disabled }}
-        disabled={disabled}
+        accessibilityState={{ disabled: disabled || busy, busy }}
+        disabled={disabled || busy}
+        accessibilityLabel={label}
         onPress={action}
         style={({ pressed }) => [style, pressed ? { backgroundColor: mix(p.inset, 70) } : null]}
       >
@@ -1043,24 +1212,22 @@ export function Switch({
       hitSlop={8}
       onPress={() => onChange(!on)}
       style={{
-        width: 52,
-        height: 32,
+        width: 45,
+        height: 26,
         borderRadius: 999,
-        borderWidth: 2,
-        borderColor: on ? p.ember : p.line,
-        backgroundColor: on ? p.ember : p.inset,
+        backgroundColor: on ? p.ember : p.line,
         opacity: disabled ? 0.48 : 1,
       }}
     >
       <View
         style={{
           position: 'absolute',
-          top: 4,
-          left: on ? 24 : 4,
+          top: 3,
+          left: on ? 22 : 3,
           width: 20,
           height: 20,
           borderRadius: 999,
-          backgroundColor: on ? p.emberInk : p.fg3,
+          backgroundColor: on ? p.emberInk : p.raised,
         }}
       />
     </Pressable>
@@ -1157,17 +1324,11 @@ export function WalletChip({
       onPress={onOpen}
       style={style}
     >
-      <View style={{ flexShrink: 1 }}>
-        {!!name && (
-          <T role="rowTitle" numberOfLines={1}>
-            {name}
-          </T>
-        )}
-        <T role={name ? 'monoSm' : 'mono'} numberOfLines={1} tone={name ? 'fg2' : 'fg'}>
-          {shortAddress(address)}
-        </T>
-      </View>
-      <Icon name="caret-down" size={14} color={p.fg2} />
+      <Avatar address={address} size={30} />
+      <T role="rowTitle" numberOfLines={1} style={{ flexShrink: 1 }}>
+        {name || 'Personal'}
+      </T>
+      <Icon name="caret-down" size={18} color={p.fg} />
     </Pressable>
   )
 }
@@ -1179,7 +1340,7 @@ function Action({ glyph, text, onPress }: { glyph: IconName; text: string; onPre
   const { width } = useWindowDimensions()
   const d = width < 360 ? 48 : 54
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={{ flex: 1, alignItems: 'center', gap: 8 }}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={{ flex: 1, alignItems: 'center', gap: 7 }}>
       {({ pressed }) => (
         <>
           <View
@@ -1193,7 +1354,7 @@ function Action({ glyph, text, onPress }: { glyph: IconName; text: string; onPre
               transform: [{ scale: pressed ? 0.96 : 1 }],
             }}
           >
-            <Icon name={glyph} size={22} />
+            <Icon name={glyph} size={24} />
           </View>
           <T role="action" numberOfLines={1}>
             {text}
@@ -1206,7 +1367,7 @@ function Action({ glyph, text, onPress }: { glyph: IconName; text: string; onPre
 
 export function QuickActions({ onMore }: { onMore: () => void }) {
   return (
-    <View style={{ flexDirection: 'row', gap: 4 }}>
+    <View style={{ flexDirection: 'row', gap: 10 }}>
       <Action glyph="plus" text="Add money" onPress={() => go('/add')} />
       <Action glyph="paper-plane-tilt" text="Send" onPress={() => go('/send')} />
       <Action glyph="arrow-down" text="Receive" onPress={() => go('/receive')} />
@@ -1215,7 +1376,16 @@ export function QuickActions({ onMore }: { onMore: () => void }) {
   )
 }
 
-export function Keypad({ disabled, press }: { disabled: boolean; press: (digit: string) => void }) {
+export function Keypad({
+  disabled,
+  press,
+  compact = false,
+}: {
+  disabled: boolean
+  press: (digit: string) => void
+  /** Shorter keys for a page that carries more above them (Get paid). */
+  compact?: boolean
+}) {
   const p = useEmber()
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
@@ -1228,7 +1398,7 @@ export function Keypad({ disabled, press }: { disabled: boolean; press: (digit: 
           onPress={() => press(n)}
           style={({ pressed }) => ({
             width: '33.33%',
-            minHeight: 50,
+            minHeight: compact ? 48 : 57,
             borderRadius: 18,
             alignItems: 'center',
             justifyContent: 'center',
@@ -1238,7 +1408,7 @@ export function Keypad({ disabled, press }: { disabled: boolean; press: (digit: 
           {n === '⌫' ? (
             <Icon name="backspace" size={24} />
           ) : (
-            <T role="sheet" tnum>
+            <T role="sheet" style={{ fontSize: 27, letterSpacing: 0 }} tnum>
               {n}
             </T>
           )}
@@ -1248,37 +1418,87 @@ export function Keypad({ disabled, press }: { disabled: boolean; press: (digit: 
   )
 }
 
-export function PayeeTabs({ shop, onChange, disabled }: { shop: boolean; onChange: () => void; disabled?: boolean }) {
+export function Segments({
+  items,
+  selected,
+  onChange,
+  disabled,
+}: {
+  items: readonly string[]
+  selected: string
+  onChange: (item: string) => void
+  disabled?: boolean
+}) {
   const p = useEmber()
   return (
     <View
       accessibilityRole="tablist"
       style={{ flexDirection: 'row', backgroundColor: p.inset, borderRadius: 999, padding: 4 }}
     >
-      {['Friend', 'Shop'].map((name, i) => {
-        const selected = shop === (i === 1)
+      {items.map((name) => {
+        const current = name === selected
         return (
           <Pressable
             key={name}
             accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            disabled={disabled || selected}
-            onPress={onChange}
+            accessibilityState={{ selected: current }}
+            disabled={disabled || current}
+            onPress={() => onChange(name)}
             style={{
               flex: 1,
-              minHeight: 44,
+              minHeight: 38,
               borderRadius: 999,
-              backgroundColor: selected ? p.raised : 'transparent',
+              backgroundColor: current ? p.raised : 'transparent',
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <T role="rowTitle" tone={selected ? 'fg' : 'fg3'}>
+            <T role="label" tone={current ? 'fg' : 'fg3'}>
               {name}
             </T>
           </Pressable>
         )
       })}
+    </View>
+  )
+}
+
+export function PayeeTabs({ shop, onChange, disabled }: { shop: boolean; onChange: () => void; disabled?: boolean }) {
+  return (
+    <Segments items={['Friend', 'Shop']} selected={shop ? 'Shop' : 'Friend'} onChange={onChange} disabled={disabled} />
+  )
+}
+
+/** Label and value lines with a hairline between them (a receipt, a review). */
+export function Facts({ rows }: { rows: readonly { label: string; value: string; copy?: string }[] }) {
+  const p = useEmber()
+  return (
+    <View>
+      {rows.map((row, i) => (
+        <View
+          key={row.label}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            minHeight: 37,
+            paddingVertical: 8,
+            borderTopWidth: i ? 1 : 0,
+            borderTopColor: p.line,
+          }}
+        >
+          <T role="valueSm" tone="fg3" style={{ flexShrink: 0 }}>
+            {row.label}
+          </T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 2 }}>
+            <T role="valueSm" tnum style={{ fontFamily: FACE[500], flexShrink: 1, textAlign: 'right' }}>
+              {row.value}
+            </T>
+            {row.copy ? <CopyButton text={row.copy} label={'Copy ' + row.label.toLowerCase()} /> : null}
+          </View>
+        </View>
+      ))}
     </View>
   )
 }

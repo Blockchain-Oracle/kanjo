@@ -1,4 +1,12 @@
-import { blankDraft, parseBillDraft, type BillKind, type ClusterId, type BillDraft } from '@kanjo/domain'
+import {
+  blankDraft,
+  parseBillDraft,
+  parseSplits,
+  type BillKind,
+  type ClusterId,
+  type BillDraft,
+  type Split,
+} from '@kanjo/domain'
 import { prefs } from './prefs'
 import { stored, type Stored } from './stored'
 
@@ -13,3 +21,7 @@ export function billStore(cluster: ClusterId, kind: BillKind) {
   }
   return store
 }
+
+/** Bills shared between people, newest first. Names stay on this device. */
+export const splits = stored<Split[]>('kanjo.splits.v1', () => [], parseSplits)
+export const useSplits = splits.use
