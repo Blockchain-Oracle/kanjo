@@ -59,8 +59,13 @@ function Home() {
                 <Flag currency={view.currency} size={18} />
                 {view.currency}
               </button>
-              <button type="button" className="home-control" aria-label="Network" onClick={() => open('network')}>
-                {view.cluster === 'devnet' ? 'Devnet' : 'Mainnet'}
+              <button
+                type="button"
+                className={`home-control ${view.cluster === 'devnet' ? 'chip-test' : ''}`.trim()}
+                aria-label={view.cluster === 'devnet' ? 'Network: Solana Devnet, test money' : 'Network: Solana Mainnet'}
+                onClick={() => open('network')}
+              >
+                {view.cluster === 'devnet' ? 'Test money' : 'Mainnet'}
               </button>
             </>
           ) : null}

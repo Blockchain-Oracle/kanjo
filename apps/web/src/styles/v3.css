@@ -1,0 +1,350 @@
+/* Kanjo v3 (15 Dec 2026): the shell and component deltas from the app board
+   (context/design/kanjo-v3/app.css and APP-NOTES.md). Loaded last, so it states what v3 changes. */
+
+/* ---------- components ---------- */
+
+.button {
+  height: 50px;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.button.small {
+  height: 44px;
+  font-size: 14px;
+}
+.row {
+  min-height: 62px;
+}
+.input {
+  border-radius: 18px;
+}
+.chip {
+  padding: 5px 12px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.chip-test {
+  background: var(--test);
+  color: var(--test-ink);
+}
+.action-circle {
+  width: 54px;
+  height: 54px;
+  background: var(--inset);
+  border: 0;
+}
+.segment {
+  min-height: 40px;
+}
+.getpaid-switch {
+  margin-bottom: 4px;
+}
+.getpaid-switch .segment {
+  text-decoration: none;
+}
+.home-control.chip-test {
+  background: var(--test);
+  color: var(--test-ink);
+}
+/* Settings and option lists are flat rows on the page (the board's You), not cards. */
+.group {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.group .row {
+  border-radius: var(--radius-row);
+}
+.group-title {
+  padding: 8px 0 4px;
+  color: var(--text-3);
+}
+
+/* ---------- phone shell ---------- */
+
+/* Large page titles scroll with the content; the bar's own title fades in once the page scrolls. */
+.page-title {
+  margin: 2px 0 16px;
+  font-size: 31px;
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.page-title.root {
+  font-size: 34px;
+}
+.appbar .inline-title {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  opacity: 0;
+  transition: opacity 0.25s var(--ease);
+}
+.chrome-top.scrolled .appbar .inline-title {
+  opacity: 1;
+}
+.appbar > .kanjo-mark {
+  width: 24px;
+  height: 24px;
+  margin: 0 6px 0 12px;
+  flex: none;
+}
+.you-avatar {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: 4px;
+  border-radius: 999px;
+  flex: none;
+}
+.you-avatar .avatar {
+  width: 36px;
+  height: 36px;
+}
+.wallet-chip.plain {
+  border: 0;
+  background: none;
+  padding-left: 2px;
+  font-size: 15px;
+  margin-left: 0;
+}
+@media (max-width: 374px) {
+  .page-title {
+    font-size: 26px;
+  }
+  .page-title.root {
+    font-size: 28px;
+  }
+}
+
+/* ---------- desktop: left navigation and a header row with the page title ---------- */
+
+.webside,
+.desk-title {
+  display: none;
+}
+@media (min-width: 810px) {
+  [data-platform='web'] {
+    --side-w: 92px;
+  }
+  [data-platform='web'] body {
+    padding-left: var(--side-w);
+  }
+  [data-platform='web'] .chrome-top,
+  [data-platform='web'] .chrome-bottom {
+    left: var(--side-w);
+  }
+  [data-platform='web'] .page-title,
+  [data-platform='web'] .chrome-top .appbar.pushed {
+    display: none;
+  }
+  [data-platform='web'] .webside {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 11;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: var(--side-w);
+    padding: 22px 12px;
+    background: var(--bg);
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
+  }
+  .webside .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 48px;
+    margin-bottom: 22px;
+    padding: 0 12px;
+    font-size: 25px;
+    font-weight: 600;
+    letter-spacing: -0.065em;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .webside .brand svg {
+    width: 30px;
+    height: 30px;
+  }
+  .webside nav {
+    display: grid;
+    gap: 4px;
+  }
+  .webside nav a,
+  .webside .side-you {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 52px;
+    padding: 0 16px;
+    border-radius: 999px;
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background 0.2s var(--ease);
+  }
+  .webside nav a:hover,
+  .webside .side-you:hover {
+    background: var(--state-layer);
+  }
+  .webside nav a[aria-current='page'],
+  .webside .side-you[aria-current='page'] {
+    background: var(--inset);
+  }
+  .webside nav .icon {
+    width: 22px;
+    height: 22px;
+  }
+  .webside hr {
+    margin: 12px 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  .webside nav a.side-extra,
+  .webside .side-you {
+    padding-left: 8px;
+  }
+  .side-disc {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    background: var(--inset);
+    flex: none;
+  }
+  .side-disc .icon {
+    width: 20px;
+    height: 20px;
+  }
+  .webside .side-you {
+    margin-top: auto;
+    min-height: 60px;
+  }
+  .webside .side-you .avatar {
+    width: 38px;
+    height: 38px;
+  }
+  .webside .side-you .side-text {
+    display: grid;
+  }
+  .webside .side-you .row-sub.mono {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 12px;
+  }
+
+  [data-platform='web'] .webbar-inner {
+    gap: 12px;
+    min-height: 84px;
+    padding-top: 18px;
+    padding-bottom: 10px;
+  }
+  [data-platform='web'] .desk-title {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    font-size: 34px;
+    line-height: 1.1;
+    font-weight: 500;
+    letter-spacing: -0.035em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  [data-platform='web'] .webbar .end {
+    gap: 8px;
+  }
+  [data-platform='web'] .webbar .chip {
+    min-height: 36px;
+    padding: 0 14px;
+    border: 0;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  [data-platform='web'] .webbar .icon-button {
+    width: 40px;
+    height: 40px;
+  }
+}
+/* 810–1099 px: a rail of icons with small labels. */
+@media (min-width: 810px) and (max-width: 1099px) {
+  .webside .brand {
+    justify-content: center;
+    padding: 0;
+  }
+  .webside .brand .side-text,
+  .webside .side-you .side-text {
+    display: none;
+  }
+  .webside nav a,
+  .webside nav a.side-extra {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-height: 62px;
+    padding: 6px 0;
+    border-radius: 20px;
+    font-size: 11px;
+    line-height: 14px;
+  }
+  .webside nav a.side-extra .side-disc {
+    width: 26px;
+    height: 26px;
+    background: none;
+  }
+  .webside .side-you {
+    justify-content: center;
+    padding: 0;
+  }
+  .webside hr {
+    margin: 8px 6px;
+  }
+  [data-platform='web'] .webbar-inner {
+    max-width: calc(560px + 2 * var(--gutter));
+  }
+  [data-platform='web'] .webbar .wallet-chip {
+    padding-right: 10px;
+  }
+}
+@media (min-width: 1100px) {
+  [data-platform='web'] {
+    --side-w: 248px;
+  }
+  [data-platform='web'] .desk-title {
+    font-size: 42px;
+  }
+}
+@media (min-width: 1200px) {
+  [data-platform='web'] .desk-split {
+    column-gap: 56px;
+  }
+  /* Single-column pages sit under the page title, as on the board, instead of centring. */
+  [data-platform='web'] body[data-layout='narrow'] .content > .desk-narrow,
+  [data-platform='web'] body[data-layout='narrow'] .content > .dock-inline {
+    margin-inline: 0;
+  }
+}
+.home-control {
+  white-space: nowrap;
+}
+.home-control.chip-test {
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  align-self: center;
+}
+/* 320 px: the guest Home bar keeps the mark, currency, network, alerts and You; the word goes. */
+@media (max-width: 374px) {
+  .guest-brand .title {
+    display: none;
+  }
+}

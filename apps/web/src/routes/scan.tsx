@@ -161,7 +161,7 @@ function Scan() {
     </button>
   )
   return (
-    <Screen kind="pushed" title={desktop ? 'Scan or paste' : 'Scan'} narrow>
+    <Screen kind="pushed" title="Pay" narrow>
       <div className="desk-narrow scan-page">
         <div className="spread">
           <span className="mono">{s.network}</span>

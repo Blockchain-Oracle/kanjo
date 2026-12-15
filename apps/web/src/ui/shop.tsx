@@ -17,7 +17,7 @@ import { usePrefs, useActiveWallet, LOCALE, setPrefs } from '@/lib/prefs'
 import { useSession, isSignedIn } from '@/lib/session'
 import { stored } from '@/lib/stored'
 import { useNow } from '@/lib/view'
-import { Screen } from './screen'
+import { GetPaidSwitch, Screen } from './screen'
 import { Row, ClusterChip } from './parts'
 import { QR } from './qr'
 import { Icon } from './marks'
@@ -81,8 +81,9 @@ export function Shop() {
     now = useNow()
   if (!address || !isSignedIn(address, session) || Date.parse(session?.expiresAt ?? '') <= now)
     return (
-      <Screen kind="pushed" narrow title="Counters" actions={<ClusterChip cluster={cluster} short />}>
+      <Screen kind="root" tab="getpaid" narrow title="Get paid" actions={<ClusterChip cluster={cluster} short />}>
         <div className="stack-sm desk-narrow">
+          <GetPaidSwitch current="shop" />
           <h2 className="title">Take payments at your counter</h2>
           <p>Use one QR code for every customer. Each sale gets its own ticket and receipt. Sign in with the wallet that receives USDC.</p>
           <Link className="button" to="/connect" search={{ then: '/counters' }}>
@@ -127,13 +128,15 @@ function Seller({ address }: { address: string }) {
   return (
     <Screen
       key={mode}
-      kind="pushed"
+      kind={mode === 'list' ? 'root' : 'pushed'}
+      tab={mode === 'list' ? 'getpaid' : undefined}
       narrow
-      title={shopTitles[mode]}
+      title={mode === 'list' ? 'Get paid' : shopTitles[mode]}
       back={mode === 'list' ? undefined : m.back}
       actions={<ClusterChip cluster={cluster} short />}
     >
       <div className="stack-sm desk-narrow bill shop-panel">
+        {mode === 'list' ? <GetPaidSwitch current="shop" /> : null}
         {m.error && (
           <>
             <p role="alert">{m.error}</p>

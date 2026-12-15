@@ -1,6 +1,7 @@
 /**
- * The web shell around one screen (S02 check 11), composed like the board's app.js: the top bar from
- * 810 px, the phone app bar and navigation bar below it, the dock, and the glow. A screen says what
+ * The web shell around one screen, composed like the v3 board (context/design/kanjo-v3/app.html): from 810 px a
+ * left navigation and a header row with the page title; below it the phone app bar, a large page title that
+ * scrolls with the content, the dock and the navigation bar with the Pay disc. A screen says what
  * it is (root tab, pushed page or bare) and the shell draws the rest.
  */
 import { CLUSTERS, shortAddress } from '@kanjo/domain'
@@ -25,15 +26,31 @@ export function DockSlot() {
   const dock = useContext(DockContext)
   return dock ? <div className="dock-inline">{dock}</div> : null
 }
-export type Tab = 'home' | 'explore' | 'scan' | 'activity' | 'you'
+export type Tab = 'home' | 'getpaid' | 'explore' | 'activity' | 'you'
 
-const TABS: Array<{ tab: Tab; to: LinkProps['to']; text: string; glyph: Parameters<typeof Icon>[0]['name'] }> = [
+type Glyph = Parameters<typeof Icon>[0]['name']
+/** v3 navigation (APP-NOTES): Home · Get paid · Pay · Markets · Activity. You opens from the avatar. */
+const TABS: Array<{ tab: Tab | 'pay'; to: LinkProps['to']; text: string; glyph: Glyph }> = [
   { tab: 'home', to: '/', text: 'Home', glyph: 'house' },
-  { tab: 'explore', to: '/explore', text: 'Explore', glyph: 'compass' },
-  { tab: 'scan', to: '/scan', text: 'Scan', glyph: 'scan' },
+  { tab: 'getpaid', to: '/request', text: 'Get paid', glyph: 'receipt' },
+  { tab: 'pay', to: '/scan', text: 'Pay', glyph: 'scan' },
+  { tab: 'explore', to: '/explore', text: 'Markets', glyph: 'chart-line-up' },
   { tab: 'activity', to: '/activity', text: 'Activity', glyph: 'clock-counter-clockwise' },
-  { tab: 'you', to: '/you', text: 'You', glyph: 'user-circle' },
 ]
+
+/** Get paid's two surfaces: a bill for a friend, or the shop's counters. */
+export function GetPaidSwitch({ current }: { current: 'friend' | 'shop' }) {
+  return (
+    <div className="segmented getpaid-switch">
+      <Link className="segment" aria-pressed={current === 'friend'} to="/request" replace>
+        Friend
+      </Link>
+      <Link className="segment" aria-pressed={current === 'shop'} to="/counters" replace>
+        Shop
+      </Link>
+    </div>
+  )
+}
 
 export function Screen({
   kind,
@@ -101,15 +118,30 @@ export function Screen({
   }, [])
 
   const bare = kind === 'bare'
+  const home = lead === 'wallet'
   return (
     <>
+      {bare ? null : <WebSide tab={tab} address={wallet?.address ?? null} />}
       <header ref={top} className={`chrome-top ${bare ? 'bare' : ''}`.trim()}>
-        {bare ? null : <WebBar tab={tab} onWallets={onWallets} address={wallet?.address ?? null} />}
+        {bare ? null : (
+          <WebBar
+            tab={tab}
+            title={title}
+            back={kind === 'pushed' ? back : undefined}
+            onWallets={onWallets}
+            address={wallet?.address ?? null}
+          />
+        )}
         {bare ? null : kind === 'root' ? (
           <div className="appbar mobile-only">
-            {lead === 'wallet' ? (
+            {home ? (
               wallet ? (
-                <WalletChip address={wallet.address} onOpen={() => onWallets?.()} />
+                <>
+                  <Link className="you-avatar" to="/you" aria-label="You">
+                    <span className="avatar sm">{wallet.address.slice(0, 2).toUpperCase()}</span>
+                  </Link>
+                  <WalletChip address={wallet.address} onOpen={() => onWallets?.()} plain />
+                </>
               ) : (
                 <span className="guest-brand">
                   <KanjoMark />
@@ -117,20 +149,33 @@ export function Screen({
                 </span>
               )
             ) : (
-              <h1 className="title">{title}</h1>
+              <>
+                <KanjoMark />
+                <span className="title inline-title" aria-hidden="true">
+                  {title}
+                </span>
+              </>
             )}
             <span className="spacer" />
             {actions}
+            {home && !wallet ? (
+              <Link className="icon-button" to="/you" aria-label="You">
+                <Icon name="user-circle" />
+              </Link>
+            ) : null}
           </div>
         ) : (
           <div className="appbar pushed">
             <BackButton fallback={back} />
-            <h1 className="title">{title}</h1>
+            <span className="title inline-title" aria-hidden="true">
+              {title}
+            </span>
             {actions}
           </div>
         )}
       </header>
       <main id="main" className={`content ${bare ? 'full' : ''}`.trim()} tabIndex={-1}>
+        {bare || home ? null : <h1 className={`page-title ${kind === 'root' ? 'root' : ''}`.trim()}>{title}</h1>}
         <DockContext.Provider value={dock}>{children}</DockContext.Provider>
         {dock && !slotted ? <div className="dock-inline">{dock}</div> : null}
       </main>
@@ -166,7 +211,7 @@ function NavBar({ tab }: { tab?: Tab }) {
   return (
     <nav className="navbar" aria-label="Main">
       {TABS.map((item) =>
-        item.tab === 'scan' ? (
+        item.tab === 'pay' ? (
           <Link key={item.tab} className="nav-scan" to={item.to}>
             <span className="disc">
               <Icon name="scan" />
@@ -186,28 +231,72 @@ function NavBar({ tab }: { tab?: Tab }) {
   )
 }
 
-function WebBar({ tab, address, onWallets }: { tab?: Tab; address: string | null; onWallets?: () => void }) {
+/** From 810 px: the board's persistent left navigation, with Shop, Alerts and You under the tabs. */
+function WebSide({ tab, address }: { tab?: Tab; address: string | null }) {
+  const extra = (to: LinkProps['to'], glyph: Glyph, text: string) => (
+    <Link className="side-extra" to={to}>
+      <span className="side-disc">
+        <Icon name={glyph} />
+      </span>
+      <span className="side-text">{text}</span>
+    </Link>
+  )
+  return (
+    <aside className="webside" aria-label="Kanjo">
+      <Link className="brand" to="/" aria-label="Kanjo home">
+        <KanjoMark />
+        <span className="side-text">Kanjo</span>
+      </Link>
+      <nav aria-label="Main">
+        {TABS.map((item) => (
+          <Link key={item.tab} to={item.to} aria-current={tab === item.tab ? 'page' : undefined}>
+            <Icon name={item.glyph} />
+            <span className="side-text">{item.text}</span>
+          </Link>
+        ))}
+        <hr />
+        {extra('/counters', 'storefront', 'Shop')}
+        {extra('/alerts', 'bell', 'Alerts')}
+      </nav>
+      <Link className="side-you" to="/you" aria-current={tab === 'you' ? 'page' : undefined}>
+        {address ? (
+          <span className="avatar sm">{address.slice(0, 2).toUpperCase()}</span>
+        ) : (
+          <span className="side-disc">
+            <Icon name="user-circle" />
+          </span>
+        )}
+        <span className="side-text">
+          <span className="row-title">You</span>
+          <span className={`row-sub ${address ? 'mono' : ''}`.trim()}>{address ? shortAddress(address) : 'Settings'}</span>
+        </span>
+      </Link>
+    </aside>
+  )
+}
+
+function WebBar({
+  tab,
+  title,
+  back,
+  address,
+  onWallets,
+}: {
+  tab?: Tab
+  title: string
+  back?: LinkProps['to'] | (() => void)
+  address: string | null
+  onWallets?: () => void
+}) {
   const { cluster, theme, currency } = usePrefs()
   const shown = resolveTheme(theme)
   const navigate = useNavigate()
   const label = CLUSTERS[cluster].label
-  const link = (to: LinkProps['to'], key: Tab, text: string) => (
-    <Link to={to} aria-current={tab === key ? 'page' : undefined}>
-      {text}
-    </Link>
-  )
   return (
     <div className="webbar">
       <div className="webbar-inner">
-        <Link className="brand" to="/" aria-label="Kanjo home">
-          <KanjoMark />
-          <span className="row-title">Kanjo</span>
-        </Link>
-        <nav aria-label="Main">
-          {link('/', 'home', 'Home')}
-          {link('/explore', 'explore', 'Explore')}
-          {link('/activity', 'activity', 'Activity')}
-        </nav>
+        {back ? <BackButton fallback={back} /> : null}
+        <h1 className="desk-title">{title === 'Kanjo' ? 'Home' : title}</h1>
         <div className="end">
           {tab === 'home' && !address ? (
             <button
@@ -223,18 +312,12 @@ function WebBar({ tab, address, onWallets }: { tab?: Tab; address: string | null
           ) : null}
           <button
             type="button"
-            className="chip"
+            className={`chip ${cluster === 'devnet' ? 'chip-test' : ''}`.trim()}
             onClick={() => void navigate({ to: tab === 'home' ? '/' : '/you', search: { sheet: 'network' } })}
             aria-label={`Network: Solana ${label}`}
           >
-            <Icon name="globe" />
-            <span className="bar-wide">Solana </span>
-            {label}
+            {cluster === 'devnet' ? 'Test money' : label}
           </button>
-          <Link className="button secondary small scan-button" to="/scan" aria-label="Scan or paste" title="Scan or paste">
-            <Icon name="scan" />
-            <span className="bar-wide">Scan or paste</span>
-          </Link>
           {address ? (
             <button
               type="button"
@@ -247,16 +330,15 @@ function WebBar({ tab, address, onWallets }: { tab?: Tab; address: string | null
               {shortAddress(address)}
               <Icon name="caret-down" />
             </button>
-          ) : tab === 'home' ? (
-            <Link className="icon-button" to="/alerts" aria-label="Price alerts">
-              <Icon name="bell" />
-            </Link>
           ) : (
             <WalletChip address={null} onOpen={() => undefined} />
           )}
+          <Link className="icon-button" to="/alerts" aria-label="Price alerts">
+            <Icon name="bell" />
+          </Link>
           <button
             type="button"
-            className="icon-button outlined"
+            className="icon-button"
             aria-label={`Switch to ${shown === 'dark' ? 'light' : 'dark'} theme`}
             onClick={() => setPrefs({ theme: shown === 'dark' ? 'light' : 'dark' })}
           >

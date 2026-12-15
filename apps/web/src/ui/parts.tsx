@@ -24,7 +24,7 @@ import { useWidth } from '@/lib/view'
 import { Icon, PayMarks } from './marks'
 
 export function Label({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <span className={`label ${className}`.trim()}>/ {children}</span>
+  return <span className={`label ${className}`.trim()}>{children}</span>
 }
 
 /** An address inside a label: the label is in capitals, a base58 address never is (test funds #5). */
@@ -94,9 +94,12 @@ function fit(width: number, whole: number, symbol: string, decimals: string) {
 
 export function ClusterChip({ cluster, short = false, className = '' }: { cluster: ClusterId; short?: boolean; className?: string }) {
   return (
-    <span className={`chip ${className}`.trim()}>
-      <Icon name="globe" />
-      {short ? CLUSTERS[cluster].label : clusterName(cluster)}
+    <span
+      className={`chip ${cluster === 'devnet' ? 'chip-test' : ''} ${className}`.trim()}
+      title={clusterName(cluster)}
+      aria-label={cluster === 'devnet' ? `${clusterName(cluster)}, test money` : clusterName(cluster)}
+    >
+      {cluster === 'devnet' ? 'Test money' : short ? CLUSTERS[cluster].label : clusterName(cluster)}
     </span>
   )
 }
@@ -404,7 +407,7 @@ export function Row({
 export function Group({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section>
-      {title ? <h2 className="label group-title">/ {title}</h2> : null}
+      {title ? <h2 className="label group-title">{title}</h2> : null}
       <div className="group list">{children}</div>
     </section>
   )
@@ -520,7 +523,7 @@ export function Step({ n, state, title, sub, action }: { n: number; state: StepS
 
 // ---------- the wallet chip ----------
 
-export function WalletChip({ address, onOpen }: { address: string | null; onOpen: () => void }) {
+export function WalletChip({ address, onOpen, plain = false }: { address: string | null; onOpen: () => void; plain?: boolean }) {
   if (!address) {
     return (
       <Link className="wallet-chip" to="/connect">
@@ -534,12 +537,12 @@ export function WalletChip({ address, onOpen }: { address: string | null; onOpen
   return (
     <button
       type="button"
-      className="wallet-chip"
+      className={`wallet-chip ${plain ? 'plain' : ''}`.trim()}
       onClick={onOpen}
       aria-haspopup="dialog"
       aria-label={`Wallet ${shortAddress(address)}, switch wallet`}
     >
-      <span className="avatar sm">{initials(address)}</span>
+      {plain ? null : <span className="avatar sm">{initials(address)}</span>}
       {shortAddress(address)}
       <Icon name="caret-down" />
     </button>

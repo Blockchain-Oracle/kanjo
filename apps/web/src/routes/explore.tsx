@@ -11,7 +11,7 @@ export const Route = createFileRoute('/explore')({
 function Explore() {
   const { category } = Route.useSearch()
   return (
-    <Screen kind="root" tab="explore" title="Explore">
+    <Screen kind="root" tab="explore" title="Markets">
       <div className="explore-page">
         <Discover key={category} category={category} />
       </div>

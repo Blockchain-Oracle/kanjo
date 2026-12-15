@@ -53,7 +53,7 @@ function You() {
   }
 
   return (
-    <Screen kind="root" tab="you" title="You" narrow onWallets={() => open('wallets')}>
+    <Screen kind="pushed" tab="you" title="You" back="/" narrow onWallets={() => open('wallets')}>
       <div className="stack desk-narrow you">
         {wallet ? (
           <section className="profile">

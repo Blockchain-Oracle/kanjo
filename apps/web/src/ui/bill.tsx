@@ -41,7 +41,7 @@ import { useSession, isSignedIn } from '@/lib/session'
 import { useNow, useOnline } from '@/lib/view'
 import { Logo, Flag, Icon } from './marks'
 import { ClusterChip, PriceCredit } from './parts'
-import { Screen } from './screen'
+import { GetPaidSwitch, Screen } from './screen'
 
 const PrivyPayment = lazy(() => import('@/wallets/privy').then((m) => ({ default: m.PrivyPayment })))
 function useEntry(kind: BillKind) {
@@ -100,8 +100,10 @@ export function BillEntry({ kind }: { kind: BillKind }) {
   const { amount, currency, label } = b.draft
   return (
     <Screen
-      kind="pushed"
-      title={b.ready ? 'Receiving wallet' : charge ? 'Charge' : 'Request'}
+      kind={charge || b.ready ? 'pushed' : 'root'}
+      tab={charge || b.ready ? undefined : 'getpaid'}
+      title={b.ready ? 'Receiving wallet' : charge ? 'New sale' : 'Get paid'}
+      back={charge ? '/counters' : undefined}
       actions={<ClusterChip cluster={b.cluster} short />}
       narrow
       dock={
@@ -111,13 +113,7 @@ export function BillEntry({ kind }: { kind: BillKind }) {
       }
     >
       <div className="stack-sm desk-narrow bill">
-        <div className="segmented">
-          {(['request', 'charge'] as const).map((k) => (
-            <Link key={k} className="segment" aria-pressed={k === kind} to={k === 'request' ? '/request' : '/charge'} replace>
-              {k === 'request' ? 'Request' : 'Charge'}
-            </Link>
-          ))}
-        </div>
+        {charge || b.ready ? null : <GetPaidSwitch current="friend" />}
         <div className="spread">
           <label className="body-sm" htmlFor="bill-amount">
             {charge ? 'Customer pays' : 'You ask for'}

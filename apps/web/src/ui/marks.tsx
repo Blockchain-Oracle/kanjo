@@ -10,7 +10,7 @@ import {
   type IconName,
   type PayMarkName,
 } from '@kanjo/tokens'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 
 import { imageUrl } from '@/lib/api'
 
