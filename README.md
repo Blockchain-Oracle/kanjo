@@ -99,7 +99,7 @@ The server builds transactions for the selected cluster. The [settlement worker]
 
 | Surface | Implementation |
 |---|---|
-| [Guest wallet and test funds](apps/site/content/docs/setup.mdx) | Search, display currency, appearance, a Devnet test wallet with one-tap test money, wallet switching, conditional sign-in options and faucet checks. |
+| [Guest wallet and test funds](apps/site/content/docs/setup.mdx) | Search, display currency, appearance, a one-tap test wallet that opens with stocks, money and activity, wallet switching, conditional sign-in options and faucet checks. |
 | [Requests and payment](apps/site/content/docs/payments/index.mdx) | Personal requests and charges, sharing, templates, QR, expiry, cancellation, direct USDC, Devnet SOL swaps and Mainnet Jupiter routes. |
 | [Counters](apps/site/content/docs/payments/shop.mdx) | Fixed or customer-entered amounts, named orders, tickets, Android NFC presentation, tag reading and Android sticker writing. |
 | [Moving funds](apps/site/content/docs/payments/funding.mdx) | Send and Receive, saved recipients, card funding and separate cash-out state. A debit card is a future feature. |
@@ -183,7 +183,7 @@ adb reverse tcp:5173 tcp:5173
 EXPO_PUBLIC_API_URL=http://localhost:8787 EXPO_PUBLIC_SHARE_ORIGIN=http://localhost:5173 npx expo run:android
 ```
 
-Use **Devnet** and two separate wallets for [the payment walkthrough](apps/site/content/docs/payments/index.mdx). No wallet app is needed: choose **Try a test wallet** on **Connect**, then **Get test money** ([how it works](apps/site/content/docs/setup.mdx#try-it-with-a-test-wallet)). A second browser or a phone gives you the second wallet. See [local setup](apps/site/content/docs/build/local.mdx) for iOS and physical-device networking.
+Use **Devnet** and two separate wallets for [the payment walkthrough](apps/site/content/docs/payments/index.mdx). No wallet app is needed: choose **Continue with a test wallet** ([how it works](apps/site/content/docs/setup.mdx#try-it-with-a-test-wallet)). A second browser or a phone gives you the second wallet. See [local setup](apps/site/content/docs/build/local.mdx) for iOS and physical-device networking.
 
 ### Code map
 
